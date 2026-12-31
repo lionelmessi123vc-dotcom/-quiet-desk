@@ -92,18 +92,17 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - If the message is pure small talk with nothing to teach, board may be null, checkQuestion null, flashcards empty, topic null.`;
 }
 
-async function gemini({ system, parts, schema }) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY is not set in Vercel environment variables");
-  const models = process.env.GEMINI_MODEL
-    ? [process.env.GEMINI_MODEL]
-    : ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest"];
-  let res, lastErr = "";
-  for (const model of models) {
-    res = await fetch(
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function geminiOnce(key, model, system, parts, schema) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25000); // per-attempt timeout
+  try {
+    const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
+        signal: ctrl.signal,
         headers: { "content-type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
@@ -111,20 +110,46 @@ async function gemini({ system, parts, schema }) {
           generationConfig: {
             responseMimeType: "application/json",
             responseSchema: schema,
-            temperature: 0.7,
-            maxOutputTokens: 4096,
+            temperature: 0.6,
+            maxOutputTokens: 2048,
           },
         }),
       },
     );
-    if (res.ok) break;
-    lastErr = `Gemini ${model} ${res.status}: ${(await res.text()).slice(0, 300)}`;
-    if (![400, 403, 404].includes(res.status)) break;
+    if (!res.ok) {
+      const err = new Error(`Gemini ${model} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      err.status = res.status;
+      throw err;
+    }
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.map((x) => x.text || "").join("") || "";
+    return JSON.parse(text);
+  } finally { clearTimeout(timer); }
+}
+
+async function gemini({ system, parts, schema }) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY is not set in Vercel environment variables");
+  // Fastest first: flash-lite answers in seconds; bigger models are fallbacks.
+  const models = process.env.GEMINI_MODEL
+    ? [process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.6-flash"]
+    : ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash", "gemini-flash-latest"];
+  let lastErr;
+  for (const model of [...new Set(models)]) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await geminiOnce(key, model, system, parts, schema);
+      } catch (err) {
+        lastErr = err;
+        const status = err?.status;
+        const transient = status === 429 || status === 500 || status === 503 || err?.name === "AbortError";
+        console.error(`gemini ${model} attempt ${attempt + 1} failed:`, err?.message || err);
+        if (transient && attempt === 0) { await sleep(900); continue; } // one retry, short backoff
+        break; // next model (covers 400/403/404 model-unavailable too)
+      }
+    }
   }
-  if (!res.ok) throw new Error(lastErr);
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-  return JSON.parse(text);
+  throw lastErr || new Error("Gemini unavailable");
 }
 
 function clampZion(z, mode) {

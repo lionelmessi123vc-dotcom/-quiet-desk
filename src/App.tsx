@@ -1009,6 +1009,13 @@ export function App() {
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [composer, setComposer] = useState("");
   const [pendingText, setPendingText] = useState<string | null>(null);
+  const [thinkSecs, setThinkSecs] = useState(0);
+  useEffect(() => {
+    if (!pendingText) { setThinkSecs(0); return; }
+    const started = Date.now();
+    const id = window.setInterval(() => setThinkSecs(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(id);
+  }, [pendingText]);
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
@@ -1495,7 +1502,9 @@ export function App() {
                           {[0, 1, 2].map((i) => (
                             <span key={i} className="h-2.5 w-2.5 rounded-full bg-[#2e7d4f]" style={{ animation: `qd-breathe-dot 1.5s ease-in-out ${i * 0.22}s infinite` }} />
                           ))}
-                          <span className="ml-1 text-sm italic text-[var(--dim)]">Zion is thinking…</span>
+                          <span className="ml-1 text-sm italic text-[var(--dim)]">
+                            {thinkSecs < 8 ? "Zion is thinking…" : thinkSecs < 20 ? `Still thinking… (${thinkSecs}s) — almost there` : `Taking a little longer (${thinkSecs}s) — hang tight, he retries automatically if needed`}
+                          </span>
                         </div>
                       </div>
                     </>

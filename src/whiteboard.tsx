@@ -574,7 +574,7 @@ function BoardFrame({ children, label }: { children: ReactNode; label?: string }
         className="rounded-[14px] p-[9px]"
         style={{
           background: "linear-gradient(145deg,#d7dde2 0%,#9aa6ae 28%,#e8edf0 52%,#8b979f 78%,#c3ccd2 100%)",
-          boxShadow: "0 16px 26px rgba(0,0,0,.3), inset 0 1px 2px rgba(255,255,255,.9), inset 0 -2px 4px rgba(0,0,0,.35)",
+          boxShadow: "0 2px 5px rgba(0,0,0,.55), 0 14px 30px rgba(0,0,0,.58), 0 38px 72px rgba(0,0,0,.52), 0 70px 120px rgba(0,0,0,.36), inset 0 1px 2px rgba(255,255,255,.95), inset 0 -3px 6px rgba(0,0,0,.45), inset 2px 0 4px rgba(255,255,255,.5), inset -2px 0 5px rgba(0,0,0,.28)",
         }}
       >
         {/* board surface — always white, day and night */}
@@ -652,7 +652,7 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
                       border: `2.6px solid ${i % 3 === 1 ? GREEN : i % 3 === 2 ? AMBER : INK}`,
                       borderRadius: "255px 14px 225px 14px/14px 225px 14px 255px",
                       transform: `rotate(${i % 2 === 0 ? -0.7 : 0.7}deg)`,
-                      background: "linear-gradient(160deg, rgba(255,255,255,.92), rgba(244,246,238,.55))", boxShadow: "3px 6px 12px rgba(30,42,58,.20), inset 0 1px 0 rgba(255,255,255,.9)",
+                      background: "linear-gradient(160deg, rgba(255,255,255,.92), rgba(244,246,238,.55))", boxShadow: "2px 3px 6px rgba(30,42,58,.22), 5px 10px 20px rgba(30,42,58,.24), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -8px 14px rgba(30,42,58,.08)",
                     }}
                   >
                     <div className="font-[family-name:var(--font-marker)] text-[1.22rem] font-bold leading-[1.02]" style={{ color: INK }}>

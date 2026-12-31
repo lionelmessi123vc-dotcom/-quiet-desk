@@ -77,12 +77,26 @@ export async function fileToBase64(blob: Blob): Promise<{ dataBase64: string; mi
   return { dataBase64: btoa(bin), mimeType: blob.type || "image/jpeg" };
 }
 
+async function callChatOnce(payload: unknown): Promise<any> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 60000);
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload), signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`chat ${res.status}`);
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+// Auto-retry once before ever showing an error: free-tier Gemini can
+// hiccup (429/503/timeout), and one quiet retry fixes most of it.
 async function callChat(payload: unknown): Promise<any> {
-  const res = await fetch("/api/chat", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
-  });
-  if (!res.ok) throw new Error(`chat ${res.status}`);
-  return res.json();
+  try { return await callChatOnce(payload); }
+  catch {
+    await new Promise((r) => setTimeout(r, 1400));
+    return callChatOnce(payload);
+  }
 }
 
 export const api = {
@@ -162,8 +176,8 @@ export const api = {
       return {
         conversationId: conv.id, userMessage, zionMessage: null as Message | null,
         error: args.image
-          ? "Zion couldn't read that photo just now. Your photo is saved here — try sending again in a moment, or a clearer, closer photo."
-          : "Zion couldn't answer just now. Your message is saved — try sending again in a moment.",
+          ? "Zion couldn't read that photo, even after retrying automatically. Your photo is saved here — send it again in a moment, or try a clearer, closer photo."
+          : "Zion couldn't answer, even after retrying automatically. Your message is saved — send it again in a moment and he should pick it up.",
       };
     }
   },
@@ -211,7 +225,7 @@ export const api = {
       const created = insertCards(s, (out?.cards ?? []).slice(0, 8), new Date());
       save(s);
       return { created, error: created === 0 ? "Those cards already exist in your deck — nothing new to add." : null as string | null };
-    } catch { return { created: 0, error: "Zion couldn't make cards just now. Try again in a moment." }; }
+    } catch { return { created: 0, error: "Zion couldn't make cards, even after retrying. Try again in a moment." }; }
   },
   async getProgress(_args: Record<string, never>) {
     const s = load(); const now = Date.now();
