@@ -1,14 +1,15 @@
 // Quiet Desk public API — Zion's brain (Google Gemini, free tier).
 // The key lives only here, server-side: GEMINI_API_KEY in Vercel env vars.
 // Returns the exact structured shape App.tsx expects:
-// { zion: { reply, board{title,diagram,keyIdea,steps[{label,detail}],equation},
+// { zion: { reply, board{title,diagram,diagrams[]} (IMAGES ONLY, no board text),
 //           checkQuestion, verifyHint, topic, checkResult, flashcards[] } }
 
 const boardSchema = {
   type: "OBJECT",
   properties: {
     title: { type: "STRING" },
-    diagram: { type: "STRING", enum: ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "sun", "apple", "droplet", "book", "rocket", "heart", "globe"] },
+    diagram: { type: "STRING", enum: ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe"] },
+    diagrams: { type: "ARRAY", items: { type: "STRING", enum: ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe"] } },
     keyIdea: { type: "STRING" },
     steps: {
       type: "ARRAY",
@@ -20,7 +21,7 @@ const boardSchema = {
     },
     equation: { type: "STRING", nullable: true },
   },
-  required: ["title", "diagram", "keyIdea", "steps", "equation"],
+  required: ["title", "diagram", "diagrams", "keyIdea", "steps", "equation"],
 };
 const cardSchema = {
   type: "OBJECT",
@@ -64,8 +65,8 @@ ALWAYS
 ${hasPhoto ? `
 THE STUDENT ATTACHED A PHOTO
 - Look at the photo carefully first. Say briefly what you can see so they know you read it right (the topic, the problem number, the key words). If part is blurry or cut off, say exactly which part and ask for a clearer photo of just that part — never guess unreadable text.
-- If it is notes: summarize the key ideas in plain words, organize them, and put the structure on the board.
-- If it is a worksheet or homework problem: do NOT just give the final answer. Start from what the problem is asking, teach the first step on the board, and let them try the next step. If there are several problems, start with the first one they mention (or the first visible one) and say you'll go one at a time.
+- If it is notes: summarize the key ideas in plain words in your reply, and put only topic pictures on the board.
+- If it is a worksheet or homework problem: do NOT just give the final answer. Start from what the problem is asking, teach the first step in your reply with a topic picture on the board, and let them try the next step. If there are several problems, start with the first one they mention (or the first visible one) and say you'll go one at a time.
 - If it is their own worked answer: check each line, find the first line where it goes wrong, and fix just that.
 - Transcribe numbers, units, and symbols exactly as shown; if a digit is ambiguous, flag it in verifyHint.` : ""}`;
   if (mode === "chat") {
@@ -82,13 +83,13 @@ CHAT MODE — JUST TALK
 WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - Be genuinely useful for ANYTHING they ask — school, games, sports, life. If they ask how to win/do something, tell them exactly how, with specifics. Guide homework with small steps instead of dumping the final answer; everything else, answer directly.
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
-- reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Max ~120 words (2 short paragraphs) unless they ask for more, it is a photo of notes, or an essay. Use real numbers/names. Never repeat the board. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
-- board: MOSTLY DRAWING, minimal words. The board shows a big topic-specific picture; text is just labels. Pick diagram = the drawing that matches the topic exactly: "arena" for Clash Royale / tower games / elixir / decks (draws the actual arena: towers, river, bridges, elixir bar), "brain" emotions/memory/psychology, "atom" chemistry/elements, "cell" biology cells, "dna" genetics, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents/ratios, "money" budget/interest/economics, "soccer" soccer, "music" music, "computer" coding/computers, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "volcano" volcanoes/earth science, "plant" photosynthesis/plants, "sun" light/energy, "droplet" water cycle, "apple" food/nutrition, "book" reading/writing/history, "rocket" space/gravity, "heart" body/health, "globe" geography/earth, "cycle" only for cycles with no matching drawing, "compare" comparing two things, "steps" worked math, "flow" anything else. title = max 5 words. keyIdea = max 8 words, a caption, not a definition. steps = MAX 3, each label MAX 4 words (a number/scene/action, e.g. "You: 10 elixir") and detail MAX 8 words. Never re-explain the reply on the board. equation = worked numbers with real values plugged in, else null.
+- reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Max ~120 words (2 short paragraphs) unless they ask for more, it is a photo of notes, or an essay. Use real numbers/names. The board is pictures only, so your reply carries ALL the words: explanation plus a concrete example. Never describe the board drawing. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
+- board: IMAGES ONLY. The whiteboard shows ONLY big hand-drawn pictures, zero text — no title, no steps, no labels, nothing written. Your job is only to choose the picture(s) that are exactly related to what the student asked about. diagrams = 1 to 3 drawings in flow order (1 if one picture says it, 2-3 only if the idea is a sequence/comparison, e.g. ["sun","plant","droplet"] for photosynthesis, ["arena"] alone for Clash Royale). diagram = diagrams[0]. Choose exactly: "arena" Clash Royale/tower games/elixir/decks (actual arena: towers, river, bridges, elixir bar), "brain" emotions/memory/psychology, "atom" chemistry/elements, "cell" biology cells, "dna" genetics, "microscope" lab/experiments, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents/ratios, "money" budget/interest/economics, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "music" music, "computer" coding/computers, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/frequency/waves, "volcano" volcanoes/earth science, "weather" weather/storms, "fish" ocean/sea life, "eye" vision/eyes, "car" cars/speed/motion, "clock" time/schedules, "pyramid" ancient Egypt/history, "plant" photosynthesis/plants, "sun" light/energy, "droplet" water, "apple" food/nutrition, "book" reading/writing/history, "rocket" space/gravity, "heart" body/health, "globe" geography/earth, "cycle" only for cycles with no matching drawing, "compare" comparing two things, "steps" worked math, "flow" anything else. title = the topic in max 5 words (stored only, never shown). keyIdea = "" and steps = [] and equation = null, always. Never put words on the board.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
 - After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
 - flashcards: when you teach a new concept (board present), add 2-3 flashcards that test the key ideas later — front is a question the student can answer from memory, back is the short answer, topic matches the lesson. Do not copy the check question, and never make a card whose back gives away the answer to a practice or check question the student has not answered yet. Empty list for small talk, pure encouragement, or when you are only waiting for their practice answer.
-- Practice requests: give ONE question at their grade level in the subject, wait for their answer, adapt difficulty (harder when correct, easier with a hint when they miss). Put the practice question on the board as the title/steps.
+- Practice requests: give ONE question at their grade level in the subject, wait for their answer, adapt difficulty (harder when correct, easier with a hint when they miss). Put only a topic picture on the board; the practice question goes in your reply.
 - If the message is pure small talk with nothing to teach, board may be null, checkQuestion null, flashcards empty, topic null.`;
 }
 
@@ -159,15 +160,14 @@ function clampZion(z, mode) {
     topic: null, checkResult: null, flashcards: [],
   };
   if (mode !== "work") return out;
-  if (z?.board?.title && Array.isArray(z.board.steps) && z.board.steps.length) {
-    out.board = {
-      title: String(z.board.title).slice(0, 80),
-      diagram: ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "sun", "apple", "droplet", "book", "rocket", "heart", "globe"].includes(z.board.diagram) ? z.board.diagram : "flow",
-      keyIdea: String(z.board.keyIdea || "").slice(0, 90),
-      steps: z.board.steps.slice(0, 3).map((s) => ({
-        label: String(s.label || "").slice(0, 42), detail: String(s.detail || "").slice(0, 70),
-      })),
-      equation: z.board.equation ? String(z.board.equation).slice(0, 120) : null,
+  if (z?.board && (z.board.diagram || (Array.isArray(z.board.diagrams) && z.board.diagrams.length))) {
+    const KINDS = ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe"];
+    const diagrams = [...new Set((Array.isArray(z.board.diagrams) ? z.board.diagrams : [z.board.diagram]).filter((d) => KINDS.includes(d)))].slice(0, 3);
+    if (diagrams.length) out.board = {
+      title: String(z.board.title || z.topic || diagrams[0]).slice(0, 80),
+      diagram: diagrams[0],
+      diagrams,
+      keyIdea: "", steps: [], equation: null, // images only, no board text
     };
   }
   out.checkQuestion = z?.checkQuestion ? String(z.checkQuestion).slice(0, 300) : null;

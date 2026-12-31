@@ -2,9 +2,9 @@ import { memo, useMemo, type CSSProperties } from "react";
 
 /* Mature scene (V, 2026-12-31): 60/40 — DAY color lives only in the top
    ~40% (purple-blue -> red-orange sunset band pushed high), lower 60%
-   near-black with layered ridge shadows. The sun visibly drifts and
-   breathes, halo pulsing, rays shimmering. NIGHT is bright stars only
-   (V likes it) with glow depth. No trees/houses/clouds/moon.
+   near-black with layered ridge shadows. NO SUN (V final decision):
+   only a soft diffuse horizon glow where it was, fading out at night.
+   NIGHT is bright stars only with glow depth. No trees/houses/clouds/moon.
    Transform/opacity only, small animation budget for phone perf. */
 
 function rng(seed: number) {
@@ -22,18 +22,13 @@ function useStars() {
   }, []);
 }
 
-const SUN_X = 985, SUN_Y = 295; // inside the top-40% color band
+const GLOW_X = 985; // soft horizon glow centre, inside the top-40% color band
 
 export const Landscape = memo(function Landscape({ night, quiet }: { night: boolean; quiet: boolean }) {
   const stars = useStars();
   const skyNight: CSSProperties = { transition: night ? "opacity 1.7s ease 0.55s" : "opacity 1.2s ease 0s" };
   const starsFade: CSSProperties = { transition: night ? "opacity 1.2s ease 1.05s" : "opacity 0.7s ease 0s" };
   const groundFade: CSSProperties = { transition: "opacity 1.6s ease 0.35s" };
-  const sunSink: CSSProperties = {
-    transform: night ? "translate(-70px, 430px)" : "translate(0px, 0px)",
-    transition: night ? "transform 1.9s cubic-bezier(.45,.02,.35,1) 0.05s" : "transform 1.95s cubic-bezier(.28,1.08,.4,1) 0.35s",
-  };
-  const rays = Array.from({ length: 12 }, (_, i) => (i * 360) / 12);
 
   return (
     <div aria-hidden="true" className="qd-landscape pointer-events-none fixed inset-0 overflow-hidden">
@@ -58,19 +53,13 @@ export const Landscape = memo(function Landscape({ night, quiet }: { night: bool
             <stop offset="75%" stopColor="#0b1634" />
             <stop offset="100%" stopColor="#05081a" />
           </linearGradient>
-          <radialGradient id="qd-sun-core" cx="42%" cy="36%" r="65%">
-            <stop offset="0%" stopColor="#fffbe8" />
-            <stop offset="38%" stopColor="#ffe9a8" />
-            <stop offset="72%" stopColor="#ffb347" />
-            <stop offset="100%" stopColor="#f2762e" />
-          </radialGradient>
-          <radialGradient id="qd-sun-halo" cx="50%" cy="50%" r="50%">
+          <radialGradient id="qd-horizon-glow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#ffc46b" stopOpacity="0.9" />
             <stop offset="34%" stopColor="#ff8a3d" stopOpacity="0.42" />
             <stop offset="68%" stopColor="#e05a33" stopOpacity="0.14" />
             <stop offset="100%" stopColor="#e05a33" stopOpacity="0" />
           </radialGradient>
-          <radialGradient id="qd-sun-shadow" cx="50%" cy="50%" r="50%">
+          <radialGradient id="qd-glow-shadow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#000000" stopOpacity="0.55" />
             <stop offset="60%" stopColor="#000000" stopOpacity="0.28" />
             <stop offset="100%" stopColor="#000000" stopOpacity="0" />
@@ -118,33 +107,17 @@ export const Landscape = memo(function Landscape({ night, quiet }: { night: bool
           {stars.far.slice(0, 30).map((s, i) => <circle key={`d${i}`} cx={s.x} cy={s.y * 0.3} r={s.r} opacity={0.65} />)}
         </g>
 
-        {/* sun shadow/glow cast onto the dark below */}
-        <ellipse cx={SUN_X} cy="430" rx="520" ry="120" fill="url(#qd-sun-shadow)" opacity={night ? 0 : 1} style={groundFade} />
-        <rect x={SUN_X - 330} y="345" width="660" height="330" fill="url(#qd-glow-fall)" opacity={night ? 0 : 0.85} style={groundFade} />
+        {/* soft horizon glow + shadow cast onto the dark below (no sun) */}
+        <ellipse cx={GLOW_X} cy="430" rx="520" ry="120" fill="url(#qd-glow-shadow)" opacity={night ? 0 : 1} style={groundFade} />
+        <rect x={GLOW_X - 330} y="345" width="660" height="330" fill="url(#qd-glow-fall)" opacity={night ? 0 : 0.85} style={groundFade} />
 
-        {/* SUN — visibly moving: slow drift arc + breathe + halo pulse + ray shimmer */}
-        <g style={sunSink}>
-          <g style={{ animation: quiet ? undefined : "qd-sun-drift 16s ease-in-out infinite alternate" }}>
-            <g style={{ transformOrigin: `${SUN_X}px ${SUN_Y}px`, animation: quiet ? undefined : "qd-sun-halo-pulse 7s ease-in-out infinite" }}>
-              <circle cx={SUN_X} cy={SUN_Y} r="360" fill="url(#qd-sun-halo)" opacity={night ? 0 : 0.95} style={{ transition: night ? "opacity 1.3s ease 0.8s" : "opacity 1.3s ease 0.5s" }} />
-              <circle cx={SUN_X} cy={SUN_Y} r="165" fill="url(#qd-sun-halo)" opacity={night ? 0 : 1} style={{ transition: night ? "opacity 1.1s ease 0.9s" : "opacity 1.2s ease 0.55s" }} />
-            </g>
-            {/* shimmering rays, slowly rotating */}
-            <g style={{ transformOrigin: `${SUN_X}px ${SUN_Y}px`, animation: quiet ? undefined : "qd-sun-rays 46s linear infinite" }} opacity={night ? 0 : 0.5}>
-              {rays.map((a, i) => (
-                <line key={a} x1={SUN_X} y1={SUN_Y - 86} x2={SUN_X} y2={SUN_Y - (i % 2 ? 128 : 158)}
-                  stroke="#ffc46b" strokeWidth={i % 2 ? 3 : 5} strokeLinecap="round"
-                  transform={`rotate(${a} ${SUN_X} ${SUN_Y})`}
-                  style={{ animation: quiet ? undefined : `qd-ray-shimmer ${3.4 + (i % 4) * 0.7}s ease-in-out ${i * 0.32}s infinite` }} />
-              ))}
-            </g>
-            <g style={{ transformOrigin: `${SUN_X}px ${SUN_Y}px`, animation: quiet ? undefined : "qd-sun-breathe 8s ease-in-out infinite" }}>
-              <circle cx={SUN_X} cy={SUN_Y} r="66" fill="url(#qd-sun-core)" />
-              <circle cx={SUN_X} cy={SUN_Y} r="66" fill="none" stroke="#ffd98a" strokeWidth="2" opacity="0.65" />
-              <ellipse cx={SUN_X - 22} cy={SUN_Y - 26} rx="20" ry="13" fill="#ffffff" opacity="0.65" transform={`rotate(-24 ${SUN_X - 22} ${SUN_Y - 26})`} />
-              <path d={`M ${SUN_X - 66} ${SUN_Y + 18} A 66 66 0 0 0 ${SUN_X + 66} ${SUN_Y + 18} A 78 52 0 0 1 ${SUN_X - 66} ${SUN_Y + 18} Z`} fill="#c44a1e" opacity="0.28" />
-            </g>
-          </g>
+        {/* NO SUN — just a wide, soft horizon glow so the sunset still reads.
+            It breathes very slowly and fades away at night. */}
+        <g opacity={night ? 0 : 1} style={{ transition: night ? "opacity 1.6s ease 0.35s" : "opacity 1.5s ease 0.3s" }}>
+          <ellipse cx={GLOW_X} cy="352" rx="560" ry="150" fill="url(#qd-horizon-glow)" opacity="0.75"
+            style={{ transformOrigin: `${GLOW_X}px 352px`, animation: quiet ? undefined : "qd-glow-breathe 11s ease-in-out infinite" }} />
+          <ellipse cx={GLOW_X} cy="368" rx="330" ry="82" fill="url(#qd-horizon-glow)" opacity="0.9"
+            style={{ transformOrigin: `${GLOW_X}px 368px`, animation: quiet ? undefined : "qd-glow-breathe 8s ease-in-out infinite reverse" }} />
         </g>
 
         {/* NIGHT stars with glow halos */}

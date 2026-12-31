@@ -5,9 +5,14 @@
 // the student's own device (no accounts yet), and Zion is reached through
 // the /api/chat serverless function, which calls Gemini server-side.
 
+export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe";
+/* Board is IMAGES ONLY: diagrams = 1-3 topic pictures drawn large.
+   title/keyIdea/steps/equation stay in the shape for stored data but
+   are empty and never rendered as text on the board. */
 export type Board = {
   title: string;
-  diagram: "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe";
+  diagram: DiagramKind;
+  diagrams?: DiagramKind[];
   keyIdea: string;
   steps: { label: string; detail: string }[];
   equation: string | null;

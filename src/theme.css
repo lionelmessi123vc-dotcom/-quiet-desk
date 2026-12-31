@@ -401,20 +401,11 @@ button, [role="button"], select, summary { min-height: 2.75rem; }
   .qd-draw-path { stroke-dashoffset: 0 !important; }
 }
 
-@keyframes qd-sun-breathe { 0%,100% { transform: scale(1); opacity:.96; } 50% { transform: scale(1.035); opacity:1; } }
-
-/* ---- 60/40 premium pass: sun motion, grain, deep little shadows ---- */
-@keyframes qd-sun-drift {
-  0% { transform: translate(-34px, 16px); }
-  50% { transform: translate(6px, -14px); }
-  100% { transform: translate(42px, 10px); }
+/* ---- horizon glow (no sun): slow breathing of the diffuse sunset glow ---- */
+@keyframes qd-glow-breathe {
+  0%, 100% { transform: scale(1); opacity: .82; }
+  50% { transform: scale(1.07); opacity: 1; }
 }
-@keyframes qd-sun-halo-pulse {
-  0%, 100% { transform: scale(1); opacity: .88; }
-  50% { transform: scale(1.09); opacity: 1; }
-}
-@keyframes qd-sun-rays { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes qd-ray-shimmer { 0%, 100% { opacity: .18; } 50% { opacity: .85; } }
 .qd-grain {
   opacity: .05; pointer-events: none;
   background-image:
