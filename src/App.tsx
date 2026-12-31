@@ -4,7 +4,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fileToBase64, type ApiResponse } from "./api";
 import { Landscape } from "./landscape";
-import { Whiteboard, EmptyBoard, type Board } from "./whiteboard";
+import { Whiteboard, EmptyBoard, SketchingBoard, type Board } from "./whiteboard";
 
 type Mode = "work" | "chat";
 type Msg = ApiResponse<typeof api, "getConversation">["messages"][number];
@@ -1026,11 +1026,21 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [homeKey, setHomeKey] = useState(0);
-  // Only boards from messages newer than this id may show. Sending a new
-  // question raises the floor past every old message, so the whiteboard
-  // wipes blank immediately and past work never lingers; the new reply's
-  // board (a newer message) is the only one that can appear.
-  const [boardFloorId, setBoardFloorId] = useState(0);
+  // The board is explicit state tied to the NEWEST reply — never derived
+  // by scanning back for any older message with a board (that resurrected
+  // the previous question's picture whenever the newest reply had no
+  // board, failed, or the message list had not refreshed yet).
+  // "sketching": wiped the instant a question is sent.
+  // "board"/"empty": exactly what the newest reply brought (empty if it
+  // brought no board — blank ask state, never the old image).
+  // "derive": just opened a saved conversation; show its last reply's
+  // board (or blank if that reply had none).
+  type BoardView =
+    | { kind: "sketching"; convId: number | null }
+    | { kind: "board"; board: Board; key: number; convId: number | null }
+    | { kind: "empty"; convId: number | null }
+    | { kind: "derive"; convId: number | null };
+  const [boardView, setBoardView] = useState<BoardView>({ kind: "empty", convId: null });
   const [now, setNow] = useState(new Date());
   const scrollRef = useRef<HTMLDivElement>(null);
   // Bumped when a send starts and when New chat is tapped, so a reply that
@@ -1053,13 +1063,19 @@ export function App() {
     enabled: conversationId != null,
   });
   const messages: Msg[] = conversationId != null ? conversation.data?.messages ?? [] : [];
-  const latestBoard: { board: Board; id: number } | null = useMemo(() => {
+  const boardToShow: { board: Board; key: number } | "sketching" | null = useMemo(() => {
+    if (pendingText) return "sketching"; // wiped on send, whatever came before
+    if (boardView.kind === "sketching") return "sketching";
+    if (boardView.kind === "board") return { board: boardView.board, key: boardView.key };
+    if (boardView.kind === "empty") return null;
+    // derive (opened saved conversation): ONLY its newest Zion reply may
+    // put a picture up; if that reply had no board, the board is blank.
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const m = messages[i];
-      if (m?.board && m.id > boardFloorId) return { board: m.board, id: m.id };
+      if (m?.role === "zion") return m.board ? { board: m.board, key: m.id } : null;
     }
     return null;
-  }, [messages, boardFloorId]);
+  }, [messages, boardView, pendingText]);
 
   // Only the hour matters here (auto day/night); re-render only when it flips.
   useEffect(() => {
@@ -1122,7 +1138,7 @@ export function App() {
   const deleteConv = useMutation({
     mutationFn: (id: number) => api.deleteConversation({ id }),
     onSuccess: (_d, id) => {
-      if (id === conversationId) { setConversationId(null); setBoardFloorId(0); setView("home"); setHomeKey((k) => k + 1); }
+      if (id === conversationId) { setConversationId(null); setBoardView({ kind: "empty", convId: null }); setView("home"); setHomeKey((k) => k + 1); }
       void queryClient.invalidateQueries({ queryKey: ["state"] });
     },
   });
@@ -1137,12 +1153,18 @@ export function App() {
       // saved in the drawer, but the main page stays put.
       if (variables.epoch !== sendEpochRef.current) return;
       setConversationId(data.conversationId);
+      // Newest reply decides the board, full stop: its pictures, or blank
+      // if it brought none / could not answer. Never the previous image.
+      setBoardView(data.zionMessage?.board
+        ? { kind: "board", board: data.zionMessage.board, key: data.zionMessage.id, convId: data.conversationId }
+        : { kind: "empty", convId: data.conversationId });
       setPendingText(null);
       setPendingPhoto(null);
       setSendError(data.error);
     },
     onError: (e, variables) => {
       if (variables.epoch !== sendEpochRef.current) return;
+      setBoardView({ kind: "empty", convId: variables.conversationId });
       setPendingText(null);
       setPendingPhoto(null);
       setSendError(e instanceof Error && e.message ? e.message : "That didn't go through. Check your connection and try again.");
@@ -1208,7 +1230,7 @@ export function App() {
     setAttachment(null);
     setView("chat");
     setConversationId(convId);
-    setBoardFloorId(convId == null ? 0 : messages[messages.length - 1]?.id ?? 0);
+    setBoardView({ kind: "sketching", convId }); // wipe old picture immediately
     sendEpochRef.current += 1;
     send.mutate({
       text: trimmed, mode: m, conversationId: convId,
@@ -1220,7 +1242,7 @@ export function App() {
   const goHome = () => {
     setView("home");
     setConversationId(null);
-    setBoardFloorId(0);
+    setBoardView({ kind: "empty", convId: null });
     setComposer("");
     setSendError(null);
     setAttachError(null);
@@ -1245,7 +1267,7 @@ export function App() {
 
   const openConversation = (id: number, m: Mode) => {
     setConversationId(id);
-    setBoardFloorId(0);
+    setBoardView({ kind: "derive", convId: id });
     setMode(m);
     setView("chat");
     setDrawer(false);
@@ -1455,7 +1477,7 @@ export function App() {
                 ]).map((t) => (
                   <button
                     key={t.m} type="button" aria-pressed={mode === t.m}
-                    onClick={() => { if (t.m !== mode) { setMode(t.m); setConversationId(null); setBoardFloorId(0); setSendError(null); } }}
+                    onClick={() => { if (t.m !== mode) { setMode(t.m); setConversationId(null); setBoardView({ kind: "empty", convId: null }); setSendError(null); } }}
                     className="flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition active:scale-[.97] sm:gap-2 sm:px-4 sm:text-sm"
                     style={mode === t.m ? { background: "linear-gradient(155deg,#426f55,#22392c)", color: "#f7f2e7", boxShadow: "0 2px 7px rgba(6,16,11,.26), inset 0 1px 0 rgba(255,255,255,.4)", textShadow: "0 1px 3px rgba(0,0,0,.45)" } : { color: "var(--dim)" }}
                   >
@@ -1535,8 +1557,10 @@ export function App() {
               {/* whiteboard column */}
               {mode === "work" && (
                 <section className="qd-scroll order-first min-h-0 overflow-y-auto py-1 lg:order-none lg:py-3" aria-label="Teaching whiteboard">
-                  {latestBoard ? (
-                    <Whiteboard board={latestBoard.board} boardKey={latestBoard.id} />
+                  {boardToShow === "sketching" ? (
+                    <SketchingBoard />
+                  ) : boardToShow ? (
+                    <Whiteboard board={boardToShow.board} boardKey={boardToShow.key} />
                   ) : (
                     <EmptyBoard />
                   )}

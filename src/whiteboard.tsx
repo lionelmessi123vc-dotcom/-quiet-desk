@@ -9,7 +9,7 @@ export type Board = NonNullable<
 /* The teacher's whiteboard: always warm white, aluminum frame, marker
    tray, gloss, soft black shadow. IMAGES ONLY (V final decision): the
    board shows only big topic-related hand-drawn marker pictures,
-   sketching in sequence, 1-3 in a flow with arrows. No title, no
+   sketching in sequence, a 3-4 picture step sequence with arrows + tiny step numbers. No title, no
    steps, no text on the board — Zion's reply carries the words.
    No emojis, ever. */
 
@@ -575,13 +575,123 @@ function WeatherIllo({ x, y, s, delay }: IlloProps) {
   );
 }
 
-type IlloKind = "plant" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "sprout" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather";
 
-const DIAGRAM_KINDS: IlloKind[] = ["arena","brain","atom","cell","graph","triangle","fraction","money","soccer","music","computer","scale","magnet","volcano","dna","keyboard","clock","wave","microscope","eye","car","pyramid","chess","basketball","fish","weather","plant","sun","apple","droplet","book","rocket","heart","globe"];
+/* ---- stage / anatomy / generic-step drawings (tasteful, educational) ---- */
+function PersonIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    <circle cx="0" cy="-52" r="20" fill="#f2c9a4" opacity="0.95" className="qd-board-pop" style={vars(delay+0.5)} />
+    <SketchPath d="M -20 -50 A 20 20 0 1 1 20 -53 A 20 20 0 1 1 -19 -46" delay={delay} stroke={INK} width={3.8} len={140} dur={0.7} />
+    <path d="M -24 -28 Q 0 -38, 24 -28 L 20 26 L -20 26 Z" fill="#7ec3ee" opacity="0.9" className="qd-board-pop" style={vars(delay+0.8)} />
+    <SketchPath d="M -24 -28 Q 0 -38, 24 -28 L 20 26 L -20 26 Z M -22 -20 L -46 14 M 22 -20 L 46 14" delay={delay+0.65} stroke={BLUE} width={3.8} len={300} dur={0.9} />
+    <SketchPath d="M -12 26 L -14 66 M 12 26 L 14 66 M -14 66 L -26 66 M 14 66 L 26 66" delay={delay+1.2} stroke={INK} width={4.2} len={130} dur={0.7} />
+  </g>);
+}
+function SignalIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    <path d="M 8 -74 L -34 6 L -4 6 L -16 74 L 40 -14 L 8 -14 Z" fill="#ffd94d" opacity="0.95" className="qd-board-pop" style={vars(delay+0.55)} />
+    <SketchPath d="M 8 -74 L -34 6 L -4 6 L -16 74 L 40 -14 L 8 -14 Z" delay={delay} stroke={AMBER} width={4.4} len={360} dur={1} />
+    <SketchPath d="M -62 -40 Q -74 0, -62 40 M 62 -40 Q 74 0, 62 40" delay={delay+0.95} stroke={PURPLE} width={3.6} len={180} dur={0.8} opacity={0.8} />
+  </g>);
+}
+function VesselIllo({ x, y, s, delay, open=false }: IlloProps & { open?: boolean }) {
+  const w = open ? 40 : 17;
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    <path d={`M -78 ${-w-16} Q 0 ${-w-30}, 78 ${-w-16} L 78 ${w+16} Q 0 ${w+30}, -78 ${w+16} Z`} fill="#f2a7a7" opacity="0.85" className="qd-board-pop" style={vars(delay+0.5)} />
+    <path d={`M -78 ${-w} Q 0 ${-w-12}, 78 ${-w} L 78 ${w} Q 0 ${w+12}, -78 ${w} Z`} fill="#e85d4f" opacity={open?0.95:0.75} className="qd-board-pop" style={vars(delay+0.75)} />
+    <SketchPath d={`M -78 ${-w-16} Q 0 ${-w-30}, 78 ${-w-16} M -78 ${w+16} Q 0 ${w+30}, 78 ${w+16}`} delay={delay} stroke={RED} width={4.2} len={340} dur={0.9} />
+    {(open?[-52,-18,18,52]:[-40,0,40]).map((cx,i)=>(
+      <ellipse key={cx} cx={cx} cy={i%2?8:-8} rx="13" ry="9" fill="#ffb3ab" opacity="0.95" className="qd-board-pop" style={vars(delay+1+i*0.14)} />))}
+    <Arrow x1={-64} y1={0} x2={64} y2={0} delay={delay+1.25} color="#ffffff" bend={0} />
+  </g>);
+}
+function HeartPumpIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    <SketchPath d="M -34 -44 Q -34 -72, -8 -70 M 6 -58 Q 6 -82, 30 -78 M 34 -44 Q 52 -66, 66 -52" delay={delay} stroke={RED} width={9} len={180} dur={0.8} />
+    <path d="M -38 -46 C -66 -30, -58 28, -18 58 Q 0 72, 16 54 C 48 22, 54 -34, 28 -52 C 8 -64, -18 -60, -38 -46 Z" fill="#e85d4f" opacity="0.92" className="qd-board-pop" style={vars(delay+0.55)} />
+    <SketchPath d="M -38 -46 C -66 -30, -58 28, -18 58 Q 0 72, 16 54 C 48 22, 54 -34, 28 -52 C 8 -64, -18 -60, -38 -46" delay={delay+0.35} stroke={RED} width={4.4} len={420} dur={1} />
+    <SketchPath d="M -8 -52 C -4 -18, -2 18, 2 50" delay={delay+1.1} stroke="#ffffff" width={3.6} len={120} dur={0.7} opacity={0.85} />
+    <SketchPath d="M -72 -8 Q -88 10, -72 28 M 66 -6 Q 82 12, 66 30" delay={delay+1.35} stroke={PINK} width={3.6} len={110} dur={0.7} />
+  </g>);
+}
+function LungIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    <SketchPath d="M 0 -72 L 0 -34 M 0 -34 Q -18 -24, -30 -8 M 0 -34 Q 18 -24, 30 -8" delay={delay} stroke={BLUE} width={6} len={130} dur={0.7} />
+    <path d="M -30 -12 C -62 -6, -70 44, -52 64 Q -28 76, -14 58 L -12 -2 Z" fill="#f6a8c1" opacity="0.9" className="qd-board-pop" style={vars(delay+0.7)} />
+    <path d="M 30 -12 C 62 -6, 70 44, 52 64 Q 28 76, 14 58 L 12 -2 Z" fill="#f28ba0" opacity="0.9" className="qd-board-pop" style={vars(delay+0.85)} />
+    <SketchPath d="M -30 -12 C -62 -6, -70 44, -52 64 Q -28 76, -14 58 L -12 -2 M 30 -12 C 62 -6, 70 44, 52 64 Q 28 76, 14 58 L 12 -2" delay={delay+0.55} stroke={PINK} width={4} len={420} dur={1} />
+  </g>);
+}
+function MuscleIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s}) rotate(-18)`}>
+    <path d="M -70 26 Q -76 -34, -18 -46 Q 44 -58, 66 -16 Q 78 22, 34 40 Q -30 56, -70 26 Z" fill="#e88a7a" opacity="0.92" className="qd-board-pop" style={vars(delay+0.5)} />
+    <SketchPath d="M -70 26 Q -76 -34, -18 -46 Q 44 -58, 66 -16 Q 78 22, 34 40 Q -30 56, -70 26" delay={delay} stroke={RED} width={4.4} len={420} dur={1} />
+    <SketchPath d="M -52 -18 Q 0 -34, 50 -14 M -54 8 Q 0 -8, 52 12" delay={delay+0.9} stroke="#ffffff" width={3.6} len={240} dur={0.8} opacity={0.85} />
+  </g>);
+}
+function BoneIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s}) rotate(-32)`}>
+    <path d="M -58 -18 A 20 20 0 1 1 -58 18 L 58 18 A 20 20 0 1 1 58 -18 Z" fill="#fdf6e3" opacity="0.97" className="qd-board-pop" style={vars(delay+0.5)} />
+    <SketchPath d="M -58 -18 A 20 20 0 1 1 -58 18 L 58 18 A 20 20 0 1 1 58 -18 Z" delay={delay} stroke={INK} width={4.2} len={380} dur={1} />
+  </g>);
+}
+function BulbIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    <circle cx="0" cy="-18" r="46" fill="#ffe98a" opacity="0.9" className="qd-board-pop" style={vars(delay+0.5)} />
+    <SketchPath d="M -44 -16 A 46 46 0 1 1 44 -20 A 46 46 0 0 1 22 22 L -22 22 A 46 46 0 0 1 -44 -16" delay={delay} stroke={AMBER} width={4.4} len={340} dur={1} />
+    <SketchPath d="M -18 -34 L -6 -2 L 6 -34 L 16 -4" delay={delay+0.9} stroke={AMBER} width={3.8} len={110} dur={0.6} />
+    <SketchPath d="M -20 34 L 20 34 M -20 48 L 20 48 M -12 62 L 12 62" delay={delay+1.25} stroke={INK} width={4.4} len={110} dur={0.6} />
+    <SketchPath d="M -70 -52 L -58 -40 M 70 -52 L 58 -40 M 0 -82 L 0 -68" delay={delay+1.5} stroke={AMBER} width={4} len={70} dur={0.45} />
+  </g>);
+}
+function GearIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    {[0,45,90,135,180,225,270,315].map((a,i)=>{const r=a*Math.PI/180;return(
+      <rect key={a} x="-11" y="-72" width="22" height="26" rx="5" fill="#9aa6ae" opacity="0.95"
+        transform={`rotate(${a})`} className="qd-board-pop" style={vars(delay+0.35+i*0.08)} />);})}
+    <circle cx="0" cy="0" r="50" fill="#c3ccd2" opacity="0.97" className="qd-board-pop" style={vars(delay+0.8)} />
+    <SketchPath d="M -50 2 A 50 50 0 1 1 50 -2 A 50 50 0 1 1 -49 6" delay={delay+0.65} stroke={INK} width={4} len={330} dur={0.9} />
+    <circle cx="0" cy="0" r="20" fill="#ffffff" className="qd-board-pop" style={vars(delay+1.25)} />
+    <SketchPath d="M -20 1 A 20 20 0 1 1 20 -1 A 20 20 0 1 1 -19 4" delay={delay+1.15} stroke={INK} width={3.8} len={140} dur={0.65} />
+  </g>);
+}
+function TargetIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    {[62,44,26].map((r,i)=>(<circle key={r} cx="0" cy="0" r={r} fill={i%2?"#ffffff":"#f28ba0"} opacity="0.95" className="qd-board-pop" style={vars(delay+0.4+i*0.22)} />))}
+    <SketchPath d="M -62 2 A 62 62 0 1 1 62 -2 A 62 62 0 1 1 -61 6" delay={delay} stroke={RED} width={4.4} len={420} dur={1} />
+    <circle cx="0" cy="0" r="10" fill={RED} className="qd-board-pop" style={vars(delay+1.1)} />
+    <SketchPath d="M 58 -58 L 8 -8 M 58 -58 L 40 -60 M 58 -58 L 56 -40" delay={delay+1.25} stroke={INK} width={4.4} len={110} dur={0.6} />
+  </g>);
+}
+function StairsIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    <path d="M -84 62 L -84 30 L -42 30 L -42 -2 L 0 -2 L 0 -34 L 42 -34 L 42 -66 L 84 -66 L 84 62 Z" fill="#a8d8f0" opacity="0.85" className="qd-board-pop" style={vars(delay+0.55)} />
+    <SketchPath d="M -84 62 L -84 30 L -42 30 L -42 -2 L 0 -2 L 0 -34 L 42 -34 L 42 -66 L 84 -66 L 84 62 Z" delay={delay} stroke={BLUE} width={4.4} len={560} dur={1.1} />
+    <circle cx="62" cy="-84" r="10" fill="#ffd94d" className="qd-board-pop" style={vars(delay+1.35)} />
+  </g>);
+}
+function ShieldIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    <path d="M 0 -70 L 56 -48 L 56 6 Q 56 52, 0 76 Q -56 52, -56 6 L -56 -48 Z" fill="#a8d8f0" opacity="0.9" className="qd-board-pop" style={vars(delay+0.5)} />
+    <SketchPath d="M 0 -70 L 56 -48 L 56 6 Q 56 52, 0 76 Q -56 52, -56 6 L -56 -48 Z" delay={delay} stroke={BLUE} width={4.4} len={440} dur={1} />
+    <SketchPath d="M -26 2 L -6 24 L 32 -26" delay={delay+0.95} stroke={GREEN} width={6} len={100} dur={0.6} />
+  </g>);
+}
+function SparkIllo({ x, y, s, delay }: IlloProps) {
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    <path d="M 0 -76 Q 10 -22, 66 -12 Q 16 0, 8 62 Q -2 8, -62 -4 Q -12 -16, 0 -76 Z" fill="#ffd94d" opacity="0.95" className="qd-board-pop" style={vars(delay+0.5)} />
+    <SketchPath d="M 0 -76 Q 10 -22, 66 -12 Q 16 0, 8 62 Q -2 8, -62 -4 Q -12 -16, 0 -76" delay={delay} stroke={AMBER} width={4.2} len={420} dur={1} />
+    <circle cx="52" cy="52" r="7" fill={PINK} className="qd-board-pop" style={vars(delay+1.2)} />
+    <circle cx="-56" cy="44" r="5" fill={BLUE} className="qd-board-pop" style={vars(delay+1.35)} />
+  </g>);
+}
+
+type IlloKind = "plant" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "sprout" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark";
+
+const DIAGRAM_KINDS: IlloKind[] = ["arena","brain","atom","cell","graph","triangle","fraction","money","soccer","music","computer","scale","magnet","volcano","dna","keyboard","clock","wave","microscope","eye","car","pyramid","chess","basketball","fish","weather","person","signal","vessel","vesselopen","heartpump","lung","muscle","bone","bulb","gear","target","stairs","shield","spark","plant","sun","apple","droplet","book","rocket","heart","globe"];
 
 function pickIllustrations(board: Board): IlloKind[] {
   const chosen = (board.diagrams ?? []).filter((d) => (DIAGRAM_KINDS as string[]).includes(d)) as IlloKind[];
-  if (chosen.length) return [...new Set(chosen)].slice(0, 3);
+  if (chosen.length) return chosen.slice(0, 4);
   if (board.diagram === "plant") return ["sun", "plant", "droplet"];
   if ((DIAGRAM_KINDS as string[]).includes(board.diagram)) return [board.diagram as IlloKind];
   const hay = `${board.title} ${board.keyIdea} ${board.steps.map((s) => `${s.label} ${s.detail}`).join(" ")}`.toLowerCase();
@@ -623,8 +733,19 @@ function pickIllustrations(board: Board): IlloKind[] {
   test("fish", ["fish", "ocean", "sea", "shark", "whale", "marine"]);
   test("weather", ["weather", "cloud", "storm", "snow", "thunder", "forecast"]);
   test("plant", ["plant", "leaf", "grow", "seed", "tree"]);
+  test("vesselopen", ["blood flow", "blood flows", "erection", "arousal", "blood vessel", "circulation"]);
+  test("signal", ["signal", "nerve", "impulse", "electricity", "voltage"]);
+  test("person", ["person", "human", "man ", "men ", "woman", "body"]);
+  test("lung", ["lung", "breath", "oxygen", "respir"]);
+  test("muscle", ["muscle", "strength", "exercise", "workout"]);
+  test("bone", ["bone", "skeleton", "fracture"]);
+  test("bulb", ["idea", "invent", "light bulb", "understand"]);
+  test("gear", ["machine", "engine", "mechanism", "how it works"]);
+  test("target", ["goal", "aim", "target", "accuracy"]);
+  test("stairs", ["step by step", "improve", "level up", "progress"]);
+  test("shield", ["protect", "safety", "immune", "defense", "defend"]);
   if (picks.length === 0) picks.push("sprout");
-  return picks.slice(0, 3);
+  return picks.slice(0, 4);
 }
 
 function Illustration({ kind, x, y, s, delay }: { kind: IlloKind; x: number; y: number; s: number; delay: number }) {
@@ -663,6 +784,20 @@ function Illustration({ kind, x, y, s, delay }: { kind: IlloKind; x: number; y: 
     case "basketball": return <BasketballIllo x={x} y={y} s={s} delay={delay} />;
     case "fish": return <FishIllo x={x} y={y} s={s} delay={delay} />;
     case "weather": return <WeatherIllo x={x} y={y} s={s} delay={delay} />;
+    case "person": return <PersonIllo x={x} y={y} s={s} delay={delay} />;
+    case "signal": return <SignalIllo x={x} y={y} s={s} delay={delay} />;
+    case "heartpump": return <HeartPumpIllo x={x} y={y} s={s} delay={delay} />;
+    case "lung": return <LungIllo x={x} y={y} s={s} delay={delay} />;
+    case "muscle": return <MuscleIllo x={x} y={y} s={s} delay={delay} />;
+    case "bone": return <BoneIllo x={x} y={y} s={s} delay={delay} />;
+    case "bulb": return <BulbIllo x={x} y={y} s={s} delay={delay} />;
+    case "gear": return <GearIllo x={x} y={y} s={s} delay={delay} />;
+    case "target": return <TargetIllo x={x} y={y} s={s} delay={delay} />;
+    case "stairs": return <StairsIllo x={x} y={y} s={s} delay={delay} />;
+    case "shield": return <ShieldIllo x={x} y={y} s={s} delay={delay} />;
+    case "spark": return <SparkIllo x={x} y={y} s={s} delay={delay} />;
+    case "vessel": return <VesselIllo x={x} y={y} s={s} delay={delay} />;
+    case "vesselopen": return <VesselIllo x={x} y={y} s={s} delay={delay} open />;
     default: return <PlantIllo x={x} y={y} s={s * 0.92} delay={delay} />;
   }
 }
@@ -672,30 +807,43 @@ function Illustration({ kind, x, y, s, delay }: { kind: IlloKind; x: number; y: 
 function IllustrationRow({ board, baseDelay }: { board: Board; baseDelay: number }) {
   const kinds = pickIllustrations(board);
   const W = 800;
-  const cy = 215;
+  const cy = 225;
   const positions =
-    kinds.length === 1 ? [W / 2] : kinds.length === 2 ? [W / 2 - 195, W / 2 + 195] : [W / 2 - 258, W / 2, W / 2 + 258];
+    kinds.length === 1 ? [W / 2]
+    : kinds.length === 2 ? [W / 2 - 195, W / 2 + 195]
+    : kinds.length === 3 ? [W / 2 - 258, W / 2, W / 2 + 258]
+    : [112, 304, 496, 688];
   const scale =
-    kinds.length === 1
-      ? (kinds[0] === "arena" || kinds[0] === "soccer" ? 1.95 : 2.05)
-      : kinds.length === 2 ? 1.42 : 1.12;
-  const gap = kinds.length === 2 ? 128 : 96;
+    kinds.length === 1 ? (kinds[0] === "arena" || kinds[0] === "soccer" ? 1.95 : 2.05)
+    : kinds.length === 2 ? 1.42
+    : kinds.length === 3 ? 1.12 : 0.86;
+  const gap = kinds.length === 2 ? 128 : kinds.length === 3 ? 96 : 74;
+  const stepDelay = 0.95;
   return (
-    <svg viewBox={`0 0 ${W} 430`} className="mx-auto w-full max-w-[820px]" role="img" aria-label={`Drawn picture for ${board.title || "this topic"}`}>
+    <svg viewBox={`0 0 ${W} 450`} className="mx-auto w-full max-w-[820px]" role="img" aria-label={`Step-by-step drawn pictures for ${board.title || "this topic"}`}>
       {positions.slice(0, -1).map((x, i) => {
         const next = positions[i + 1] ?? x;
         return (
           <Arrow key={i} x1={x + gap} y1={cy} x2={next - gap} y2={cy}
-            delay={baseDelay + 1.15 + i * 0.85} color={i % 2 === 0 ? GREEN : AMBER} bend={30} />
+            delay={baseDelay + (i + 1) * stepDelay - 0.35} color={i % 2 === 0 ? GREEN : AMBER} bend={30} />
         );
       })}
       {board.diagram === "cycle" && positions.length > 1 && (
-        <Arrow x1={(positions[positions.length - 1] ?? W / 2) + 36} y1={cy + 128}
-          x2={(positions[0] ?? W / 2) - 36} y2={cy + 128}
-          delay={baseDelay + 2.6} color={BLUE} bend={-40} />
+        <Arrow x1={(positions[positions.length - 1] ?? W / 2) + 36} y1={cy + 140}
+          x2={(positions[0] ?? W / 2) - 36} y2={cy + 140}
+          delay={baseDelay + kinds.length * stepDelay + 0.4} color={BLUE} bend={-40} />
       )}
       {kinds.map((kind, i) => (
-        <Illustration key={`${kind}-${i}`} kind={kind} x={positions[i] ?? W / 2} y={cy} s={scale} delay={baseDelay + i * 0.85} />
+        <g key={`${kind}-${i}`}>
+          <Illustration kind={kind} x={positions[i] ?? W / 2} y={cy} s={scale} delay={baseDelay + i * stepDelay} />
+          {kinds.length > 1 && (
+            <g className="qd-board-pop" style={vars(baseDelay + i * stepDelay + 0.15)}>
+              <circle cx={positions[i] ?? W / 2} cy={cy - 158} r="19" fill="#ffffff" stroke={i % 2 === 0 ? GREEN : AMBER} strokeWidth="3.4" />
+              <text x={positions[i] ?? W / 2} y={cy - 150} textAnchor="middle" fontSize="24" fontWeight="700" fill={INK}
+                style={{ fontFamily: "Caveat, cursive" }}>{i + 1}</text>
+            </g>
+          )}
+        </g>
       ))}
     </svg>
   );
@@ -765,14 +913,49 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
   );
 }
 
-/* A fresh board: completely blank white, no past work, no placeholder
-   drawing. A soft eraser-wipe sheen sweeps across when it appears so
-   the clear reads as intentional. */
+/* A fresh board: blank white with one faint sprout + question mark —
+   the subtle "ask me" state. Never a leftover picture. */
 export function EmptyBoard() {
   return (
-    <BoardFrame label="Blank whiteboard, ready for a new problem">
-      <div className="relative overflow-hidden" style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
+    <BoardFrame label="Blank whiteboard, ready for a new question">
+      <div className="relative flex items-center justify-center overflow-hidden" style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
         <div aria-hidden="true" className="qd-board-wipe" />
+        <svg viewBox="0 0 300 300" className="w-[min(46%,260px)] opacity-45" aria-hidden="true">
+          <PlantIllo x={138} y={168} s={0.95} delay={0.15} />
+          <circle cx="228" cy="72" r="34" fill="none" stroke={GREEN} strokeWidth="3.4" strokeDasharray="7 9" className="qd-board-pop" style={vars(0.7)} />
+          <text x="228" y="90" textAnchor="middle" fontSize="52" fontWeight="700" fill={GREEN}
+            style={{ fontFamily: "Caveat, cursive" }} className="qd-board-pop">?</text>
+        </svg>
+      </div>
+    </BoardFrame>
+  );
+}
+
+/* Board wiped the instant a new question is sent: eraser sheen, then a
+   marker sketching faint dashed step circles 1-2-3 while Zion thinks.
+   The old picture is gone immediately — it can never linger. */
+export function SketchingBoard() {
+  return (
+    <BoardFrame label="Whiteboard wiped, Zion is sketching the new answer">
+      <div className="relative flex items-center justify-center overflow-hidden" style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
+        <div aria-hidden="true" className="qd-board-wipe" />
+        <svg viewBox="0 0 800 450" className="mx-auto w-full max-w-[820px]" aria-hidden="true">
+          {[150, 400, 650].map((cx, i) => (
+            <g key={cx}>
+              <circle cx={cx} cy={225} r="86" fill="none" stroke={i % 2 === 0 ? GREEN : AMBER}
+                strokeWidth="3.6" strokeDasharray="10 12" opacity="0.55"
+                className="qd-board-pop" style={vars(0.25 + i * 0.45)} />
+              <text x={cx} y={240} textAnchor="middle" fontSize="54" fontWeight="700" fill={INK} opacity="0.5"
+                style={{ fontFamily: "Caveat, cursive" }} className="qd-board-pop">{i + 1}</text>
+              {i < 2 && <Arrow x1={cx + 104} y1={225} x2={cx + 146} y2={225} delay={0.6 + i * 0.45} color={INK} bend={26} />}
+            </g>
+          ))}
+          {/* little marker, mid-sketch */}
+          <g transform="translate(668 118) rotate(38)" className="qd-board-pop" style={vars(1.5)}>
+            <rect x="-11" y="-64" width="22" height="62" rx="8" fill={GREEN} />
+            <path d="M -11 -2 L 0 20 L 11 -2 Z" fill={INK} />
+          </g>
+        </svg>
       </div>
     </BoardFrame>
   );
