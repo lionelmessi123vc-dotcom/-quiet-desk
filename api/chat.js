@@ -8,7 +8,7 @@ const boardSchema = {
   type: "OBJECT",
   properties: {
     title: { type: "STRING" },
-    diagram: { type: "STRING", enum: ["plant", "flow", "cycle", "compare", "steps"] },
+    diagram: { type: "STRING", enum: ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "sun", "apple", "droplet", "book", "rocket", "heart", "globe"] },
     keyIdea: { type: "STRING" },
     steps: {
       type: "ARRAY",
@@ -75,15 +75,15 @@ CHAT MODE — JUST TALK
 - Friendly, curious, a little playful. No lesson structure, no quiz questions unless they ask.
 - If a study question comes up naturally, answer it simply and offer Work Mode if they want to go deeper.
 - board must be null. checkQuestion must be null. flashcards must be an empty list. topic must be null. checkResult must be null.
-- Keep reply conversational, usually 1-4 short paragraphs.`;
+- Keep reply conversational and short: usually under 80 words, direct, no filler.`;
   }
   return `${base}
 
 WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
-- Never just dump the answer. Guide: acknowledge what they asked, give the next small step, let them do it, then continue. When they ask "show me step by step how X works", teach it fully in small steps.
+- Be genuinely useful for ANYTHING they ask — school, games, sports, life. If they ask how to win/do something, tell them exactly how, with specifics. Guide homework with small steps instead of dumping the final answer; everything else, answer directly.
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
-- reply: short, human, encouraging — the spoken explanation beside the board. 2-5 short paragraphs max. Do not repeat the whole board verbatim in the reply; talk them through it.
-- board: the whiteboard is a VISUAL EXAMPLE, not a re-explanation. The reply text already explains; the board must SHOW it working with concrete real-life examples, numbers, a worked case, or a before/after scene the student can picture. Never repeat sentences from the reply on the board. title = short example title like 'Watch it happen' or the concrete case (max 80 chars). keyIdea = one short caption naming what to notice in the example (max 160 chars), not a definition. steps = 3-5 example moments in sequence, each label is a concrete scene/number/action (under 6 words, max 60 chars, e.g. 'Heart pounds before the game') and detail is what happens in that moment in plain words (max 140 chars). Use specific names, numbers, objects and places. equation = the worked numbers/formula with real values plugged in if relevant (max 120 chars), else null. diagram: "plant" only for photosynthesis/plants/growth topics; "cycle" for cycles/loops; "compare" for comparing two things (steps alternate sides); "steps" for worked math/problem solving; "flow" for everything else. The board drawings animate/sketch in sequence like a quick hand-drawn mini-video, so order steps like frames of that animation.
+- reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Max ~120 words (2 short paragraphs) unless they ask for more, it is a photo of notes, or an essay. Use real numbers/names. Never repeat the board. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
+- board: MOSTLY DRAWING, minimal words. The board shows a big topic-specific picture; text is just labels. Pick diagram = the drawing that matches the topic exactly: "arena" for Clash Royale / tower games / elixir / decks (draws the actual arena: towers, river, bridges, elixir bar), "brain" emotions/memory/psychology, "atom" chemistry/elements, "cell" biology cells, "dna" genetics, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents/ratios, "money" budget/interest/economics, "soccer" soccer, "music" music, "computer" coding/computers, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "volcano" volcanoes/earth science, "plant" photosynthesis/plants, "sun" light/energy, "droplet" water cycle, "apple" food/nutrition, "book" reading/writing/history, "rocket" space/gravity, "heart" body/health, "globe" geography/earth, "cycle" only for cycles with no matching drawing, "compare" comparing two things, "steps" worked math, "flow" anything else. title = max 5 words. keyIdea = max 8 words, a caption, not a definition. steps = MAX 3, each label MAX 4 words (a number/scene/action, e.g. "You: 10 elixir") and detail MAX 8 words. Never re-explain the reply on the board. equation = worked numbers with real values plugged in, else null.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
 - After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
@@ -129,7 +129,7 @@ async function gemini({ system, parts, schema }) {
 
 function clampZion(z, mode) {
   const out = {
-    reply: String(z?.reply || "I'm here. Tell me a little more.").slice(0, 2400),
+    reply: String(z?.reply || "I'm here. Tell me a little more.").slice(0, 1600),
     board: null, checkQuestion: null, verifyHint: z?.verifyHint ? String(z.verifyHint).slice(0, 240) : null,
     topic: null, checkResult: null, flashcards: [],
   };
@@ -137,10 +137,10 @@ function clampZion(z, mode) {
   if (z?.board?.title && Array.isArray(z.board.steps) && z.board.steps.length) {
     out.board = {
       title: String(z.board.title).slice(0, 80),
-      diagram: ["plant", "flow", "cycle", "compare", "steps"].includes(z.board.diagram) ? z.board.diagram : "flow",
-      keyIdea: String(z.board.keyIdea || "").slice(0, 160),
-      steps: z.board.steps.slice(0, 6).map((s) => ({
-        label: String(s.label || "").slice(0, 60), detail: String(s.detail || "").slice(0, 140),
+      diagram: ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "sun", "apple", "droplet", "book", "rocket", "heart", "globe"].includes(z.board.diagram) ? z.board.diagram : "flow",
+      keyIdea: String(z.board.keyIdea || "").slice(0, 90),
+      steps: z.board.steps.slice(0, 3).map((s) => ({
+        label: String(s.label || "").slice(0, 42), detail: String(s.detail || "").slice(0, 70),
       })),
       equation: z.board.equation ? String(z.board.equation).slice(0, 120) : null,
     };

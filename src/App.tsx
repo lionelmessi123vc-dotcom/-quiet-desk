@@ -201,7 +201,7 @@ function Composer({
       <div className="flex w-full items-end gap-1.5">
       <button
         type="button" onClick={onPhotoClick} aria-label="Attach a photo of your notes or worksheet"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] transition hover:bg-white/40 hover:text-[var(--text)] active:scale-95"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] transition hover:bg-white/10 hover:text-[var(--text)] active:scale-95"
       >
         <Icon d={I.camera} size={21} />
       </button>
@@ -226,7 +226,7 @@ function Composer({
       {speechSupported && (
         <button
           type="button" onClick={dictate} aria-label="Dictate your question"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] transition hover:bg-white/40 hover:text-[var(--text)] active:scale-95"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] transition hover:bg-white/10 hover:text-[var(--text)] active:scale-95"
         >
           <Icon d={I.mic} />
         </button>
@@ -438,7 +438,7 @@ function Toggle({ label, sub, value, onChange }: { label: string; sub: string; v
   return (
     <button
       type="button" role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}
-      className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-left transition hover:bg-white/30"
+      className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-left transition hover:bg-white/10"
     >
       <span>
         <span className="block text-[15px] font-medium text-[var(--text)]">{label}</span>
@@ -478,6 +478,190 @@ function HeaderClock({ night }: { night: boolean }) {
     <span className="hidden items-center gap-1.5 text-sm font-medium text-[var(--ink-on-scene)] sm:flex" aria-label={`Current time ${label}`}>
       <Icon d={night ? I.moon : I.sun} size={16} /> {label}
     </span>
+  );
+}
+
+/* ---------------- focus music (WebAudio, generated, no files) ----------------
+   Real focus-helping sound, made in-browser: rain-like filtered noise,
+   brown noise, and a slow ambient pad. Never autoplays — only starts
+   when the student presses play. */
+type FocusTrack = "rain" | "brown" | "pad";
+
+function FocusMusic() {
+  const [track, setTrack] = useState<FocusTrack>("rain");
+  const [playing, setPlaying] = useState(false);
+  const [volume, setVolume] = useState(0.5);
+  const ctxRef = useRef<AudioContext | null>(null);
+  const masterRef = useRef<GainNode | null>(null);
+  const nodesRef = useRef<{ stop: () => void } | null>(null);
+
+  const stopNodes = useCallback(() => {
+    try { nodesRef.current?.stop(); } catch { /* already stopped */ }
+    nodesRef.current = null;
+  }, []);
+
+  const buildTrack = useCallback((ctx: AudioContext, dest: GainNode, kind: FocusTrack) => {
+    const cleanups: (() => void)[] = [];
+    const noiseBuffer = (brown: boolean) => {
+      const len = ctx.sampleRate * 3;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        if (brown) {
+          last = (last + 0.02 * white) / 1.02;
+          data[i] = last * 3.4;
+        } else data[i] = white;
+      }
+      return buf;
+    };
+    if (kind === "brown" || kind === "rain") {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer(kind === "brown");
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      if (kind === "brown") { filter.type = "lowpass"; filter.frequency.value = 420; }
+      else { filter.type = "bandpass"; filter.frequency.value = 1400; filter.Q.value = 0.45; }
+      const g = ctx.createGain();
+      g.gain.value = kind === "brown" ? 0.9 : 0.34;
+      src.connect(filter).connect(g).connect(dest);
+      if (kind === "rain") {
+        // slow swell so it feels like weather, not static
+        const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
+        const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.1;
+        lfo.connect(lfoGain).connect(g.gain); lfo.start();
+        cleanups.push(() => lfo.stop());
+        // soft low rumble under the rain
+        const low = ctx.createBufferSource(); low.buffer = noiseBuffer(true); low.loop = true;
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 240;
+        const lg = ctx.createGain(); lg.gain.value = 0.22;
+        low.connect(lp).connect(lg).connect(dest); low.start();
+        cleanups.push(() => low.stop());
+      }
+      src.start();
+      cleanups.push(() => src.stop());
+    } else {
+      // Ambient pad: slow-moving warm chords (Am7 – Fmaj7 – Cmaj7 – G6)
+      const chords = [
+        [110, 164.81, 196, 261.63],
+        [87.31, 130.81, 164.81, 220],
+        [130.81, 164.81, 196, 246.94],
+        [98, 146.83, 196, 246.94],
+      ];
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 750;
+      const g = ctx.createGain(); g.gain.value = 0.16;
+      lp.connect(g).connect(dest);
+      let step = 0;
+      let oscs: OscillatorNode[] = [];
+      const playChord = () => {
+        const now = ctx.currentTime;
+        oscs.forEach((o) => { try { o.stop(now + 2.6); } catch { /* noop */ } });
+        oscs = (chords[step % chords.length] ?? chords[0]!).map((f, i) => {
+          const o = ctx.createOscillator();
+          o.type = i === 0 ? "sine" : "triangle";
+          o.frequency.value = f;
+          o.detune.value = (i - 1.5) * 3;
+          const og = ctx.createGain();
+          og.gain.setValueAtTime(0, now);
+          og.gain.linearRampToValueAtTime(i === 0 ? 0.5 : 0.26, now + 2.4);
+          og.gain.setValueAtTime(i === 0 ? 0.5 : 0.26, now + 5.6);
+          og.gain.linearRampToValueAtTime(0, now + 8.4);
+          o.connect(og).connect(lp);
+          o.start(now); o.stop(now + 8.6);
+          return o;
+        });
+        step += 1;
+      };
+      playChord();
+      const timer = window.setInterval(playChord, 8000);
+      cleanups.push(() => { window.clearInterval(timer); oscs.forEach((o) => { try { o.stop(); } catch { /* noop */ } }); });
+    }
+    return { stop: () => cleanups.forEach((fn) => { try { fn(); } catch { /* noop */ } }) };
+  }, []);
+
+  const ensureCtx = useCallback(() => {
+    if (!ctxRef.current) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      ctxRef.current = new AC();
+      masterRef.current = ctxRef.current.createGain();
+      masterRef.current.gain.value = volume;
+      masterRef.current.connect(ctxRef.current.destination);
+    }
+    return ctxRef.current;
+  }, [volume]);
+
+  const toggle = useCallback(async () => {
+    const ctx = ensureCtx();
+    if (playing) {
+      stopNodes();
+      await ctx.suspend();
+      setPlaying(false);
+    } else {
+      await ctx.resume();
+      stopNodes();
+      if (masterRef.current) nodesRef.current = buildTrack(ctx, masterRef.current, track);
+      setPlaying(true);
+    }
+  }, [ensureCtx, playing, stopNodes, buildTrack, track]);
+
+  const pick = useCallback((kind: FocusTrack) => {
+    setTrack(kind);
+    if (playing && ctxRef.current && masterRef.current) {
+      stopNodes();
+      nodesRef.current = buildTrack(ctxRef.current, masterRef.current, kind);
+    }
+  }, [playing, stopNodes, buildTrack]);
+
+  useEffect(() => {
+    if (masterRef.current && ctxRef.current) {
+      masterRef.current.gain.setTargetAtTime(volume, ctxRef.current.currentTime, 0.05);
+    }
+  }, [volume]);
+
+  useEffect(() => () => { stopNodes(); void ctxRef.current?.close(); }, [stopNodes]);
+
+  const tracks: { k: FocusTrack; label: string }[] = [
+    { k: "rain", label: "Rain" },
+    { k: "brown", label: "Brown" },
+    { k: "pad", label: "Pad" },
+  ];
+  return (
+    <div className="glass-lite flex items-center gap-1 rounded-full py-1 pl-2.5 pr-2" role="group" aria-label="Focus music">
+      <span className="hidden text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--dim)] min-[420px]:block">Focus music</span>
+      <button
+        type="button" onClick={() => void toggle()}
+        aria-label={playing ? "Pause focus music" : "Play focus music"} aria-pressed={playing}
+        className="qd-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95"
+        style={{ minHeight: 32 }}
+      >
+        {playing ? (
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.4" /><rect x="14" y="4" width="5" height="16" rx="1.4" /></svg>
+        ) : (
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+        )}
+      </button>
+      {tracks.map((t) => (
+        <button
+          key={t.k} type="button" onClick={() => pick(t.k)} aria-pressed={track === t.k}
+          className="rounded-full px-2 text-[12px] font-semibold transition active:scale-95"
+          style={{
+            minHeight: 32,
+            ...(track === t.k
+              ? { background: "rgba(255,179,71,.28)", color: "var(--text)", boxShadow: "inset 0 0 0 1px rgba(255,179,71,.55)" }
+              : { color: "var(--dim)" }),
+          }}
+        >
+          {t.label}
+        </button>
+      ))}
+      <input
+        type="range" min={0} max={1} step={0.01} value={volume}
+        onChange={(e) => setVolume(Number(e.target.value))}
+        aria-label="Focus music volume"
+        className="hidden w-16 accent-[#ffb347] sm:block"
+      />
+    </div>
   );
 }
 
@@ -693,17 +877,17 @@ function CardsView({ latestConversationId, onBack, onStudy }: {
             <label className="block text-left">
               <span className="text-sm font-medium text-[var(--text)]">Question (front)</span>
               <textarea aria-label="Flashcard question" value={front} onChange={(e) => setFront(e.target.value)} rows={2} placeholder="What does the mitochondria do?"
-                className="mt-1 w-full resize-none rounded-2xl border border-[var(--border)] bg-white/50 px-3.5 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]" />
+                className="mt-1 w-full resize-none rounded-2xl border border-[var(--border)] bg-white/10 px-3.5 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]" />
             </label>
             <label className="block text-left">
               <span className="text-sm font-medium text-[var(--text)]">Answer (back)</span>
               <textarea aria-label="Flashcard answer" value={back} onChange={(e) => setBack(e.target.value)} rows={2} placeholder="Makes most of the cell's energy (ATP)."
-                className="mt-1 w-full resize-none rounded-2xl border border-[var(--border)] bg-white/50 px-3.5 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]" />
+                className="mt-1 w-full resize-none rounded-2xl border border-[var(--border)] bg-white/10 px-3.5 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]" />
             </label>
             <label className="block text-left">
               <span className="text-sm font-medium text-[var(--text)]">Topic</span>
               <input aria-label="Flashcard topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Biology — cells"
-                className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-white/50 px-3.5 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]" />
+                className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-white/10 px-3.5 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]" />
             </label>
             {formError && <p role="alert" className="text-sm font-medium text-[#b03a2e]">{formError}</p>}
             <button type="submit" disabled={addCard.isPending}
@@ -1089,7 +1273,7 @@ export function App() {
     <div className={`qd-root relative overflow-hidden ${night ? "qd-night" : ""} ${loading || tabHidden ? "qd-paused" : ""}`} style={{ backgroundColor: "var(--bg)" }}>
       {!settings.focusMode && <Landscape night={night} quiet={settings.quietMode} />}
       {settings.focusMode && (
-        <div aria-hidden="true" className="fixed inset-0" style={{ backgroundColor: night ? "#131e3d" : "#f7f1e0", transition: "background-color 1.8s ease 0.3s" }} />
+        <div aria-hidden="true" className="fixed inset-0" style={{ backgroundColor: night ? "#0a1026" : "#1d1838", transition: "background-color 1.8s ease 0.3s" }} />
       )}
       {loading && <Loader done={finishLoading} />}
       <input
@@ -1107,7 +1291,7 @@ export function App() {
 
       <div className="relative z-10 mx-auto flex h-full w-full max-w-[1440px] flex-col px-3 pb-safe sm:px-6">
         {/* header */}
-        <header className="flex items-center justify-between gap-2 pt-safe">
+        <header className="flex items-start justify-between gap-2 pt-safe">
           <div className="qd-header-bar flex items-center gap-1.5 py-2">
             <button
               type="button" aria-label="Open menu" onClick={() => setDrawer(true)}
@@ -1117,12 +1301,13 @@ export function App() {
             </button>
             <button type="button" onClick={goHome} aria-label="Quiet Desk home" className="flex min-h-[44px] items-center gap-1.5 rounded-full px-2 transition active:scale-[.98]">
               <SproutMark size={30} />
-              <span className="whitespace-nowrap font-[family-name:var(--font-serif)] text-[21px] font-semibold tracking-tight text-[var(--ink-on-scene)] sm:text-[26px]" style={{ textShadow: night ? "0 1px 8px rgba(0,0,0,.4)" : "0 1px 6px rgba(250,246,236,.7)" }}>
+              <span className="whitespace-nowrap font-[family-name:var(--font-serif)] text-[21px] font-semibold tracking-tight text-[var(--ink-on-scene)] sm:text-[26px]" style={{ textShadow: "0 1px 8px rgba(0,0,0,.55)" }}>
                 Quiet Desk.
               </span>
             </button>
           </div>
-          <div className="qd-header-bar flex items-center gap-2 py-2">
+          <div className="qd-header-bar flex flex-col items-end gap-1.5 py-2">
+            <div className="flex items-center gap-2">
             <HeaderClock night={night} />
             <div className="glass-lite flex rounded-full p-1" role="group" aria-label="Day or night">
               <button
@@ -1148,6 +1333,8 @@ export function App() {
             >
               {(profile?.name?.trim()?.[0] ?? "G").toUpperCase()}
             </button>
+            </div>
+            <FocusMusic />
           </div>
         </header>
 
@@ -1409,7 +1596,7 @@ export function App() {
                 </div>
               )}
               {conversations.map((c) => (
-                <div key={c.id} className="group flex items-center gap-1 rounded-2xl transition hover:bg-white/35" style={c.id === conversationId ? { background: "rgba(127,168,140,.22)" } : undefined}>
+                <div key={c.id} className="group flex items-center gap-1 rounded-2xl transition hover:bg-white/10" style={c.id === conversationId ? { background: "rgba(127,168,140,.22)" } : undefined}>
                   <button type="button" onClick={() => openConversation(c.id, c.mode)} className="min-h-[52px] min-w-0 flex-1 px-3 py-2 text-left">
                     <span className="block truncate text-[15px] font-medium text-[var(--text)]">{c.title}</span>
                     <span className="block text-[12px] text-[var(--dim)]">
@@ -1428,10 +1615,10 @@ export function App() {
             </div>
 
             <div className="mt-4 space-y-1 border-t border-[var(--border)] pt-3">
-              <button type="button" onClick={() => { setDrawer(false); setPersonalizeOpen(true); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/35">
+              <button type="button" onClick={() => { setDrawer(false); setPersonalizeOpen(true); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/10">
                 <SproutMark size={22} /> Make it yours{profile?.name ? ` (${profile.name})` : ""}
               </button>
-              <button type="button" onClick={() => { setDrawer(false); setSettingsOpen(true); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/35">
+              <button type="button" onClick={() => { setDrawer(false); setSettingsOpen(true); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/10">
                 <Icon d={I.gear} size={20} /> Desk settings
               </button>
             </div>

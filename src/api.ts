@@ -7,7 +7,7 @@
 
 export type Board = {
   title: string;
-  diagram: "plant" | "flow" | "cycle" | "compare" | "steps";
+  diagram: "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe";
   keyIdea: string;
   steps: { label: string; detail: string }[];
   equation: string | null;

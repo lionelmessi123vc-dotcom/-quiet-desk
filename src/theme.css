@@ -19,19 +19,19 @@
 }
 
 :root {
-  color-scheme: light;
-  --bg: #f7f2e7;
-  --surface: #fffdf6;
-  --text: #22302a;
-  --dim: #46594c;
-  --border: rgba(47, 74, 58, 0.16);
-  --accent: #2f4a3a;
-  --on-accent: #f7f2e7;
+  color-scheme: dark;
+  --bg: #1a1836;
+  --surface: #232040;
+  --text: #f5efe2;
+  --dim: #cfc4b2;
+  --border: rgba(255, 214, 170, 0.2);
+  --accent: #ffb347;
+  --on-accent: #241631;
   --sage: #7fa88c;
   --gold: #e3b94e;
-  --glass: rgba(250, 246, 236, 0.9);
-  --glass-strong: rgba(253, 250, 241, 0.95);
-  --ink-on-scene: #22302a;
+  --glass: rgba(26, 23, 52, 0.86);
+  --glass-strong: rgba(32, 28, 62, 0.94);
+  --ink-on-scene: #fff6e6;
   --radius: 18px;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface);
@@ -68,18 +68,18 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 /* Registered color tokens so day/night flips animate the variables
    themselves — every var() user (glass, text, headline) melts together
    at sky pace instead of text snapping white over still-light glass. */
-@property --bg { syntax: "<color>"; inherits: true; initial-value: #f7f2e7; }
-@property --surface { syntax: "<color>"; inherits: true; initial-value: #fffdf6; }
-@property --text { syntax: "<color>"; inherits: true; initial-value: #22302a; }
-@property --dim { syntax: "<color>"; inherits: true; initial-value: #46594c; }
-@property --border { syntax: "<color>"; inherits: true; initial-value: rgba(47, 74, 58, 0.16); }
-@property --accent { syntax: "<color>"; inherits: true; initial-value: #2f4a3a; }
-@property --on-accent { syntax: "<color>"; inherits: true; initial-value: #f7f2e7; }
+@property --bg { syntax: "<color>"; inherits: true; initial-value: #1a1836; }
+@property --surface { syntax: "<color>"; inherits: true; initial-value: #232040; }
+@property --text { syntax: "<color>"; inherits: true; initial-value: #f5efe2; }
+@property --dim { syntax: "<color>"; inherits: true; initial-value: #cfc4b2; }
+@property --border { syntax: "<color>"; inherits: true; initial-value: rgba(255, 214, 170, 0.2); }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #ffb347; }
+@property --on-accent { syntax: "<color>"; inherits: true; initial-value: #241631; }
 @property --sage { syntax: "<color>"; inherits: true; initial-value: #7fa88c; }
 @property --gold { syntax: "<color>"; inherits: true; initial-value: #e3b94e; }
-@property --glass { syntax: "<color>"; inherits: true; initial-value: rgba(250, 246, 236, 0.9); }
-@property --glass-strong { syntax: "<color>"; inherits: true; initial-value: rgba(253, 250, 241, 0.95); }
-@property --ink-on-scene { syntax: "<color>"; inherits: true; initial-value: #22302a; }
+@property --glass { syntax: "<color>"; inherits: true; initial-value: rgba(26, 23, 52, 0.86); }
+@property --glass-strong { syntax: "<color>"; inherits: true; initial-value: rgba(32, 28, 62, 0.94); }
+@property --ink-on-scene { syntax: "<color>"; inherits: true; initial-value: #f5efe2; }
 .qd-root {
   transition:
     --bg 1.6s ease .25s, --surface 1.5s ease .25s, --text 1.4s ease .2s,
@@ -101,12 +101,12 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 .glass, .glass-lite {
   position: relative;
   background-color: var(--glass);
-  background-image: linear-gradient(165deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.05) 38%, rgba(20,36,28,.06) 100%);
-  border: 1px solid rgba(255,255,255,.5);
+  background-image: linear-gradient(165deg, rgba(255,214,170,.14) 0%, rgba(255,255,255,.04) 38%, rgba(5,4,18,.22) 100%);
+  border: 1px solid rgba(255,214,170,.28);
   box-shadow:
     0 1px 2px rgba(10, 22, 16, .12),
-    0 10px 24px rgba(10, 22, 16, .16),
-    inset 0 1px 0 rgba(255,255,255,.65);
+    0 10px 24px rgba(0, 0, 0, .34),
+    inset 0 1px 0 rgba(255,230,200,.28);
 }
 /* No backdrop-filter anywhere: blur over the continuously animated
    landscape forced the phone GPU to re-blur every card on every frame —
@@ -174,9 +174,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 .qd-paused .qd-landscape *, .qd-paused .qd-landscape *::before, .qd-paused .qd-landscape *::after {
   animation-play-state: paused !important;
 }
-.qd-headline-shadow { text-shadow: 0 1px 0 rgba(255,255,255,.3), 0 2px 8px rgba(20,36,28,.18), 0 8px 24px rgba(20,36,28,.16); }
+.qd-headline-shadow { text-shadow: 0 2px 10px rgba(0,0,0,.55), 0 8px 28px rgba(0,0,0,.5); }
 .qd-night .qd-headline-shadow { text-shadow: 0 2px 6px rgba(0,0,0,.5), 0 6px 22px rgba(0,0,0,.45); }
-.qd-scene-text { text-shadow: 0 1px 6px rgba(250,246,236,.8); }
+.qd-scene-text { text-shadow: 0 1px 6px rgba(0,0,0,.65); }
 .qd-night .qd-scene-text { text-shadow: 0 1px 5px rgba(0,0,0,.6); }
 
 /* ---------- one-screen home: fluid in BOTH width and height ---------- */
@@ -400,3 +400,5 @@ button, [role="button"], select, summary { min-height: 2.75rem; }
   .qd-word, .qd-board-item, .qd-board-pop { opacity: 1 !important; }
   .qd-draw-path { stroke-dashoffset: 0 !important; }
 }
+
+@keyframes qd-sun-breathe { 0%,100% { transform: scale(1); opacity:.96; } 50% { transform: scale(1.035); opacity:1; } }
