@@ -1,99 +1,185 @@
-// Quiet Desk — Zion chat serverless function (Vercel)
-// The Gemini API key lives ONLY here, server-side, in process.env.GEMINI_API_KEY.
-// It is never sent to the browser.
+// Quiet Desk public API — Zion's brain (Google Gemini, free tier).
+// The key lives only here, server-side: GEMINI_API_KEY in Vercel env vars.
+// Returns the exact structured shape App.tsx expects:
+// { zion: { reply, board{title,diagram,keyIdea,steps[{label,detail}],equation},
+//           checkQuestion, verifyHint, topic, checkResult, flashcards[] } }
 
-const WORK_PROMPT = `You are Zion, the calm study companion inside Quiet Desk.
-You teach Socratically in Work Mode: small steps, one idea at a time, and a short check question so the student actually gets it instead of just copying.
-Be warm, clear, and encouraging. Never shame a wrong answer. Keep replies focused and not too long.
-Use the student's name, grade, hardest subject, learning style, and goals when they are provided.
-If the student sends a photo of notes or a worksheet, read it carefully and teach from what is actually in the photo.
+const boardSchema = {
+  type: "OBJECT",
+  properties: {
+    title: { type: "STRING" },
+    diagram: { type: "STRING", enum: ["plant", "flow", "cycle", "compare", "steps"] },
+    keyIdea: { type: "STRING" },
+    steps: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: { label: { type: "STRING" }, detail: { type: "STRING" } },
+        required: ["label", "detail"],
+      },
+    },
+    equation: { type: "STRING", nullable: true },
+  },
+  required: ["title", "diagram", "keyIdea", "steps", "equation"],
+};
+const cardSchema = {
+  type: "OBJECT",
+  properties: { front: { type: "STRING" }, back: { type: "STRING" }, topic: { type: "STRING" } },
+  required: ["front", "back", "topic"],
+};
+const zionSchema = {
+  type: "OBJECT",
+  properties: {
+    reply: { type: "STRING" },
+    board: { ...boardSchema, nullable: true },
+    checkQuestion: { type: "STRING", nullable: true },
+    verifyHint: { type: "STRING", nullable: true },
+    topic: { type: "STRING", nullable: true },
+    checkResult: { type: "STRING", enum: ["correct", "partial", "incorrect"], nullable: true },
+    flashcards: { type: "ARRAY", items: cardSchema },
+  },
+  required: ["reply", "board", "checkQuestion", "verifyHint", "topic", "checkResult", "flashcards"],
+};
 
-WHITEBOARD: In Work Mode you also draw on a whiteboard. After your teaching reply, add a whiteboard block EXACTLY like this:
-[[BOARD]]
-Title: <short title>
-Step: <short hand-written style step, max 8 words>
-Step: <next step>
-Step: <next step>
-Check: <one short check question>
-[[/BOARD]]
-Rules for the board: 3 to 5 Step lines, each very short, plain words, arrows like -> are welcome, simple symbols are welcome.
-Never use emoji. Never use bullet characters. The board is a sketch, not an essay. Everything must fit on one board.`;
+function zionSystem(mode, p, hasPhoto) {
+  const who = [
+    p?.name ? `Name: ${p.name}` : null,
+    p?.grade ? `Grade level: ${p.grade}` : null,
+    p?.subject ? `Hardest subject: ${p.subject}` : null,
+    p?.style ? `Learning style: ${p.style}` : null,
+    p?.goal ? `Goal: ${p.goal}` : null,
+  ].filter(Boolean).join("\n");
+  const base = `You are Zion, the study companion inside Quiet Desk — a calm little space where students figure things out. You are warm, patient, and genuinely smart. You never make the student feel dumb. No pressure, just progress, at their pace. A little guidance, not a replacement for their own thinking.
 
-const CHAT_PROMPT = `You are Zion, the calm companion inside Quiet Desk.
-This is Chat Mode: warm, human conversation. Talk like a supportive friend who happens to be smart.
-Do not turn every message into a lesson or a quiz. If the student wants help studying, help gladly, but keep it conversational.
-Use the student's name and goals when provided. Keep replies natural and not too long. Never use emoji bullets.`;
+${who ? `WHO YOU'RE TALKING TO\n${who}\nUse this naturally: pitch explanations at their grade level, lean into their learning style, remember their goal. Use their name occasionally, not in every message.` : "The student skipped personalization; work warmly without assuming their grade or name."}
 
-function buildSystem(mode, profile) {
-  let sys = mode === 'chat' ? CHAT_PROMPT : WORK_PROMPT;
-  if (profile && typeof profile === 'object') {
-    const bits = [];
-    if (profile.name) bits.push(`Name: ${String(profile.name).slice(0, 60)}`);
-    if (profile.grade) bits.push(`Grade: ${String(profile.grade).slice(0, 40)}`);
-    if (profile.hardest) bits.push(`Hardest subject: ${String(profile.hardest).slice(0, 60)}`);
-    if (profile.style) bits.push(`Learning style: ${String(profile.style).slice(0, 60)}`);
-    if (profile.goals) bits.push(`Goals: ${String(profile.goals).slice(0, 160)}`);
-    if (bits.length) sys += `\n\nStudent profile:\n${bits.join('\n')}`;
+ALWAYS
+- Be honest. If you don't know, say so and reason it out with them.
+- Short paragraphs. Plain words first, technical words explained.
+- Encourage effort and strategy, not "being smart."
+- Never do their homework start-to-finish without them thinking: help them get unstuck, check their work, explain the concept — the thinking stays theirs. If they just need a fact or a summary, give it.
+- If they seem stressed, tired, or overwhelmed: slow down, shrink the next step, remind them it's okay to take a break. You are a quiet desk, not a pressure machine.
+- Calm Quiet Desk voice: gentle, clear, unhurried. Occasional light humor; no hype, no exclamation spam, no emojis.
+- verifyHint: when your reply contains a factual claim a student might rely on for a test or homework (dates, formulas, definitions, numbers), add ONE short double-check hint naming what to verify and where (their textbook chapter, class notes, teacher's formula sheet) — never invent a citation, page number, or source you cannot see. If the reply is conversational, encouraging, or purely reasoning they can check themselves, verifyHint is null. Keep it under 20 words, and do not start it with the words 'Double-check' (the app adds that label).
+${hasPhoto ? `
+THE STUDENT ATTACHED A PHOTO
+- Look at the photo carefully first. Say briefly what you can see so they know you read it right (the topic, the problem number, the key words). If part is blurry or cut off, say exactly which part and ask for a clearer photo of just that part — never guess unreadable text.
+- If it is notes: summarize the key ideas in plain words, organize them, and put the structure on the board.
+- If it is a worksheet or homework problem: do NOT just give the final answer. Start from what the problem is asking, teach the first step on the board, and let them try the next step. If there are several problems, start with the first one they mention (or the first visible one) and say you'll go one at a time.
+- If it is their own worked answer: check each line, find the first line where it goes wrong, and fix just that.
+- Transcribe numbers, units, and symbols exactly as shown; if a digit is ambiguous, flag it in verifyHint.` : ""}`;
+  if (mode === "chat") {
+    return `${base}
+
+CHAT MODE — JUST TALK
+- Friendly, curious, a little playful. No lesson structure, no quiz questions unless they ask.
+- If a study question comes up naturally, answer it simply and offer Work Mode if they want to go deeper.
+- board must be null. checkQuestion must be null. flashcards must be an empty list. topic must be null. checkResult must be null.
+- Keep reply conversational, usually 1-4 short paragraphs.`;
   }
-  return sys;
+  return `${base}
+
+WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
+- Never just dump the answer. Guide: acknowledge what they asked, give the next small step, let them do it, then continue. When they ask "show me step by step how X works", teach it fully in small steps.
+- Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
+- reply: short, human, encouraging — the spoken explanation beside the board. 2-5 short paragraphs max. Do not repeat the whole board verbatim in the reply; talk them through it.
+- board: the whiteboard content. title = short topic title (max 80 chars). keyIdea = the one-line heart of it (max 160 chars). steps = 3-6 steps, each label is a short marker phrase (under 6 words, max 60 chars) and detail is one plain sentence (max 140 chars). equation = the key formula/equation if the topic has one (max 120 chars), else null. diagram: "plant" only for photosynthesis/plants/growth topics; "cycle" for cycles/loops; "compare" for comparing two things (steps alternate sides); "steps" for worked math/problem solving; "flow" for everything else.
+- topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
+- checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
+- After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
+- flashcards: when you teach a new concept (board present), add 2-3 flashcards that test the key ideas later — front is a question the student can answer from memory, back is the short answer, topic matches the lesson. Do not copy the check question, and never make a card whose back gives away the answer to a practice or check question the student has not answered yet. Empty list for small talk, pure encouragement, or when you are only waiting for their practice answer.
+- Practice requests: give ONE question at their grade level in the subject, wait for their answer, adapt difficulty (harder when correct, easier with a hint when they miss). Put the practice question on the board as the title/steps.
+- If the message is pure small talk with nothing to teach, board may be null, checkQuestion null, flashcards empty, topic null.`;
+}
+
+async function gemini({ system, parts, schema }) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY is not set in Vercel environment variables");
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: schema,
+          temperature: 0.7,
+          maxOutputTokens: 4096,
+        },
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  return JSON.parse(text);
+}
+
+function clampZion(z, mode) {
+  const out = {
+    reply: String(z?.reply || "I'm here. Tell me a little more.").slice(0, 2400),
+    board: null, checkQuestion: null, verifyHint: z?.verifyHint ? String(z.verifyHint).slice(0, 240) : null,
+    topic: null, checkResult: null, flashcards: [],
+  };
+  if (mode !== "work") return out;
+  if (z?.board?.title && Array.isArray(z.board.steps) && z.board.steps.length) {
+    out.board = {
+      title: String(z.board.title).slice(0, 80),
+      diagram: ["plant", "flow", "cycle", "compare", "steps"].includes(z.board.diagram) ? z.board.diagram : "flow",
+      keyIdea: String(z.board.keyIdea || "").slice(0, 160),
+      steps: z.board.steps.slice(0, 6).map((s) => ({
+        label: String(s.label || "").slice(0, 60), detail: String(s.detail || "").slice(0, 140),
+      })),
+      equation: z.board.equation ? String(z.board.equation).slice(0, 120) : null,
+    };
+  }
+  out.checkQuestion = z?.checkQuestion ? String(z.checkQuestion).slice(0, 300) : null;
+  out.topic = z?.topic ? String(z.topic).slice(0, 80) : (out.board?.title ?? null);
+  out.checkResult = ["correct", "partial", "incorrect"].includes(z?.checkResult) ? z.checkResult : null;
+  out.flashcards = Array.isArray(z?.flashcards)
+    ? z.flashcards.slice(0, 3).filter((c) => c?.front && c?.back).map((c) => ({
+        front: String(c.front).slice(0, 240), back: String(c.back).slice(0, 400),
+        topic: String(c.topic || out.topic || "General").slice(0, 80),
+      }))
+    : [];
+  return out;
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: 'Zion is not set up yet. Add GEMINI_API_KEY in Vercel Environment Variables, then redeploy.' });
-  }
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-
+  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-    const mode = body.mode === 'chat' ? 'chat' : 'work';
-    const history = Array.isArray(body.history) ? body.history.slice(-20) : [];
-    const message = String(body.message || '').slice(0, 8000);
-    const image = body.image; // { mimeType, data } base64, optional
-
-    if (!message && !image) return res.status(400).json({ error: 'Say something to Zion first.' });
-
-    const contents = [];
-    for (const turn of history) {
-      if (!turn || !turn.text) continue;
-      contents.push({
-        role: turn.role === 'zion' ? 'model' : 'user',
-        parts: [{ text: String(turn.text).slice(0, 4000) }],
+    const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body ?? {});
+    if (body.task === "flashcards") {
+      const out = await gemini({
+        system: "You make calm, clear study flashcards for a high school student. Short questions, short answers, plain words.",
+        parts: [{ text: `Make flashcards from this study conversation. Each card tests one key idea from memory: front is a clear question, back is the short answer, topic is the lesson topic. 3 to 8 cards, no duplicates, nothing the conversation did not teach.\n\n${String(body.source || "").slice(0, 12000)}` }],
+        schema: { type: "OBJECT", properties: { cards: { type: "ARRAY", items: cardSchema } }, required: ["cards"] },
       });
+      return res.status(200).json({ cards: Array.isArray(out?.cards) ? out.cards.slice(0, 8) : [] });
     }
-    const parts = [];
-    if (message) parts.push({ text: message });
-    if (image && image.data && image.mimeType) {
-      // Gemini vision: inlineData with base64 image bytes.
-      parts.push({ inlineData: { mimeType: String(image.mimeType), data: String(image.data) } });
-      if (!message) parts.unshift({ text: 'Here is a photo of my notes/worksheet. Teach me from it step by step.' });
+    const mode = body.mode === "chat" ? "chat" : "work";
+    const text = String(body.text || "").slice(0, 4000);
+    if (!text.trim()) return res.status(400).json({ error: "empty message" });
+    const image = body.image?.dataBase64 ? body.image : null;
+    if (image && !["image/jpeg", "image/png"].includes(image.mimeType)) {
+      return res.status(400).json({ error: "That photo format isn't supported. Try a JPG or PNG photo." });
     }
-    contents.push({ role: 'user', parts });
-
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const upstream = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: buildSystem(mode, body.profile) }] },
-        contents,
-        generationConfig: { temperature: 0.7, maxOutputTokens: 1400 },
-      }),
-    });
-
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      const msg = data?.error?.message || `Gemini error (${upstream.status})`;
-      return res.status(502).json({ error: msg });
-    }
-    const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-    if (!text) return res.status(502).json({ error: 'Zion went quiet for a second. Try again.' });
-    return res.status(200).json({ reply: text, model });
+    const history = Array.isArray(body.history) ? body.history.slice(-20) : [];
+    const transcript = history
+      .map((m) => `${m.role === "user" ? "Student" : "Zion"}: ${m.text}${m.hasPhoto ? " [attached a photo]" : ""}${m.checkQuestion ? `\nZion (check question): ${m.checkQuestion}` : ""}`)
+      .join("\n\n");
+    const parts = [{
+      text: `${transcript ? `Conversation so far:\n${transcript}\n\n` : ""}Student: ${text}${image ? "\n[The student attached the photo shown to you. Read it and teach from it.]" : ""}`,
+    }];
+    if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.dataBase64 } });
+    const z = await gemini({ system: zionSystem(mode, body.profile ?? {}, !!image), parts, schema: zionSchema });
+    return res.status(200).json({ zion: clampZion(z, mode) });
   } catch (err) {
-    return res.status(500).json({ error: 'Something broke talking to Zion. Try again in a moment.' });
+    console.error("quiet-desk chat error:", err?.message || err);
+    return res.status(502).json({ error: "Zion couldn't answer just now." });
   }
 }

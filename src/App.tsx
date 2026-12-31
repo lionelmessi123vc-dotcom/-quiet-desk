@@ -1,0 +1,1573 @@
+import {
+  memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode,
+} from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, fileToBase64, type ApiResponse } from "./api";
+import { Landscape } from "./landscape";
+import { Whiteboard, EmptyBoard, type Board } from "./whiteboard";
+
+type Mode = "work" | "chat";
+type Msg = ApiResponse<typeof api, "getConversation">["messages"][number];
+type Profile = ApiResponse<typeof api, "getState">["profile"];
+type Settings = ApiResponse<typeof api, "getState">["settings"];
+type Flashcard = ApiResponse<typeof api, "getFlashcards">["cards"][number];
+type Attachment = { dataBase64: string; mimeType: string; filename: string; previewUrl: string };
+
+/* ---------------- little drawn marks ---------------- */
+
+export function SproutMark({ size = 30 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M24 42 C23 32 25 24 24 15" fill="none" stroke="#2e7d4f" strokeWidth="3.4" strokeLinecap="round" />
+      <path d="M24 24 C15 22 9 16 8 7 C17 8 23 13 24 24 Z" fill="#5cb877" />
+      <path d="M24 18 C32 15 37 9 38 1 C30 3 25 8 24 18 Z" fill="#2e7d4f" />
+      <path d="M12 43 Q24 39 36 43" fill="none" stroke="#8a5a3b" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ZionAvatar({ size = 38 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Zion" className="shrink-0">
+      <path d="M32 12 C31 7 33 3 37 1 C38 6 36 10 32 12 Z" fill="#5cb877" />
+      <rect x="10" y="13" width="44" height="38" rx="15" fill="#dcefe0" stroke="#2e7d4f" strokeWidth="2.6" />
+      <circle cx="24" cy="31" r="3.4" fill="#22302a" />
+      <circle cx="40" cy="31" r="3.4" fill="#22302a" />
+      <path d="M25 41 Q32 47 39 41" fill="none" stroke="#22302a" strokeWidth="2.8" strokeLinecap="round" />
+      <circle cx="17" cy="39" r="3.4" fill="#f6a8c1" opacity="0.8" />
+      <circle cx="47" cy="39" r="3.4" fill="#f6a8c1" opacity="0.8" />
+      <rect x="24" y="53" width="16" height="6" rx="3" fill="#2e7d4f" />
+    </svg>
+  );
+}
+
+function Icon({ d, size = 20 }: { d: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+const I = {
+  menu: "M4 7h16M4 12h16M4 17h16",
+  sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  moon: "M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5Z",
+  send: "M12 19V5M5 12l7-7 7 7",
+  mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM5 11a7 7 0 0 0 14 0M12 18v3",
+  plus: "M12 5v14M5 12h14",
+  x: "M6 6l12 12M18 6L6 18",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+  board: "M3 4h18v12H3zM12 16v3M8 21h8M7 12l3.5-4 3 2.5L17 6",
+  chat: "M21 12a8 8 0 0 1-8 8H4l2.2-2.8A8 8 0 1 1 21 12Z",
+  check: "M4 12.5l5 5L20 6.5",
+  home: "M4 11l8-7 8 7M6 9.5V20h12V9.5",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1",
+  camera: "M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1ZM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+  cards: "M5 4h13a1 1 0 0 1 1 1v13M3 8a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8ZM7 12h6M7 16h4",
+  chart: "M4 20V10M10 20V4M16 20v-8M22 20H2",
+  back: "M15 5l-7 7 7 7",
+  flame: "M12 3c1 4-4 6-4 10a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C13.6 7.6 13 5 12 3Z",
+};
+
+/* ---------------- loading: the sprout film ---------------- */
+
+function Loader({ done }: { done: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t1 = setTimeout(() => setLeaving(true), reduced ? 250 : 1380);
+    const t2 = setTimeout(done, reduced ? 450 : 1920);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [done]);
+  const leaf = (delay: number, origin: string): CSSProperties => ({
+    transformBox: "fill-box", transformOrigin: origin, opacity: 0,
+    animation: `qd-leaf-unfurl .62s cubic-bezier(.22,.8,.3,1) ${delay}s forwards`,
+  });
+  return (
+    <div
+      aria-label="Quiet Desk is opening"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center"
+      style={{
+        background: "radial-gradient(ellipse 70% 55% at 50% 44%, #fffdf2 0%, #f7f2e7 62%, #efe6d2 100%)",
+        opacity: leaving ? 0 : 1,
+        transform: leaving ? "scale(1.035)" : "scale(1)",
+        transition: "opacity .6s ease, transform .6s ease",
+        pointerEvents: leaving ? "none" : "auto",
+      }}
+    >
+      <div className="relative">
+        <div
+          aria-hidden="true"
+          className="absolute left-1/2 top-[78%] h-16 w-16 -translate-x-1/2 rounded-full border-2 border-[#b9d8a8]"
+          style={{ animation: "qd-ripple .9s ease-out 1.02s both" }}
+        />
+        <svg width="190" height="220" viewBox="0 0 190 220" aria-hidden="true">
+          <path d="M38 196 Q95 186 152 196" fill="none" stroke="#8a5a3b" strokeWidth="4" strokeLinecap="round"
+            className="qd-draw-path" style={{ "--len": 130, "--dur": ".5s", "--delay": ".05s" } as CSSProperties} />
+          <path d="M95 194 C90 150 100 112 95 70" fill="none" stroke="#2e7d4f" strokeWidth="5" strokeLinecap="round"
+            className="qd-draw-path" style={{ "--len": 140, "--dur": ".65s", "--delay": ".2s" } as CSSProperties} />
+          <g style={leaf(0.4, "100% 100%")}>
+            <path d="M94 128 C62 124 42 104 38 74 C70 78 90 98 94 128 Z" fill="#5cb877" />
+            <path d="M92 124 C76 108 58 92 42 78" fill="none" stroke="#2e7d4f" strokeWidth="2.6" strokeLinecap="round" />
+          </g>
+          <g style={leaf(0.62, "0% 100%")}>
+            <path d="M96 104 C128 100 148 80 152 50 C120 54 100 74 96 104 Z" fill="#7fc98a" />
+            <path d="M98 100 C114 84 132 68 148 54" fill="none" stroke="#2e7d4f" strokeWidth="2.6" strokeLinecap="round" />
+          </g>
+          <g style={leaf(0.84, "50% 100%")}>
+            <path d="M95 74 C80 56 78 38 86 20 C100 34 102 56 95 74 Z" fill="#4da866" />
+          </g>
+          {[0, 72, 144, 216, 288].map((a, i) => {
+            const rad = (a * Math.PI) / 180;
+            const cx = 95 + Math.cos(rad) * 17;
+            const cy = 44 + Math.sin(rad) * 17;
+            return (
+              <ellipse key={a} cx={cx} cy={cy} rx="14" ry="10.5" fill="#f6a8c1"
+                transform={`rotate(${a} ${cx} ${cy})`}
+                style={{
+                  transformBox: "fill-box", transformOrigin: "center", opacity: 0,
+                  animation: `qd-petal .5s cubic-bezier(.22,.8,.3,1) ${1.02 + i * 0.08}s forwards`,
+                }} />
+            );
+          })}
+          <circle cx="95" cy="44" r="10" fill="#ffd94d"
+            style={{ transformBox: "fill-box", transformOrigin: "center", opacity: 0, animation: "qd-petal .45s ease-out 1.38s forwards" }} />
+        </svg>
+      </div>
+      <div className="mt-2 font-[family-name:var(--font-serif)] text-3xl font-medium tracking-tight text-[#2f4a3a]" aria-hidden="true">
+        {"Quiet Desk.".split("").map((ch, i) => (
+          <span key={i} className="inline-block" style={{ opacity: 0, animation: `qd-letter-in .45s ease-out ${0.78 + i * 0.04}s forwards` }}>
+            {ch === " " ? "\u00A0" : ch}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- composer ---------------- */
+
+function Composer({
+  value, setValue, onSend, placeholder, autoFocus, busy, compact, attachment, onPhotoClick, onRemovePhoto,
+}: {
+  value: string; setValue: (v: string) => void; onSend: () => void;
+  placeholder: string; autoFocus?: boolean; busy?: boolean; compact?: boolean;
+  attachment: Attachment | null; onPhotoClick: () => void; onRemovePhoto: () => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const speechSupported = typeof window !== "undefined" &&
+    ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+
+  const dictate = () => {
+    const w = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) return;
+    const rec = new Ctor();
+    rec.lang = "en-US";
+    rec.onresult = (e) => {
+      const text = e.results[0]?.[0]?.transcript ?? "";
+      if (text) setValue(value ? `${value} ${text}` : text);
+      ref.current?.focus();
+    };
+    rec.start();
+  };
+
+  const canSend = Boolean(value.trim() || attachment);
+  return (
+    <form
+      className="glass flex w-full flex-col gap-2 rounded-[26px] p-2 pl-4"
+      style={{
+        transform: focused ? "translateY(-2px)" : "none",
+        boxShadow: focused
+          ? "0 2px 6px rgba(6,16,11,.18), 0 14px 32px rgba(6,16,11,.22), 0 0 0 3px rgba(110,200,145,.5), inset 0 1px 0 rgba(255,255,255,.8)"
+          : undefined,
+      }}
+      onSubmit={(e: FormEvent) => { e.preventDefault(); if (canSend && !busy) onSend(); }}
+    >
+      {attachment && (
+        <div className="qd-fade-rise flex items-center gap-3 pt-1">
+          <img src={attachment.previewUrl} alt="Photo you attached for Zion" className="h-14 w-14 shrink-0 rounded-xl object-cover shadow" />
+          <span className="min-w-0 flex-1 text-left">
+            <span className="block truncate text-sm font-medium text-[var(--text)]">{attachment.filename}</span>
+            <span className="block text-[13px] text-[var(--dim)]">Zion will read this photo. Add a question, or just send.</span>
+          </span>
+          <button type="button" onClick={onRemovePhoto} aria-label="Remove attached photo"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] transition hover:text-[var(--text)] active:scale-95">
+            <Icon d={I.x} size={18} />
+          </button>
+        </div>
+      )}
+      <div className="flex w-full items-end gap-1.5">
+      <button
+        type="button" onClick={onPhotoClick} aria-label="Attach a photo of your notes or worksheet"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] transition hover:bg-white/40 hover:text-[var(--text)] active:scale-95"
+      >
+        <Icon d={I.camera} size={21} />
+      </button>
+      <textarea
+        ref={ref}
+        aria-label="Message Zion"
+        value={value}
+        autoFocus={autoFocus}
+        rows={compact ? 1 : 2}
+        placeholder={placeholder}
+        onChange={(e) => setValue(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            if (canSend && !busy) onSend();
+          }
+        }}
+        className="qd-scroll max-h-32 min-h-[44px] flex-1 resize-none bg-transparent py-2 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]"
+      />
+      {speechSupported && (
+        <button
+          type="button" onClick={dictate} aria-label="Dictate your question"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] transition hover:bg-white/40 hover:text-[var(--text)] active:scale-95"
+        >
+          <Icon d={I.mic} />
+        </button>
+      )}
+      <button
+        type="submit"
+        aria-label="Send message"
+        disabled={!canSend || busy}
+        className="qd-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[transform,opacity] duration-200 active:scale-95 disabled:pointer-events-none"
+        style={{
+          opacity: canSend ? 1 : 0.45,
+          transform: canSend ? "scale(1)" : "scale(.88)",
+        }}
+      >
+        <Icon d={I.send} size={19} />
+      </button>
+      </div>
+    </form>
+  );
+}
+
+type SpeechRec = {
+  lang: string;
+  onresult: ((e: { results: { [i: number]: { [j: number]: { transcript: string } } } }) => void) | null;
+  start: () => void;
+};
+
+/* ---------------- listen (opt-in TTS) ---------------- */
+
+function ListenButton({ text, onSentence }: { text: string; onSentence: (i: number) => void }) {
+  const [speaking, setSpeaking] = useState(false);
+  const sentences = useMemo(() => text.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g) ?? [text], [text]);
+
+  const stop = () => {
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+    onSentence(-1);
+  };
+  useEffect(() => () => { window.speechSynthesis?.cancel(); }, []);
+
+  const toggle = () => {
+    if (!("speechSynthesis" in window)) return;
+    if (speaking) { stop(); return; }
+    window.speechSynthesis.cancel();
+    setSpeaking(true);
+    sentences.forEach((s, i) => {
+      const u = new SpeechSynthesisUtterance(s.trim());
+      u.rate = 0.96;
+      u.pitch = 1.02;
+      u.onstart = () => onSentence(i);
+      if (i === sentences.length - 1) u.onend = () => { setSpeaking(false); onSentence(-1); };
+      window.speechSynthesis.speak(u);
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={speaking ? "Stop listening" : "Listen to Zion read this aloud"}
+      className="glass-lite inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]"
+    >
+      {speaking ? (
+        <span className="flex h-4 items-center gap-[3px]" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="w-[3px] rounded-full bg-[#2e7d4f]" style={{ height: 14, animation: `qd-sound-bar .7s ease-in-out ${i * 0.13}s infinite` }} />
+          ))}
+        </span>
+      ) : (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+        </svg>
+      )}
+      {speaking ? "Stop" : "Listen"}
+    </button>
+  );
+}
+
+function ZionText({ text, highlight }: { text: string; highlight: number }) {
+  const sentences = text.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g) ?? [text];
+  return (
+    <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
+      {sentences.map((s, i) => (
+        <span
+          key={i}
+          className="rounded px-0.5 transition-colors duration-300"
+          style={i === highlight ? { background: "rgba(227,185,78,.4)" } : undefined}
+        >
+          {s}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/* ---------------- personalization (5 steps, skippable) ---------------- */
+
+const GRADE_OPTS = ["Elementary", "Middle school", "High school", "College", "Just curious"];
+const SUBJECT_OPTS = ["Math", "Science", "English", "History", "Languages", "Something else"];
+const STYLE_OPTS = ["Step by step", "Examples first", "Draw it for me", "Practice questions"];
+const GOAL_OPTS = ["Pass my class", "Ace the test", "Understand deeply", "Build a daily habit"];
+
+function Personalize({
+  initial, onSave, onSkip,
+}: {
+  initial: Profile;
+  onSave: (p: Profile) => void;
+  onSkip: () => void;
+}) {
+  const [step, setStep] = useState(0);
+  const [draft, setDraft] = useState<Profile>({ ...initial, onboarded: true });
+  const steps: { title: string; sub: string; body: ReactNode }[] = [
+    {
+      title: "What should Zion call you?",
+      sub: "Just a first name is perfect.",
+      body: (
+        <input
+          aria-label="Your name" value={draft.name} autoFocus placeholder="Your name"
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          className="glass-lite w-full rounded-2xl px-4 py-3.5 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]"
+        />
+      ),
+    },
+    {
+      title: "Where are you in school?",
+      sub: "So Zion pitches things at the right level.",
+      body: <Chips options={GRADE_OPTS} value={draft.grade} pick={(v) => setDraft({ ...draft, grade: v })} label="Grade level" />,
+    },
+    {
+      title: "What's your hardest subject?",
+      sub: "No judgment. That's exactly what the desk is for.",
+      body: <Chips options={SUBJECT_OPTS} value={draft.subject} pick={(v) => setDraft({ ...draft, subject: v })} label="Hardest subject" />,
+    },
+    {
+      title: "How do you learn best?",
+      sub: "Zion will lean into this every time.",
+      body: <Chips options={STYLE_OPTS} value={draft.style} pick={(v) => setDraft({ ...draft, style: v })} label="Learning style" />,
+    },
+    {
+      title: "What are you working toward?",
+      sub: "One goal is plenty. You can change it anytime.",
+      body: <Chips options={GOAL_OPTS} value={draft.goal} pick={(v) => setDraft({ ...draft, goal: v })} label="Your goal" />,
+    },
+  ];
+  const current = steps[step];
+  if (!current) return null;
+  const last = step === steps.length - 1;
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Make Quiet Desk yours">
+      <div className="glass-lite qd-fade-rise w-full max-w-md rounded-[28px] p-6">
+        <div className="flex items-start justify-between gap-3">
+          <SproutMark size={34} />
+          <button type="button" onClick={onSkip} className="min-h-[44px] rounded-full px-3 text-sm font-medium text-[var(--dim)] transition hover:text-[var(--text)]">
+            Skip for now
+          </button>
+        </div>
+        <div className="mt-3 flex gap-1.5" aria-hidden="true">
+          {steps.map((_, i) => (
+            <span key={i} className="h-1.5 flex-1 rounded-full transition-all duration-500" style={{ background: i <= step ? "#2e7d4f" : "rgba(127,168,140,.3)" }} />
+          ))}
+        </div>
+        <h2 className="mt-5 font-[family-name:var(--font-serif)] text-[28px] font-medium leading-tight text-[var(--text)]">{current.title}</h2>
+        <p className="mt-1 text-sm text-[var(--dim)]">{current.sub}</p>
+        <div className="mt-5">{current.body}</div>
+        <div className="mt-6 flex items-center justify-between">
+          <button
+            type="button" disabled={step === 0} onClick={() => setStep(step - 1)}
+            className="min-h-[44px] rounded-full px-4 text-sm font-medium text-[var(--dim)] transition enabled:hover:text-[var(--text)] disabled:opacity-0"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={() => (last ? onSave(draft) : setStep(step + 1))}
+            className="min-h-[48px] rounded-full qd-primary px-6 text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]"
+          >
+            {last ? "Start learning" : "Continue"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Chips({ options, value, pick, label }: { options: string[]; value: string; pick: (v: string) => void; label: string }) {
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o} type="button" aria-pressed={value === o} onClick={() => pick(o)}
+          className="min-h-[48px] rounded-full px-4 py-2.5 text-[15px] font-medium transition active:scale-[.97]"
+          style={
+            value === o
+              ? { background: "linear-gradient(155deg,#426f55,#22392c)", color: "#f7f2e7", boxShadow: "0 2px 6px rgba(6,16,11,.22), 0 8px 18px rgba(6,16,11,.18), inset 0 1px 0 rgba(255,255,255,.4)", textShadow: "0 1px 2px rgba(0,0,0,.3)" }
+              : { background: "rgba(127,168,140,.16)", color: "var(--text)", border: "1px solid var(--border)" }
+          }
+        >
+          {o}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- settings + drawer ---------------- */
+
+function Toggle({ label, sub, value, onChange }: { label: string; sub: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button" role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}
+      className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-left transition hover:bg-white/30"
+    >
+      <span>
+        <span className="block text-[15px] font-medium text-[var(--text)]">{label}</span>
+        <span className="block text-[13px] text-[var(--dim)]">{sub}</span>
+      </span>
+      <span className="relative h-8 w-[52px] shrink-0 rounded-full transition-colors duration-300" style={{ background: value ? "linear-gradient(155deg,#4da866,#1d5736)" : "linear-gradient(155deg,rgba(150,165,155,.65),rgba(90,105,95,.55))", boxShadow: "inset 0 1px 4px rgba(0,0,0,.28), 0 1px 4px rgba(6,16,11,.2)" }}>
+        <span className="absolute left-1 top-1 h-6 w-6 rounded-full transition-transform duration-300" style={{ transform: value ? "translateX(20px)" : "translateX(0)", background: "radial-gradient(circle at 34% 28%, #ffffff, #dfe6dd 70%, #b9c4b8)", boxShadow: "0 2px 5px rgba(0,0,0,.3), inset 0 1px 0 #fff" }} />
+      </span>
+    </button>
+  );
+}
+
+function streakFrom(days: string[]): number {
+  const set = new Set(days);
+  const key = (d: Date) => d.toISOString().slice(0, 10);
+  const today = new Date();
+  let cursor = set.has(key(today)) ? today : new Date(today.getTime() - 86400000);
+  if (!set.has(key(cursor))) return 0;
+  let n = 0;
+  while (set.has(key(cursor))) {
+    n += 1;
+    cursor = new Date(cursor.getTime() - 86400000);
+  }
+  return n;
+}
+
+/* The clock ticks in its own component: when it lived in App state,
+   every tick re-rendered the entire screen (scene included). */
+function HeaderClock({ night }: { night: boolean }) {
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 20000);
+    return () => clearInterval(t);
+  }, []);
+  const label = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return (
+    <span className="hidden items-center gap-1.5 text-sm font-medium text-[var(--ink-on-scene)] sm:flex" aria-label={`Current time ${label}`}>
+      <Icon d={night ? I.moon : I.sun} size={16} /> {label}
+    </span>
+  );
+}
+
+
+/* ---------------- flashcards + spaced review ---------------- */
+
+function CardsView({ latestConversationId, onBack, onStudy }: {
+  latestConversationId: number | null; onBack: () => void; onStudy: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const cardsQuery = useQuery({ queryKey: ["flashcards"], queryFn: () => api.getFlashcards({}) });
+  const cards = cardsQuery.data?.cards ?? [];
+  const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
+  const [queue, setQueue] = useState<number[] | null>(null);
+  const [flipped, setFlipped] = useState(false);
+  const [reviewed, setReviewed] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [front, setFront] = useState("");
+  const [back, setBack] = useState("");
+  const [topic, setTopic] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (cardsQuery.data && queue === null) {
+      const now = Date.now();
+      setQueue(cardsQuery.data.cards.filter((c) => new Date(c.dueAt).getTime() <= now).map((c) => c.id));
+    }
+  }, [cardsQuery.data, queue]);
+
+  const review = useMutation({
+    mutationFn: (args: { id: number; grade: "again" | "good" }) => api.reviewFlashcard(args),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["state"] });
+      void queryClient.invalidateQueries({ queryKey: ["progress"] });
+    },
+    onError: () => setNotice("That review didn't save. Check your connection and tap again."),
+  });
+  const generate = useMutation({
+    mutationFn: (id: number) => api.generateFlashcards({ conversationId: id }),
+    onSuccess: async (data) => {
+      if (data.error) setNotice(data.error);
+      else setNotice(`Zion made ${data.created} new ${data.created === 1 ? "card" : "cards"} from your latest chat.`);
+      const fresh = await queryClient.fetchQuery({ queryKey: ["flashcards"], queryFn: () => api.getFlashcards({}) });
+      const now = Date.now();
+      setQueue(fresh.cards.filter((c) => new Date(c.dueAt).getTime() <= now).map((c) => c.id));
+      setReviewed(0); setFlipped(false);
+      void queryClient.invalidateQueries({ queryKey: ["state"] });
+    },
+    onError: () => setNotice("Zion couldn't make cards just now. Try again in a moment."),
+  });
+  const addCard = useMutation({
+    mutationFn: () => api.addFlashcard({ front: front.trim(), back: back.trim(), topic: topic.trim() }),
+    onSuccess: async (data) => {
+      setFront(""); setBack(""); setTopic(""); setAdding(false); setFormError(null);
+      setNotice(data.created ? "Card saved. It's in your review queue now." : "You already have a card with that question.");
+      const fresh = await queryClient.fetchQuery({ queryKey: ["flashcards"], queryFn: () => api.getFlashcards({}) });
+      setQueue((q) => {
+        const base = q ?? [];
+        return base.includes(data.card.id) ? base : [...base, data.card.id];
+      });
+      void fresh;
+      void queryClient.invalidateQueries({ queryKey: ["state"] });
+    },
+    onError: (e) => setFormError(e instanceof Error ? e.message : "That card didn't save. Try again."),
+  });
+  const deleteCard = useMutation({
+    mutationFn: (id: number) => api.deleteFlashcard({ id }),
+    onSuccess: (_d, id) => {
+      setQueue((q) => (q ?? []).filter((x) => x !== id));
+      setFlipped(false);
+      void queryClient.invalidateQueries({ queryKey: ["flashcards"] });
+      void queryClient.invalidateQueries({ queryKey: ["state"] });
+    },
+  });
+
+  const current: Flashcard | undefined = queue && queue.length > 0 ? byId.get(queue[0] ?? -1) : undefined;
+  const total = cardsQuery.data?.total ?? 0;
+  const dueCount = cardsQuery.data?.dueCount ?? 0;
+
+  const grade = (g: "again" | "good") => {
+    if (!current || !queue) return;
+    review.mutate({ id: current.id, grade: g });
+    setReviewed((n) => n + 1);
+    setFlipped(false);
+    setQueue(g === "good" ? queue.slice(1) : queue.length > 1 ? [...queue.slice(1), current.id] : queue);
+  };
+
+  return (
+    <main className="qd-scroll min-h-0 flex-1 overflow-y-auto pb-4" aria-label="Flashcards">
+      <div className="mx-auto w-full max-w-[640px] px-1 pt-1">
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" onClick={onBack} className="glass-lite flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]">
+            <Icon d={I.back} size={16} /> Desk
+          </button>
+          <p className="qd-scene-text text-sm font-medium text-[var(--ink-on-scene)]" aria-live="polite">
+            {total === 0 ? "No cards yet" : `${dueCount} due · ${total} ${total === 1 ? "card" : "cards"} total`}
+          </p>
+        </div>
+
+        <h2 className="qd-headline-shadow mt-3 text-center font-[family-name:var(--font-serif)] text-[32px] font-medium leading-tight text-[var(--ink-on-scene)]">
+          Flashcards
+        </h2>
+        <p className="qd-scene-text mt-1 text-center text-sm text-[var(--ink-on-scene)] opacity-90">
+          A few minutes of review beats re-reading. Cards you know come back later; tricky ones come back sooner.
+        </p>
+
+        {notice && (
+          <div role="status" className="glass-lite qd-fade-rise mt-4 rounded-[20px] px-4 py-3 text-center text-sm text-[var(--text)]">{notice}</div>
+        )}
+
+        {cardsQuery.isLoading ? (
+          <p className="mt-10 text-center text-sm italic text-[var(--ink-on-scene)]">Gathering your cards…</p>
+        ) : current ? (
+          <div className="mt-5">
+            <div className="flex items-center justify-between text-[13px] font-medium text-[var(--ink-on-scene)]">
+              <span className="qd-scene-text">{queue?.length} left in this round</span>
+              <span className="qd-scene-text">{reviewed} reviewed</span>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/15" aria-hidden="true">
+              <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, (reviewed / Math.max(1, reviewed + (queue?.length ?? 0))) * 100)}%`, background: "linear-gradient(90deg,#5cb877,#2e7d4f)" }} />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setFlipped((f) => !f)}
+              aria-label={flipped ? `Answer: ${current.back}. Tap to see the question again.` : `Flashcard question: ${current.front}. Tap to flip and see the answer.`}
+              className="glass qd-fade-rise mt-4 flex min-h-[280px] w-full flex-col items-center justify-center rounded-[28px] px-6 py-8 text-center transition active:scale-[.99]"
+              key={`${current.id}-${flipped ? "back" : "front"}`}
+            >
+              <span className="rounded-full bg-[rgba(127,168,140,.25)] px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--text)]">
+                {current.topic}
+              </span>
+              <span className="mt-2 text-[12px] font-semibold uppercase tracking-[0.22em] text-[var(--dim)]">
+                {flipped ? "Answer" : "Question"}
+              </span>
+              <span className={`mt-3 font-[family-name:var(--font-serif)] font-medium leading-snug text-[var(--text)] ${flipped ? "text-[22px]" : "text-[26px]"}`}>
+                {flipped ? current.back : current.front}
+              </span>
+              <span className="mt-5 text-[13px] italic text-[var(--dim)]">
+                {flipped ? "Tap to see the question" : "Think of your answer, then tap to flip"}
+              </span>
+            </button>
+
+            {flipped ? (
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <button type="button" onClick={() => grade("again")} className="glass-lite min-h-[56px] rounded-full px-4 text-[15px] font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+                  Again<span className="block text-[12px] font-normal text-[var(--dim)]">back in ~10 minutes</span>
+                </button>
+                <button type="button" onClick={() => grade("good")} className="qd-primary min-h-[56px] rounded-full px-4 text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]">
+                  Good<span className="block text-[12px] font-normal opacity-85">space it further out</span>
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setFlipped(true)} className="qd-primary mt-4 min-h-[52px] w-full rounded-full text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]">
+                Show answer
+              </button>
+            )}
+            <div className="mt-3 text-center">
+              <button type="button" onClick={() => deleteCard.mutate(current.id)} aria-label={`Delete this flashcard: ${current.front}`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-[var(--ink-on-scene)] opacity-80 transition hover:opacity-100 active:scale-[.97]">
+                <Icon d={I.trash} size={15} /> Delete this card
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="glass qd-fade-rise mt-5 rounded-[28px] px-6 py-8 text-center">
+            <div className="flex justify-center"><SproutMark size={52} /></div>
+            <p className="mt-3 font-[family-name:var(--font-serif)] text-[24px] font-medium leading-tight text-[var(--text)]">
+              {total === 0 ? "Your deck is empty — for now." : reviewed > 0 ? "Round done. Nicely done." : "Nothing due right now."}
+            </p>
+            <p className="mx-auto mt-2 max-w-[420px] text-sm leading-relaxed text-[var(--dim)]">
+              {total === 0
+                ? "When Zion teaches you something in Work Mode, flashcards are saved here automatically. You can also make cards from your latest chat, or write your own."
+                : "Your next cards will show up here when they're due. A little review each day is how it sticks."}
+            </p>
+            <div className="mt-5 flex flex-col items-center gap-2.5">
+              {total > 0 && (
+                <button type="button" onClick={() => { setQueue(cards.map((c) => c.id)); setReviewed(0); setFlipped(false); }}
+                  className="qd-primary min-h-[52px] w-full max-w-[340px] rounded-full text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]">
+                  Practice all {total} {total === 1 ? "card" : "cards"} anyway
+                </button>
+              )}
+              {latestConversationId != null && (
+                <button type="button" disabled={generate.isPending} onClick={() => generate.mutate(latestConversationId)}
+                  className="glass-lite min-h-[52px] w-full max-w-[340px] rounded-full text-[15px] font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98] disabled:opacity-60">
+                  {generate.isPending ? "Zion is making cards…" : "Make cards from my latest chat"}
+                </button>
+              )}
+              <button type="button" onClick={onStudy}
+                className="glass-lite min-h-[52px] w-full max-w-[340px] rounded-full text-[15px] font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+                Study with Zion
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 text-center">
+          <button type="button" onClick={() => setAdding((a) => !a)} aria-expanded={adding}
+            className="glass-lite inline-flex min-h-[48px] items-center gap-2 rounded-full px-5 text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+            <Icon d={I.plus} size={16} /> Add my own card
+          </button>
+        </div>
+        {adding && (
+          <form
+            className="glass-lite qd-fade-rise mt-3 space-y-3 rounded-[24px] p-5"
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              if (!front.trim() || !back.trim()) { setFormError("Write both a question and its answer first."); return; }
+              addCard.mutate();
+            }}
+          >
+            <label className="block text-left">
+              <span className="text-sm font-medium text-[var(--text)]">Question (front)</span>
+              <textarea aria-label="Flashcard question" value={front} onChange={(e) => setFront(e.target.value)} rows={2} placeholder="What does the mitochondria do?"
+                className="mt-1 w-full resize-none rounded-2xl border border-[var(--border)] bg-white/50 px-3.5 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]" />
+            </label>
+            <label className="block text-left">
+              <span className="text-sm font-medium text-[var(--text)]">Answer (back)</span>
+              <textarea aria-label="Flashcard answer" value={back} onChange={(e) => setBack(e.target.value)} rows={2} placeholder="Makes most of the cell's energy (ATP)."
+                className="mt-1 w-full resize-none rounded-2xl border border-[var(--border)] bg-white/50 px-3.5 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]" />
+            </label>
+            <label className="block text-left">
+              <span className="text-sm font-medium text-[var(--text)]">Topic</span>
+              <input aria-label="Flashcard topic" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Biology — cells"
+                className="mt-1 w-full rounded-2xl border border-[var(--border)] bg-white/50 px-3.5 py-3 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]" />
+            </label>
+            {formError && <p role="alert" className="text-sm font-medium text-[#b03a2e]">{formError}</p>}
+            <button type="submit" disabled={addCard.isPending}
+              className="qd-primary min-h-[52px] w-full rounded-full text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98] disabled:opacity-60">
+              {addCard.isPending ? "Saving…" : "Save card"}
+            </button>
+          </form>
+        )}
+      </div>
+    </main>
+  );
+}
+
+/* ---------------- mastery / progress ---------------- */
+
+function ProgressView({ onBack, onCards, onStudy }: { onBack: () => void; onCards: () => void; onStudy: () => void }) {
+  const progress = useQuery({ queryKey: ["progress"], queryFn: () => api.getProgress({}) });
+  const topics = progress.data?.topics ?? [];
+  const totals = progress.data?.totals;
+  const stats = totals ? [
+    { label: "Lessons with Zion", value: String(totals.lessons) },
+    { label: "Check questions right", value: totals.checksAnswered > 0 ? `${totals.checksCorrect}/${totals.checksAnswered}` : "—" },
+    { label: "Cards getting strong", value: `${totals.cardsStrong}/${totals.cardsTotal}` },
+    { label: "Cards due now", value: String(totals.cardsDue) },
+  ] : [];
+  return (
+    <main className="qd-scroll min-h-0 flex-1 overflow-y-auto pb-4" aria-label="My progress">
+      <div className="mx-auto w-full max-w-[680px] px-1 pt-1">
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" onClick={onBack} className="glass-lite flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]">
+            <Icon d={I.back} size={16} /> Desk
+          </button>
+          <button type="button" onClick={onCards} className="glass-lite flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]">
+            <Icon d={I.cards} size={17} /> Review cards
+          </button>
+        </div>
+        <h2 className="qd-headline-shadow mt-3 text-center font-[family-name:var(--font-serif)] text-[32px] font-medium leading-tight text-[var(--ink-on-scene)]">
+          My progress
+        </h2>
+        <p className="qd-scene-text mt-1 text-center text-sm text-[var(--ink-on-scene)] opacity-90">
+          What you've practiced, and how it's sticking. Gaps here are just signposts, not grades.
+        </p>
+
+        {progress.isLoading ? (
+          <p className="mt-10 text-center text-sm italic text-[var(--ink-on-scene)]">Looking over your desk…</p>
+        ) : topics.length === 0 ? (
+          <div className="glass qd-fade-rise mt-5 rounded-[28px] px-6 py-8 text-center">
+            <div className="flex justify-center"><SproutMark size={52} /></div>
+            <p className="mt-3 font-[family-name:var(--font-serif)] text-[24px] font-medium leading-tight text-[var(--text)]">
+              Nothing planted yet.
+            </p>
+            <p className="mx-auto mt-2 max-w-[420px] text-sm leading-relaxed text-[var(--dim)]">
+              Ask Zion to teach you something in Work Mode — or snap a photo of your notes — and your topics, check questions, and flashcards will grow here.
+            </p>
+            <button type="button" onClick={onStudy} className="qd-primary mt-5 min-h-[52px] w-full max-w-[340px] rounded-full text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]">
+              Study with Zion
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {stats.map((st) => (
+                <div key={st.label} className="glass rounded-[22px] px-4 py-4 text-center">
+                  <span className="block font-[family-name:var(--font-serif)] text-[28px] font-semibold leading-none text-[var(--text)]">{st.value}</span>
+                  <span className="mt-1.5 block text-[13px] leading-snug text-[var(--dim)]">{st.label}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 space-y-3">
+              {topics.map((t) => {
+                const answered = t.checksCorrect + t.checksPartial + t.checksIncorrect;
+                const pct = answered > 0 ? Math.round(((t.checksCorrect + t.checksPartial * 0.5) / answered) * 100) : null;
+                return (
+                  <section key={t.topic} className="glass rounded-[24px] px-5 py-4" aria-label={`Progress in ${t.topic}`}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="font-[family-name:var(--font-serif)] text-[21px] font-semibold leading-tight text-[var(--text)]">{t.topic}</h3>
+                      <span className="text-[13px] text-[var(--dim)]">
+                        {t.lessons} {t.lessons === 1 ? "lesson" : "lessons"}
+                        {t.cardsTotal > 0 ? ` · ${t.cardsStrong}/${t.cardsTotal} cards strong` : ""}
+                        {t.cardsDue > 0 ? ` · ${t.cardsDue} due` : ""}
+                      </span>
+                    </div>
+                    {pct != null ? (
+                      <div className="mt-3">
+                        <div className="flex items-center justify-between text-[13px] text-[var(--dim)]">
+                          <span>Check questions: {t.checksCorrect} right{t.checksPartial > 0 ? `, ${t.checksPartial} close` : ""}{t.checksIncorrect > 0 ? `, ${t.checksIncorrect} to revisit` : ""}</span>
+                          <span className="font-semibold text-[var(--text)]">{pct}%</span>
+                        </div>
+                        <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-black/15" role="img" aria-label={`Check question score ${pct} percent in ${t.topic}`}>
+                          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: "linear-gradient(90deg,#7fc98a,#2e7d4f)" }} />
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-sm italic text-[var(--dim)]">No check questions answered here yet — Zion will ask as you learn.</p>
+                    )}
+                    {t.cardsDue > 0 && (
+                      <button type="button" onClick={onCards} className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[rgba(127,168,140,.25)] px-4 text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+                        <Icon d={I.cards} size={16} /> Review {t.cardsDue} due {t.cardsDue === 1 ? "card" : "cards"}
+                      </button>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+/* ---------------- main app ---------------- */
+
+export function App() {
+  const queryClient = useQueryClient();
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<"home" | "chat" | "cards" | "progress">("home");
+  const [mode, setMode] = useState<Mode>("work");
+  const [conversationId, setConversationId] = useState<number | null>(null);
+  const [composer, setComposer] = useState("");
+  const [pendingText, setPendingText] = useState<string | null>(null);
+  const [attachment, setAttachment] = useState<Attachment | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [personalizeOpen, setPersonalizeOpen] = useState(false);
+  const [homeKey, setHomeKey] = useState(0);
+  // Only boards from messages newer than this id may show. Sending a new
+  // question raises the floor past every old message, so the whiteboard
+  // wipes blank immediately and past work never lingers; the new reply's
+  // board (a newer message) is the only one that can appear.
+  const [boardFloorId, setBoardFloorId] = useState(0);
+  const [now, setNow] = useState(new Date());
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // Bumped when a send starts and when New chat is tapped, so a reply that
+  // lands after the student has already left for the main page cannot pull
+  // the old conversation back into view.
+  const sendEpochRef = useRef(0);
+
+  const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
+  const profile = state.data?.profile;
+  // Settings apply locally the instant they're tapped; the server save
+  // happens behind it (waiting on the round-trip made night mode lag).
+  const [settingsOverride, setSettingsOverride] = useState<Settings | null>(null);
+  const settings: Settings = settingsOverride ?? state.data?.settings ?? { theme: "auto", focusMode: false, quietMode: false, showZion: true };
+  const hour = now.getHours();
+  const night = settings.theme === "night" || (settings.theme === "auto" && (hour >= 19 || hour < 6));
+
+  const conversation = useQuery({
+    queryKey: ["conversation", conversationId],
+    queryFn: () => api.getConversation({ id: conversationId ?? 0 }),
+    enabled: conversationId != null,
+  });
+  const messages: Msg[] = conversationId != null ? conversation.data?.messages ?? [] : [];
+  const latestBoard: { board: Board; id: number } | null = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const m = messages[i];
+      if (m?.board && m.id > boardFloorId) return { board: m.board, id: m.id };
+    }
+    return null;
+  }, [messages, boardFloorId]);
+
+  // Only the hour matters here (auto day/night); re-render only when it flips.
+  useEffect(() => {
+    const t = setInterval(() => {
+      setNow((prev) => {
+        const next = new Date();
+        return next.getHours() === prev.getHours() ? prev : next;
+      });
+    }, 60000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Pause the ambient scene while the loader plays or the tab is hidden.
+  const [tabHidden, setTabHidden] = useState(false);
+  useEffect(() => {
+    const onVis = () => setTabHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+  const finishLoading = useCallback(() => setLoading(false), []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setDrawer(false); setSettingsOpen(false); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!loading && profile && !profile.onboarded) {
+      const t = setTimeout(() => setPersonalizeOpen(true), 700);
+      return () => clearTimeout(t);
+    }
+  }, [loading, profile]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [messages.length, pendingText, view]);
+
+  const saveProfile = useMutation({
+    mutationFn: (p: Profile) => api.saveProfile(p),
+    onSuccess: () => { setPersonalizeOpen(false); void queryClient.invalidateQueries({ queryKey: ["state"] }); },
+  });
+  const saveSettings = useMutation({
+    mutationFn: (s: Settings) => api.saveSettings(s),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["state"], (old: typeof state.data) =>
+        old ? { ...old, settings: data.settings } : old);
+    },
+    onError: () => setSettingsOverride(null),
+  });
+  const settingsSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const updateSettings = (next: Settings) => {
+    setSettingsOverride(next);
+    if (settingsSaveTimer.current) clearTimeout(settingsSaveTimer.current);
+    settingsSaveTimer.current = setTimeout(() => saveSettings.mutate(next), 500);
+  };
+  const deleteConv = useMutation({
+    mutationFn: (id: number) => api.deleteConversation({ id }),
+    onSuccess: (_d, id) => {
+      if (id === conversationId) { setConversationId(null); setBoardFloorId(0); setView("home"); setHomeKey((k) => k + 1); }
+      void queryClient.invalidateQueries({ queryKey: ["state"] });
+    },
+  });
+
+  const send = useMutation({
+    mutationFn: (args: { text: string; mode: Mode; conversationId: number | null; image: { dataBase64: string; mimeType: string; filename: string } | null; epoch: number }) =>
+      api.sendMessage({ text: args.text, mode: args.mode, conversationId: args.conversationId, image: args.image }),
+    onSuccess: (data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ["conversation", data.conversationId] });
+      void queryClient.invalidateQueries({ queryKey: ["state"] });
+      // The student tapped New chat while Zion was thinking: the reply is
+      // saved in the drawer, but the main page stays put.
+      if (variables.epoch !== sendEpochRef.current) return;
+      setConversationId(data.conversationId);
+      setPendingText(null);
+      setPendingPhoto(null);
+      setSendError(data.error);
+    },
+    onError: (e, variables) => {
+      if (variables.epoch !== sendEpochRef.current) return;
+      setPendingText(null);
+      setPendingPhoto(null);
+      setSendError(e instanceof Error && e.message ? e.message : "That didn't go through. Check your connection and try again.");
+    },
+  });
+
+  const processPhoto = async (file: File) => {
+    setAttachError(null);
+    if (!file.type.startsWith("image/")) {
+      setAttachError("That file isn't a photo. Attach a picture of your notes or worksheet.");
+      return;
+    }
+    setPhotoBusy(true);
+    try {
+      let blob: Blob | null = null;
+      try {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx2d = canvas.getContext("2d");
+        if (!ctx2d) throw new Error("no canvas");
+        ctx2d.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      } catch {
+        blob = null;
+      }
+      if (!blob) {
+        if (file.type === "image/jpeg" || file.type === "image/png") blob = file;
+        else throw new Error("unsupported");
+      }
+      const encoded = await fileToBase64(blob);
+      if (attachment) URL.revokeObjectURL(attachment.previewUrl);
+      setAttachment({
+        dataBase64: encoded.dataBase64,
+        mimeType: encoded.mimeType === "image/png" ? "image/png" : "image/jpeg",
+        filename: file.name || "photo.jpg",
+        previewUrl: URL.createObjectURL(blob),
+      });
+    } catch {
+      setAttachError("Zion couldn't open that photo type. Try a screenshot of it, or a JPG/PNG photo.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const removePhoto = () => {
+    if (attachment) URL.revokeObjectURL(attachment.previewUrl);
+    setAttachment(null);
+  };
+
+  const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId) => {
+    const photo = attachment;
+    const trimmed = text.trim() || (photo ? "Can you help me with this photo? Teach me from it step by step." : "");
+    if (!trimmed || send.isPending) return;
+    setComposer("");
+    setSendError(null);
+    setAttachError(null);
+    setPendingText(trimmed);
+    setPendingPhoto(photo?.previewUrl ?? null);
+    setAttachment(null);
+    setView("chat");
+    setConversationId(convId);
+    setBoardFloorId(convId == null ? 0 : messages[messages.length - 1]?.id ?? 0);
+    sendEpochRef.current += 1;
+    send.mutate({
+      text: trimmed, mode: m, conversationId: convId,
+      image: photo ? { dataBase64: photo.dataBase64, mimeType: photo.mimeType, filename: photo.filename } : null,
+      epoch: sendEpochRef.current,
+    });
+  };
+
+  const goHome = () => {
+    setView("home");
+    setConversationId(null);
+    setBoardFloorId(0);
+    setComposer("");
+    setSendError(null);
+    setAttachError(null);
+    setHomeKey((k) => k + 1);
+    setDrawer(false);
+  };
+
+  // New chat / New conversation always lands on the MAIN page — headline,
+  // Work/Chat mode choice, quick prompts — never back inside the old
+  // Work Mode (or Chat Mode) view. The old conversation is fully detached
+  // (so the whiteboard starts blank for the next problem), the draft and
+  // any attached photo are cleared, and a reply still in flight is not
+  // allowed to resurrect the old chat when it lands.
+  const startNewConversation = () => {
+    sendEpochRef.current += 1;
+    removePhoto();
+    setPendingText(null);
+    setPendingPhoto(null);
+    setSettingsOpen(false);
+    goHome();
+  };
+
+  const openConversation = (id: number, m: Mode) => {
+    setConversationId(id);
+    setBoardFloorId(0);
+    setMode(m);
+    setView("chat");
+    setDrawer(false);
+    setSendError(null);
+  };
+
+  const quickPrompt = (kind: string) => {
+    if (kind === "practice") {
+      const subject = profile?.subject && profile.subject !== "Something else" ? profile.subject : "something at my level";
+      doSend(`Practice with me: give me one ${subject} question at my level, then wait for my answer.`, "work", null);
+      setMode("work");
+      return;
+    }
+    if (kind === "summarize") {
+      setComposer("Summarize my notes in this photo into the key ideas.");
+      setMode("work");
+      photoInputRef.current?.click();
+      return;
+    }
+    const templates: Record<string, string> = {
+      explain: "Explain this concept step by step: ",
+      solve: "Help me solve this problem, one step at a time: ",
+    };
+    setComposer(templates[kind] ?? "");
+    setMode("work");
+  };
+
+  const streak = streakFrom(state.data?.studyDays ?? []);
+  const conversations = state.data?.conversations ?? [];
+
+  return (
+    <div className={`qd-root relative overflow-hidden ${night ? "qd-night" : ""} ${loading || tabHidden ? "qd-paused" : ""}`} style={{ backgroundColor: "var(--bg)" }}>
+      {!settings.focusMode && <Landscape night={night} quiet={settings.quietMode} />}
+      {settings.focusMode && (
+        <div aria-hidden="true" className="fixed inset-0" style={{ backgroundColor: night ? "#131e3d" : "#f7f1e0", transition: "background-color 1.8s ease 0.3s" }} />
+      )}
+      {loading && <Loader done={finishLoading} />}
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        aria-label="Attach a photo of your notes or worksheet"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void processPhoto(file);
+        }}
+      />
+
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1440px] flex-col px-3 pb-safe sm:px-6">
+        {/* header */}
+        <header className="flex items-center justify-between gap-2 pt-safe">
+          <div className="qd-header-bar flex items-center gap-1.5 py-2">
+            <button
+              type="button" aria-label="Open menu" onClick={() => setDrawer(true)}
+              className="glass-lite qd-header-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--text)] transition hover:-translate-y-px active:scale-95"
+            >
+              <Icon d={I.menu} />
+            </button>
+            <button type="button" onClick={goHome} aria-label="Quiet Desk home" className="flex min-h-[44px] items-center gap-1.5 rounded-full px-2 transition active:scale-[.98]">
+              <SproutMark size={30} />
+              <span className="whitespace-nowrap font-[family-name:var(--font-serif)] text-[21px] font-semibold tracking-tight text-[var(--ink-on-scene)] sm:text-[26px]" style={{ textShadow: night ? "0 1px 8px rgba(0,0,0,.4)" : "0 1px 6px rgba(250,246,236,.7)" }}>
+                Quiet Desk.
+              </span>
+            </button>
+          </div>
+          <div className="qd-header-bar flex items-center gap-2 py-2">
+            <HeaderClock night={night} />
+            <div className="glass-lite flex rounded-full p-1" role="group" aria-label="Day or night">
+              <button
+                type="button" aria-label="Day mode" aria-pressed={!night}
+                onClick={() => updateSettings({ ...settings, theme: "day" })}
+                className="flex h-10 w-11 items-center justify-center rounded-full transition active:scale-95"
+                style={!night ? { background: "linear-gradient(150deg,#426f55,#22392c)", color: "#f7f2e7", boxShadow: "0 2px 7px rgba(6,16,11,.26), inset 0 1px 0 rgba(255,255,255,.4)" } : { color: "var(--dim)" }}
+              >
+                <Icon d={I.sun} size={18} />
+              </button>
+              <button
+                type="button" aria-label="Night mode" aria-pressed={night}
+                onClick={() => updateSettings({ ...settings, theme: "night" })}
+                className="flex h-10 w-11 items-center justify-center rounded-full transition active:scale-95"
+                style={night ? { background: "linear-gradient(150deg,#ffffff,#c9d4f5)", color: "#1d2a4a", boxShadow: "0 2px 8px rgba(0,0,0,.34), 0 0 12px rgba(200,215,255,.3), inset 0 1px 0 #fff" } : { color: "var(--dim)" }}
+              >
+                <Icon d={I.moon} size={18} />
+              </button>
+            </div>
+            <button
+              type="button" aria-label="Your profile and settings" onClick={() => setSettingsOpen(true)}
+              className="qd-primary qd-header-btn flex h-11 w-11 items-center justify-center rounded-full font-[family-name:var(--font-serif)] text-lg font-semibold transition hover:-translate-y-px active:scale-95"
+            >
+              {(profile?.name?.trim()?.[0] ?? "G").toUpperCase()}
+            </button>
+          </div>
+        </header>
+
+        {view === "cards" ? (
+          <CardsView
+            latestConversationId={conversations[0]?.id ?? null}
+            onBack={goHome}
+            onStudy={goHome}
+          />
+        ) : view === "progress" ? (
+          <ProgressView onBack={goHome} onCards={() => setView("cards")} onStudy={goHome} />
+        ) : view === "home" ? (
+          <main key={homeKey} className="qd-home flex min-h-0 flex-1 flex-col items-center justify-center text-center">
+            <p className="qd-home-eyebrow qd-scene-text qd-fade-rise text-[12px] font-semibold uppercase tracking-[0.32em] text-[var(--ink-on-scene)] opacity-90 sm:text-xs" style={{ animationDelay: ".05s" }}>
+              A little space to figure things out
+            </p>
+            <h1
+              className="qd-home-title qd-headline-shadow mt-2 font-[family-name:var(--font-serif)] font-medium leading-[1.03] tracking-tight text-[var(--ink-on-scene)]"
+              style={{ fontSize: "clamp(1.9rem, min(10.5vw, 7.8svh), 4.6rem)" }}
+            >
+              {"What are you working on?".split(" ").map((w, i) => (
+                <span key={i} className="qd-word" style={{ animationDelay: `${0.12 + i * 0.11}s` }}>
+                  {w}{i < 4 ? "\u00A0" : ""}
+                </span>
+              ))}
+            </h1>
+            <p className="qd-home-sub qd-scene-text qd-fade-rise mt-2 text-[var(--ink-on-scene)] opacity-90" style={{ animationDelay: ".62s" }}>
+              Big questions. Small steps. We're here for all of it.
+            </p>
+
+            {/* mode cards */}
+            <div className="qd-fade-rise mt-5 grid w-full max-w-[620px] shrink-0 grid-cols-2 gap-3 sm:gap-4" style={{ animationDelay: ".74s" }}>
+              {([
+                { m: "work" as Mode, icon: I.board, title: "Work Mode", sub: "Learn step by step, with Zion drawing on the whiteboard." },
+                { m: "chat" as Mode, icon: I.chat, title: "Chat Mode", sub: "Just talk it out. No whiteboard, no pressure." },
+              ]).map((card) => (
+                <button
+                  key={card.m} type="button" aria-pressed={mode === card.m} onClick={() => setMode(card.m)}
+                  className="glass qd-mode-card group relative rounded-[24px] text-left hover:-translate-y-1 active:scale-[.98]"
+                  style={mode === card.m ? { boxShadow: "0 2px 5px rgba(6,16,11,.16), 0 14px 30px rgba(6,16,11,.2), 0 0 0 2px rgba(74,175,110,.8), inset 0 1px 0 rgba(255,255,255,.75)", backgroundColor: "var(--glass-strong)" } : undefined}
+                >
+                  <span className="flex items-center justify-between">
+                    <span className="qd-chip-dark qd-mode-icon flex items-center justify-center rounded-2xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
+                      <Icon d={card.icon} size={21} />
+                    </span>
+                    {mode === card.m && (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ animation: "qd-pop-in .45s cubic-bezier(.22,.8,.3,1) both", background: "radial-gradient(circle at 32% 28%, #7fd79b, #2e7d4f 62%, #1d5736)", boxShadow: "0 3px 8px rgba(6,16,11,.28), inset 0 1px 0 rgba(255,255,255,.55)" }}>
+                        <Icon d={I.check} size={15} />
+                      </span>
+                    )}
+                  </span>
+                  <span className="qd-mode-title block font-[family-name:var(--font-serif)] font-semibold text-[var(--text)]">{card.title}</span>
+                  <span className="qd-mode-sub mt-1 block text-[var(--dim)]">{card.sub}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* composer */}
+            <div className="qd-fade-rise mt-4 w-full max-w-[620px] shrink-0" style={{ animationDelay: ".86s" }}>
+              <Composer
+                compact
+                value={composer} setValue={setComposer} busy={send.isPending || photoBusy}
+                placeholder={mode === "work" ? "Ask a study question…" : "Talk to Zion…"}
+                onSend={() => doSend(composer, mode, null)}
+                attachment={attachment}
+                onPhotoClick={() => photoInputRef.current?.click()}
+                onRemovePhoto={removePhoto}
+              />
+              {photoBusy && <p role="status" className="qd-scene-text mt-2 text-[13px] italic text-[var(--ink-on-scene)]">Preparing your photo…</p>}
+              {attachError && <p role="alert" className="glass-lite mt-2 rounded-2xl px-4 py-2.5 text-sm text-[var(--text)]">{attachError}</p>}
+            </div>
+
+            {/* quick prompts */}
+            {!settings.quietMode && (
+              <div className="qd-quick-row qd-fade-rise mt-4 flex max-w-[620px] shrink-0 flex-wrap justify-center gap-2" style={{ animationDelay: ".98s" }}>
+                {[
+                  { k: "explain", label: "Explain a concept" },
+                  { k: "solve", label: "Solve a problem" },
+                  { k: "summarize", label: "Summarize my notes" },
+                  { k: "practice", label: "Practice with me" },
+                ].map((q) => (
+                  <button
+                    key={q.k} type="button" onClick={() => quickPrompt(q.k)}
+                    className="glass-lite qd-quick-btn rounded-full px-4 py-2 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]"
+                  >
+                    {q.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="qd-home-footer qd-fade-rise mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2" style={{ animationDelay: "1.1s" }}>
+              <p className="qd-scene-text italic text-[var(--ink-on-scene)] opacity-85">
+                No pressure. Just progress, at your pace.
+              </p>
+              {(state.data?.cardsDue ?? 0) > 0 && (
+                <button type="button" onClick={() => setView("cards")}
+                  className="glass-lite inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]">
+                  <Icon d={I.cards} size={16} /> {state.data?.cardsDue} {state.data?.cardsDue === 1 ? "flashcard" : "flashcards"} due
+                </button>
+              )}
+            </div>
+          </main>
+        ) : (
+          <main className="flex min-h-0 flex-1 flex-col pb-2">
+            <div className="flex items-center justify-between gap-2 pb-2">
+              <div className="glass-lite flex rounded-full p-1" role="group" aria-label="Mode">
+                {([
+                  { m: "work" as Mode, label: "Work Mode", icon: I.board },
+                  { m: "chat" as Mode, label: "Chat Mode", icon: I.chat },
+                ]).map((t) => (
+                  <button
+                    key={t.m} type="button" aria-pressed={mode === t.m}
+                    onClick={() => { if (t.m !== mode) { setMode(t.m); setConversationId(null); setBoardFloorId(0); setSendError(null); } }}
+                    className="flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition active:scale-[.97] sm:gap-2 sm:px-4 sm:text-sm"
+                    style={mode === t.m ? { background: "linear-gradient(155deg,#426f55,#22392c)", color: "#f7f2e7", boxShadow: "0 2px 7px rgba(6,16,11,.26), inset 0 1px 0 rgba(255,255,255,.4)", textShadow: "0 1px 3px rgba(0,0,0,.45)" } : { color: "var(--dim)" }}
+                  >
+                    <Icon d={t.icon} size={16} /> {t.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button" onClick={startNewConversation}
+                className="glass-lite flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.97] sm:gap-2 sm:px-4 sm:text-sm"
+              >
+                <Icon d={I.plus} size={16} /> New chat
+              </button>
+            </div>
+
+            <div className={`grid min-h-0 flex-1 gap-3 sm:gap-4 ${mode === "work" ? "grid-rows-[minmax(0,1.02fr)_minmax(0,1fr)] lg:grid-cols-[minmax(340px,5fr)_7fr] lg:grid-rows-1" : ""}`}>
+              {/* conversation column */}
+              <section className="flex min-h-0 flex-col" aria-label="Conversation with Zion">
+                <div ref={scrollRef} className="qd-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2">
+                  {messages.length === 0 && !pendingText && (
+                    <div className="flex h-full flex-col items-center justify-center text-center">
+                      <SproutMark size={52} />
+                      <p className="mt-3 max-w-[300px] font-[family-name:var(--font-serif)] text-xl text-[var(--ink-on-scene)]">
+                        {mode === "work" ? "What shall we figure out together?" : "I'm here. What's on your mind?"}
+                      </p>
+                    </div>
+                  )}
+                  {messages.map((m) => (
+                    <MessageBubble key={m.id} msg={m} showZion={settings.showZion} onOpenCards={() => setView("cards")} />
+                  ))}
+                  {pendingText && (
+                    <>
+                      <div className="qd-fade-rise flex justify-end">
+                        <div className="max-w-[85%] qd-user-bubble rounded-[22px] rounded-br-md px-4 py-3 text-[15px] leading-relaxed text-[#f7f2e7]">
+                          {pendingPhoto && (
+                            <img src={pendingPhoto} alt="Photo you sent Zion" className="mb-2 max-h-56 w-full rounded-2xl object-cover" />
+                          )}
+                          {pendingText}
+                        </div>
+                      </div>
+                      <div className="qd-fade-rise flex items-center gap-3">
+                        {settings.showZion && <ZionAvatar size={36} />}
+                        <div className="glass-lite flex items-center gap-2 rounded-[22px] rounded-bl-md px-4 py-3.5" role="status" aria-label="Zion is thinking">
+                          {[0, 1, 2].map((i) => (
+                            <span key={i} className="h-2.5 w-2.5 rounded-full bg-[#2e7d4f]" style={{ animation: `qd-breathe-dot 1.5s ease-in-out ${i * 0.22}s infinite` }} />
+                          ))}
+                          <span className="ml-1 text-sm italic text-[var(--dim)]">Zion is thinking…</span>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  {sendError && (
+                    <div role="alert" className="qd-fade-rise glass-lite rounded-[20px] px-4 py-3 text-sm text-[var(--text)]">
+                      {sendError}
+                    </div>
+                  )}
+                </div>
+                <div className="pt-2">
+                  <Composer
+                    value={composer} setValue={setComposer} busy={send.isPending || photoBusy} compact
+                    placeholder={mode === "work" ? "Answer Zion, or ask…" : "Message Zion…"}
+                    onSend={() => doSend(composer)}
+                    attachment={attachment}
+                    onPhotoClick={() => photoInputRef.current?.click()}
+                    onRemovePhoto={removePhoto}
+                  />
+                  {photoBusy && <p role="status" className="qd-scene-text mt-1.5 text-center text-[13px] italic text-[var(--ink-on-scene)]">Preparing your photo…</p>}
+                  {attachError && <p role="alert" className="glass-lite mt-2 rounded-2xl px-4 py-2.5 text-sm text-[var(--text)]">{attachError}</p>}
+                  <p className="qd-chat-caption qd-scene-text mt-1.5 text-center text-[13px] italic text-[var(--ink-on-scene)] opacity-80">
+                    A little guidance, not a replacement for your own thinking.
+                  </p>
+                </div>
+              </section>
+
+              {/* whiteboard column */}
+              {mode === "work" && (
+                <section className="qd-scroll order-first min-h-0 overflow-y-auto py-1 lg:order-none lg:py-3" aria-label="Teaching whiteboard">
+                  {latestBoard ? (
+                    <Whiteboard board={latestBoard.board} boardKey={latestBoard.id} />
+                  ) : (
+                    <EmptyBoard />
+                  )}
+                </section>
+              )}
+            </div>
+          </main>
+        )}
+      </div>
+
+      {/* drawer */}
+      {drawer && (
+        <div className="fixed inset-0 z-40 bg-black/30" onClick={() => setDrawer(false)}>
+          <aside
+            className="glass-lite qd-fade-rise flex h-full w-[min(340px,88vw)] flex-col rounded-r-[28px] p-5 pt-safe"
+            onClick={(e) => e.stopPropagation()}
+            aria-label="Menu"
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <SproutMark size={28} />
+                <span className="font-[family-name:var(--font-serif)] text-[22px] font-semibold text-[var(--text)]">Quiet Desk.</span>
+              </span>
+              <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--dim)] transition hover:text-[var(--text)] active:scale-95">
+                <Icon d={I.x} />
+              </button>
+            </div>
+
+            <button
+              type="button" onClick={startNewConversation}
+              className="mt-5 flex min-h-[52px] items-center justify-center gap-2 rounded-full qd-primary text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]"
+            >
+              <Icon d={I.plus} size={17} /> New conversation
+            </button>
+
+            <div className="mt-5 flex items-center gap-3 rounded-2xl px-2 py-1">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(227,185,78,.25)] text-[#b98a1e]">
+                <Icon d={I.flame} size={20} />
+              </span>
+              <span className="text-sm text-[var(--text)]">
+                {streak > 0 ? <><strong>{streak}-day</strong> study streak. Keep it gentle.</> : "No streak yet — today can be day one."}
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => { setDrawer(false); setView("cards"); }}
+                className="glass-lite flex min-h-[64px] flex-col items-start justify-center gap-0.5 rounded-2xl px-3.5 py-2.5 text-left transition hover:-translate-y-px active:scale-[.98]">
+                <span className="flex items-center gap-2 text-[15px] font-semibold text-[var(--text)]"><Icon d={I.cards} size={18} /> Flashcards</span>
+                <span className="text-[13px] text-[var(--dim)]">
+                  {(state.data?.cardsTotal ?? 0) === 0 ? "None yet" : `${state.data?.cardsDue ?? 0} due · ${state.data?.cardsTotal} total`}
+                </span>
+              </button>
+              <button type="button" onClick={() => { setDrawer(false); setView("progress"); }}
+                className="glass-lite flex min-h-[64px] flex-col items-start justify-center gap-0.5 rounded-2xl px-3.5 py-2.5 text-left transition hover:-translate-y-px active:scale-[.98]">
+                <span className="flex items-center gap-2 text-[15px] font-semibold text-[var(--text)]"><Icon d={I.chart} size={18} /> My progress</span>
+                <span className="text-[13px] text-[var(--dim)]">Topics &amp; check questions</span>
+              </button>
+            </div>
+
+            <h2 className="mt-5 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Conversations</h2>
+            <div className="qd-scroll mt-2 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
+              {conversations.length === 0 && (
+                <div className="flex flex-col items-center py-8 text-center">
+                  <SproutMark size={40} />
+                  <p className="mt-2 text-sm text-[var(--dim)]">Nothing here yet.<br />Your first question plants the seed.</p>
+                </div>
+              )}
+              {conversations.map((c) => (
+                <div key={c.id} className="group flex items-center gap-1 rounded-2xl transition hover:bg-white/35" style={c.id === conversationId ? { background: "rgba(127,168,140,.22)" } : undefined}>
+                  <button type="button" onClick={() => openConversation(c.id, c.mode)} className="min-h-[52px] min-w-0 flex-1 px-3 py-2 text-left">
+                    <span className="block truncate text-[15px] font-medium text-[var(--text)]">{c.title}</span>
+                    <span className="block text-[12px] text-[var(--dim)]">
+                      {c.mode === "work" ? "Work Mode" : "Chat Mode"} · {c.messageCount} messages
+                    </span>
+                  </button>
+                  <button
+                    type="button" aria-label={`Delete conversation ${c.title}`}
+                    onClick={() => deleteConv.mutate(c.id)}
+                    className="mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] opacity-70 transition hover:text-[#c0392b] active:scale-95"
+                  >
+                    <Icon d={I.trash} size={17} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 space-y-1 border-t border-[var(--border)] pt-3">
+              <button type="button" onClick={() => { setDrawer(false); setPersonalizeOpen(true); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/35">
+                <SproutMark size={22} /> Make it yours{profile?.name ? ` (${profile.name})` : ""}
+              </button>
+              <button type="button" onClick={() => { setDrawer(false); setSettingsOpen(true); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/35">
+                <Icon d={I.gear} size={20} /> Desk settings
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* settings / profile */}
+      {settingsOpen && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 sm:items-center" onClick={() => setSettingsOpen(false)}>
+          <div
+            className="glass-lite qd-fade-rise max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[28px] p-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog" aria-modal="true" aria-label="Desk settings"
+          >
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full qd-primary font-[family-name:var(--font-serif)] text-xl font-semibold">
+                  {(profile?.name?.trim()?.[0] ?? "G").toUpperCase()}
+                </span>
+                <span>
+                  <span className="block font-[family-name:var(--font-serif)] text-xl font-semibold text-[var(--text)]">
+                    {profile?.name?.trim() || "Guest"}
+                  </span>
+                  <span className="block text-[13px] text-[var(--dim)]">
+                    {[profile?.grade, profile?.subject && `hardest: ${profile.subject}`, streak > 0 && `${streak}-day streak`].filter(Boolean).join(" · ") || "Your quiet little desk"}
+                  </span>
+                </span>
+              </div>
+              <button type="button" aria-label="Close settings" onClick={() => setSettingsOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--dim)] transition hover:text-[var(--text)] active:scale-95">
+                <Icon d={I.x} />
+              </button>
+            </div>
+
+            <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Environment</h3>
+            <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Environment">
+              {([
+                { v: "auto" as const, label: "Auto" },
+                { v: "day" as const, label: "Day" },
+                { v: "night" as const, label: "Night" },
+              ]).map((o) => (
+                <button
+                  key={o.v} type="button" aria-pressed={settings.theme === o.v}
+                  onClick={() => updateSettings({ ...settings, theme: o.v })}
+                  className="min-h-[48px] rounded-2xl text-[15px] font-medium transition active:scale-[.97]"
+                  style={settings.theme === o.v
+                    ? { background: "linear-gradient(155deg,#426f55,#22392c)", color: "#f7f2e7", boxShadow: "0 2px 7px rgba(6,16,11,.26), inset 0 1px 0 rgba(255,255,255,.4)", textShadow: "0 1px 3px rgba(0,0,0,.45)" }
+                    : { background: "rgba(127,168,140,.16)", color: "var(--text)", border: "1px solid var(--border)" }}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-4 divide-y divide-[var(--border)]">
+              <Toggle label="Focus mode" sub="Hide the landscape. Just you and the work." value={settings.focusMode} onChange={(v) => updateSettings({ ...settings, focusMode: v })} />
+              <Toggle label="Quiet mode" sub="Calmer scene, fewer prompts on screen." value={settings.quietMode} onChange={(v) => updateSettings({ ...settings, quietMode: v })} />
+              <Toggle label="Show Zion" sub="Zion's face beside replies." value={settings.showZion} onChange={(v) => updateSettings({ ...settings, showZion: v })} />
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => { setSettingsOpen(false); setView("cards"); }}
+                className="glass-lite flex min-h-[52px] items-center justify-center gap-2 rounded-full text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+                <Icon d={I.cards} size={17} /> Flashcards{(state.data?.cardsDue ?? 0) > 0 ? ` (${state.data?.cardsDue} due)` : ""}
+              </button>
+              <button type="button" onClick={() => { setSettingsOpen(false); setView("progress"); }}
+                className="glass-lite flex min-h-[52px] items-center justify-center gap-2 rounded-full text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+                <Icon d={I.chart} size={17} /> My progress
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setSettingsOpen(false); setPersonalizeOpen(true); }}
+              className="mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full qd-primary text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]"
+            >
+              <SproutMark size={20} /> Edit personalization
+            </button>
+            <p className="mt-4 text-center text-[13px] italic text-[var(--dim)]">No pressure. Just progress, at your pace.</p>
+          </div>
+        </div>
+      )}
+
+      {personalizeOpen && profile && (
+        <Personalize
+          initial={profile}
+          onSave={(p) => saveProfile.mutate(p)}
+          onSkip={() => saveProfile.mutate({ ...profile, onboarded: true })}
+        />
+      )}
+    </div>
+  );
+}
+
+const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards }: { msg: Msg; showZion: boolean; onOpenCards: () => void }) {
+  const [highlight, setHighlight] = useState(-1);
+  if (msg.role === "user") {
+    return (
+      <div className="qd-fade-rise flex justify-end">
+        <div className="max-w-[85%] whitespace-pre-wrap qd-user-bubble rounded-[22px] rounded-br-md px-4 py-3 text-[15px] leading-relaxed text-[#f7f2e7]">
+          {msg.imageUrl && (
+            <img src={msg.imageUrl} alt="Photo you sent Zion" loading="lazy" className="mb-2 max-h-64 w-full rounded-2xl object-cover" />
+          )}
+          {msg.text}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="qd-fade-rise flex items-start gap-2.5">
+      {showZion && <ZionAvatar size={36} />}
+      <div className="min-w-0 max-w-[88%]">
+        <div className="glass-lite rounded-[22px] rounded-bl-md px-4 py-3 text-[var(--text)]">
+          <ZionText text={msg.text} highlight={highlight} />
+          {msg.verifyHint && (
+            <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[rgba(227,185,78,.2)] px-3.5 py-2.5 text-[13.5px] leading-snug text-[var(--text)]">
+              <span className="mt-0.5 shrink-0 text-[#9a7414]"><Icon d={I.check} size={15} /></span>
+              <span><strong className="font-semibold">Double-check:</strong> {msg.verifyHint}</span>
+            </p>
+          )}
+          {msg.checkQuestion && (
+            <div className="qd-inset-well mt-3 rounded-2xl bg-[rgba(127,168,140,.22)] px-3.5 py-2.5">
+              <span className="text-[12px] font-semibold uppercase tracking-[0.2em] text-[#2e7d4f]">Quick check</span>
+              <p className="mt-0.5 text-[15px] font-medium leading-snug">{msg.checkQuestion}</p>
+            </div>
+          )}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {msg.flashcardsSaved > 0 && (
+            <button type="button" onClick={onOpenCards}
+              className="glass-lite inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+              <Icon d={I.cards} size={16} /> {msg.flashcardsSaved} {msg.flashcardsSaved === 1 ? "flashcard" : "flashcards"} saved
+            </button>
+          )}
+          <ListenButton text={msg.checkQuestion ? `${msg.text} ${msg.checkQuestion}` : msg.text} onSentence={setHighlight} />
+        </div>
+      </div>
+    </div>
+  );
+});

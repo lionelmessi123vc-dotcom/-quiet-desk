@@ -1,5 +1,5 @@
-.env
-.env.local
-.env.*.local
-.vercel
 node_modules
+dist
+.env
+.env.*
+!.env.example

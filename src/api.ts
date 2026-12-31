@@ -1,0 +1,263 @@
+// Public Quiet Desk data layer (guest v1).
+// The UI (App.tsx / landscape.tsx / whiteboard.tsx / theme.css) is copied
+// verbatim from the Muse Space. Only this file differs: profile, settings,
+// conversations, flashcards, progress and streak persist in localStorage on
+// the student's own device (no accounts yet), and Zion is reached through
+// the /api/chat serverless function, which calls Gemini server-side.
+
+export type Board = {
+  title: string;
+  diagram: "plant" | "flow" | "cycle" | "compare" | "steps";
+  keyIdea: string;
+  steps: { label: string; detail: string }[];
+  equation: string | null;
+};
+export type Profile = { name: string; grade: string; subject: string; style: string; goal: string; onboarded: boolean };
+export type Settings = { theme: "auto" | "day" | "night"; focusMode: boolean; quietMode: boolean; showZion: boolean };
+export type Message = {
+  id: number; role: "user" | "zion"; text: string; board: Board | null;
+  checkQuestion: string | null; verifyHint: string | null; topic: string | null;
+  checkResult: "correct" | "partial" | "incorrect" | null;
+  flashcardsSaved: number; imageUrl: string | null; createdAt: string;
+};
+export type Flashcard = {
+  id: number; front: string; back: string; topic: string; dueAt: string;
+  intervalDays: number; reviews: number; goodCount: number; againCount: number; createdAt: string;
+};
+type Conversation = { id: number; mode: "work" | "chat"; title: string; updatedAt: string; messages: Message[] };
+type Store = {
+  profile: Profile; settings: Settings; conversations: Conversation[];
+  flashcards: (Flashcard & { lastReviewedAt: string | null })[]; nextId: number;
+};
+
+const KEY = "quiet-desk-v1";
+const emptyStore = (): Store => ({
+  profile: { name: "", grade: "", subject: "", style: "", goal: "", onboarded: false },
+  settings: { theme: "auto", focusMode: false, quietMode: false, showZion: true },
+  conversations: [], flashcards: [], nextId: 1,
+});
+function load(): Store {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return emptyStore();
+    return { ...emptyStore(), ...(JSON.parse(raw) as Store) };
+  } catch { return emptyStore(); }
+}
+function save(s: Store) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full: keep session usable */ }
+}
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+const cardOut = (c: Store["flashcards"][number]): Flashcard => {
+  const { lastReviewedAt: _ignored, ...rest } = c; return rest;
+};
+
+function insertCards(s: Store, drafts: { front: string; back: string; topic: string }[], dueAt: Date): number {
+  const seen = new Set(s.flashcards.map((c) => norm(c.front)));
+  let created = 0;
+  for (const d of drafts ?? []) {
+    if (!d?.front || !d?.back) continue;
+    const key = norm(d.front);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    s.flashcards.push({
+      id: s.nextId++, front: d.front.trim(), back: d.back.trim(),
+      topic: (d.topic || "General").trim() || "General",
+      dueAt: dueAt.toISOString(), intervalDays: 0, reviews: 0, goodCount: 0, againCount: 0,
+      createdAt: new Date().toISOString(), lastReviewedAt: null,
+    });
+    created += 1;
+  }
+  return created;
+}
+
+export async function fileToBase64(blob: Blob): Promise<{ dataBase64: string; mimeType: string }> {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return { dataBase64: btoa(bin), mimeType: blob.type || "image/jpeg" };
+}
+
+async function callChat(payload: unknown): Promise<any> {
+  const res = await fetch("/api/chat", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`chat ${res.status}`);
+  return res.json();
+}
+
+export const api = {
+  async getState(_args: Record<string, never>) {
+    const s = load();
+    const now = Date.now();
+    const days = [...new Set(s.conversations.flatMap((c) =>
+      c.messages.filter((m) => m.role === "user").map((m) => m.createdAt.slice(0, 10))))].sort();
+    return {
+      profile: s.profile, settings: s.settings,
+      conversations: [...s.conversations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 60)
+        .map((c) => ({ id: c.id, mode: c.mode, title: c.title, updatedAt: c.updatedAt, messageCount: c.messages.length })),
+      studyDays: days,
+      cardsDue: s.flashcards.filter((c) => Date.parse(c.dueAt) <= now).length,
+      cardsTotal: s.flashcards.length,
+    };
+  },
+  async saveProfile(p: Profile) { const s = load(); s.profile = p; save(s); return { profile: s.profile }; },
+  async saveSettings(next: Settings) { const s = load(); s.settings = next; save(s); return { settings: s.settings }; },
+  async getConversation(args: { id: number }) {
+    const c = load().conversations.find((x) => x.id === args.id);
+    if (!c) return { conversation: null, messages: [] as Message[] };
+    return { conversation: { id: c.id, mode: c.mode, title: c.title }, messages: c.messages };
+  },
+  async deleteConversation(args: { id: number }) {
+    const s = load(); s.conversations = s.conversations.filter((c) => c.id !== args.id); save(s);
+    return { ok: true };
+  },
+  async sendMessage(args: {
+    conversationId: number | null; mode: "work" | "chat"; text: string;
+    image: { dataBase64: string; mimeType: string; filename?: string } | null;
+  }) {
+    const s = load();
+    let conv = args.conversationId != null ? s.conversations.find((c) => c.id === args.conversationId) : undefined;
+    const mode = conv?.mode ?? args.mode;
+    if (!conv) {
+      conv = {
+        id: s.nextId++, mode,
+        title: args.text.length > 52 ? `${args.text.slice(0, 52)}…` : args.text,
+        updatedAt: new Date().toISOString(), messages: [],
+      };
+      s.conversations.push(conv);
+    }
+    const imageUrl = args.image && args.image.dataBase64.length < 900_000
+      ? `data:${args.image.mimeType};base64,${args.image.dataBase64}` : null;
+    const userMessage: Message = {
+      id: s.nextId++, role: "user", text: args.text, board: null, checkQuestion: null,
+      verifyHint: null, topic: null, checkResult: null, flashcardsSaved: 0,
+      imageUrl, createdAt: new Date().toISOString(),
+    };
+    const history = conv.messages.slice(-20).map((m) => ({
+      role: m.role, text: m.text, checkQuestion: m.checkQuestion, hasPhoto: !!m.imageUrl,
+    }));
+    conv.messages.push(userMessage);
+    conv.updatedAt = new Date().toISOString();
+    save(s);
+    try {
+      const out = await callChat({ mode, text: args.text, profile: s.profile, history, image: args.image });
+      const z = out?.zion ?? {};
+      const board: Board | null = mode === "chat" ? null : (z.board ?? null);
+      const zionMessage: Message = {
+        id: s.nextId++, role: "zion", text: String(z.reply || "I'm here. Tell me a little more."),
+        board, checkQuestion: mode === "chat" ? null : (z.checkQuestion ?? null),
+        verifyHint: z.verifyHint ?? null,
+        topic: mode === "chat" ? null : (z.topic ?? board?.title ?? null),
+        checkResult: mode === "chat" ? null : (z.checkResult ?? null),
+        flashcardsSaved: 0, imageUrl: null, createdAt: new Date().toISOString(),
+      };
+      if (mode === "work" && Array.isArray(z.flashcards) && z.flashcards.length) {
+        zionMessage.flashcardsSaved = insertCards(s, z.flashcards.slice(0, 3), new Date(Date.now() + 3 * 3600_000));
+      }
+      conv.messages.push(zionMessage);
+      conv.updatedAt = new Date().toISOString();
+      save(s);
+      return { conversationId: conv.id, userMessage, zionMessage, error: null as string | null };
+    } catch {
+      return {
+        conversationId: conv.id, userMessage, zionMessage: null as Message | null,
+        error: args.image
+          ? "Zion couldn't read that photo just now. Your photo is saved here — try sending again in a moment, or a clearer, closer photo."
+          : "Zion couldn't answer just now. Your message is saved — try sending again in a moment.",
+      };
+    }
+  },
+  async getFlashcards(_args: Record<string, never>) {
+    const s = load(); const now = Date.now();
+    const cards = [...s.flashcards].sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.id - b.id).slice(0, 500);
+    return { cards: cards.map(cardOut), dueCount: cards.filter((c) => Date.parse(c.dueAt) <= now).length, total: s.flashcards.length };
+  },
+  async reviewFlashcard(args: { id: number; grade: "again" | "good" }) {
+    const s = load(); const card = s.flashcards.find((c) => c.id === args.id);
+    if (!card) return { card: null as Flashcard | null };
+    const now = new Date();
+    if (args.grade === "again") { card.intervalDays = 0; card.dueAt = new Date(now.getTime() + 10 * 60_000).toISOString(); }
+    else {
+      const steps = [1, 3, 7, 14, 30, 60];
+      card.intervalDays = steps.find((x) => x > card.intervalDays) ?? 60;
+      card.dueAt = new Date(now.getTime() + card.intervalDays * 86400_000).toISOString();
+    }
+    card.reviews += 1;
+    if (args.grade === "good") card.goodCount += 1; else card.againCount += 1;
+    card.lastReviewedAt = now.toISOString();
+    save(s);
+    return { card: cardOut(card) };
+  },
+  async addFlashcard(args: { front: string; back: string; topic: string }) {
+    const s = load();
+    const dupe = s.flashcards.find((c) => norm(c.front) === norm(args.front));
+    if (dupe) return { card: cardOut(dupe), created: false };
+    insertCards(s, [{ front: args.front, back: args.back, topic: args.topic || "General" }], new Date());
+    save(s);
+    return { card: cardOut(s.flashcards[s.flashcards.length - 1]!), created: true };
+  },
+  async deleteFlashcard(args: { id: number }) {
+    const s = load(); s.flashcards = s.flashcards.filter((c) => c.id !== args.id); save(s);
+    return { ok: true };
+  },
+  async generateFlashcards(args: { conversationId: number }) {
+    const s = load();
+    const conv = s.conversations.find((c) => c.id === args.conversationId);
+    const teachable = (conv?.messages ?? []).filter((m) => m.role === "zion" && (m.board || m.checkQuestion));
+    if (!teachable.length) return { created: 0, error: "That chat doesn't have a lesson to turn into cards yet. Ask Zion to teach something first." };
+    const source = teachable.slice(-8).map((m) => `Zion: ${m.text}${m.board ? `\nBoard: ${m.board.title} — ${m.board.keyIdea}\n${m.board.steps.map((x) => `- ${x.label}: ${x.detail}`).join("\n")}${m.board.equation ? `\n${m.board.equation}` : ""}` : ""}`).join("\n\n");
+    try {
+      const out = await callChat({ task: "flashcards", source });
+      const created = insertCards(s, (out?.cards ?? []).slice(0, 8), new Date());
+      save(s);
+      return { created, error: created === 0 ? "Those cards already exist in your deck — nothing new to add." : null as string | null };
+    } catch { return { created: 0, error: "Zion couldn't make cards just now. Try again in a moment." }; }
+  },
+  async getProgress(_args: Record<string, never>) {
+    const s = load(); const now = Date.now();
+    type Agg = { topic: string; lessons: number; checksCorrect: number; checksPartial: number; checksIncorrect: number; cardsTotal: number; cardsDue: number; cardsStrong: number; lastMs: number };
+    const byKey = new Map<string, Agg>();
+    const ensure = (name: string): Agg => {
+      const key = norm(name) || "general";
+      let a = byKey.get(key);
+      if (!a) { a = { topic: name.trim() || "General", lessons: 0, checksCorrect: 0, checksPartial: 0, checksIncorrect: 0, cardsTotal: 0, cardsDue: 0, cardsStrong: 0, lastMs: 0 }; byKey.set(key, a); }
+      return a;
+    };
+    for (const c of s.conversations) for (const m of c.messages) {
+      if (m.role !== "zion") continue;
+      const title = m.topic ?? m.board?.title;
+      if (!title) continue;
+      const a = ensure(title);
+      if (m.board) a.lessons += 1;
+      if (m.checkResult === "correct") a.checksCorrect += 1;
+      if (m.checkResult === "partial") a.checksPartial += 1;
+      if (m.checkResult === "incorrect") a.checksIncorrect += 1;
+      a.lastMs = Math.max(a.lastMs, Date.parse(m.createdAt) || 0);
+    }
+    for (const c of s.flashcards) {
+      const a = ensure(c.topic);
+      a.cardsTotal += 1;
+      if (Date.parse(c.dueAt) <= now) a.cardsDue += 1;
+      if (c.intervalDays >= 7) a.cardsStrong += 1;
+      a.lastMs = Math.max(a.lastMs, Date.parse(c.createdAt) || 0, c.lastReviewedAt ? Date.parse(c.lastReviewedAt) : 0);
+    }
+    const topics = [...byKey.values()].sort((a, b) => b.lastMs - a.lastMs).map((a) => ({
+      topic: a.topic, lessons: a.lessons, checksCorrect: a.checksCorrect, checksPartial: a.checksPartial,
+      checksIncorrect: a.checksIncorrect, cardsTotal: a.cardsTotal, cardsDue: a.cardsDue, cardsStrong: a.cardsStrong,
+      lastAt: new Date(a.lastMs || now).toISOString(),
+    }));
+    return {
+      topics,
+      totals: {
+        lessons: topics.reduce((n, t) => n + t.lessons, 0),
+        checksAnswered: topics.reduce((n, t) => n + t.checksCorrect + t.checksPartial + t.checksIncorrect, 0),
+        checksCorrect: topics.reduce((n, t) => n + t.checksCorrect, 0),
+        cardsTotal: s.flashcards.length,
+        cardsDue: s.flashcards.filter((c) => Date.parse(c.dueAt) <= now).length,
+        cardsStrong: s.flashcards.filter((c) => c.intervalDays >= 7).length,
+      },
+    };
+  },
+};
+
+export type ApiResponse<T, K extends keyof T> = T[K] extends (...a: any[]) => Promise<infer R> ? R : never;
