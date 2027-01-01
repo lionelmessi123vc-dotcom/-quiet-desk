@@ -2,7 +2,7 @@ import {
   memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, fileToBase64, type ApiResponse } from "./api";
+import { api, fileToBase64, flushStudySync, localDayKey, recordStudySeconds, type ApiResponse, type Recap, type RecapPeriod } from "./api";
 import {
   getAccountState, initAccounts, onAccountChange, signIn, signOut, signUp, type AccountState,
 } from "./supabase";
@@ -474,7 +474,7 @@ function Toggle({ label, sub, value, onChange }: { label: string; sub: string; v
 
 function streakFrom(days: string[]): number {
   const set = new Set(days);
-  const key = (d: Date) => d.toISOString().slice(0, 10);
+  const key = (d: Date) => localDayKey(d); // local day, not UTC — evenings still count as today
   const today = new Date();
   let cursor = set.has(key(today)) ? today : new Date(today.getTime() - 86400000);
   if (!set.has(key(cursor))) return 0;
@@ -1023,8 +1023,115 @@ function CardsView({ latestConversationId, onBack, onStudy }: {
 
 /* ---------------- mastery / progress ---------------- */
 
+
+/* ---------------- study recaps: week / month / year ---------------- */
+
+function fmtStudyTime(seconds: number): string {
+  const mins = Math.round(seconds / 60);
+  if (mins < 1) return seconds > 0 ? "<1 min" : "0 min";
+  if (mins < 60) return `${mins} min`;
+  return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
+}
+
+function RecapCard({ recap }: { recap: Recap }) {
+  const maxBar = Math.max(1, ...recap.bars.map((b) => b.seconds));
+  const stats = [
+    { label: "Study time", value: fmtStudyTime(recap.totalSeconds) },
+    { label: "Sessions", value: String(recap.sessions) },
+    { label: "Questions asked", value: String(recap.questions) },
+    { label: "Cards reviewed", value: String(recap.cardsReviewed) },
+    { label: "Cards created", value: String(recap.cardsCreated) },
+    { label: "Active days", value: String(recap.activeDays) },
+  ];
+  return (
+    <section className="glass qd-liquid qd-fade-rise mt-4 rounded-[28px] px-5 py-5" aria-label={`${recap.label} study recap`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-[family-name:var(--font-serif)] text-[24px] font-semibold leading-tight text-[var(--text)]">
+          {recap.label} recap
+        </h3>
+        {recap.streak > 0 && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(255,179,71,.22)] px-3 py-1 text-[13px] font-semibold text-[var(--text)]">
+            <Icon d={I.flame} size={15} /> {recap.streak}-day streak
+          </span>
+        )}
+      </div>
+      <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">{recap.summary}</p>
+      {recap.deltaPct != null && (
+        <p className="mt-1 text-[13px] font-medium text-[var(--text)]">
+          {recap.deltaPct >= 0 ? "▲" : "▼"} {Math.abs(recap.deltaPct)}% study time vs the {recap.period === "week" ? "7 days" : recap.period} before
+          {" "}({fmtStudyTime(recap.previous.totalSeconds)} · {recap.previous.questions} questions)
+        </p>
+      )}
+
+      <div className="mt-4 grid grid-cols-3 gap-2.5">
+        {stats.map((st) => (
+          <div key={st.label} className="glass-lite rounded-[18px] px-3 py-3 text-center">
+            <span className="block font-[family-name:var(--font-serif)] text-[22px] font-semibold leading-none text-[var(--text)]">{st.value}</span>
+            <span className="mt-1 block text-[12px] leading-snug text-[var(--dim)]">{st.label}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5" role="img" aria-label={`Study time chart: ${recap.bars.map((b) => `${b.label} ${fmtStudyTime(b.seconds)}`).join(", ")}`}>
+        <div className="flex h-[104px] items-end gap-1.5">
+          {recap.bars.map((b, i) => (
+            <div key={i} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5" title={`${b.label}: ${fmtStudyTime(b.seconds)} · ${b.questions} questions`}>
+              <span className="text-[11px] font-semibold text-[var(--dim)]">{b.seconds > 0 ? fmtStudyTime(b.seconds) : ""}</span>
+              <div
+                className="w-full max-w-[44px] rounded-t-[10px] transition-all duration-700"
+                style={{
+                  height: `${Math.max(b.seconds > 0 ? 10 : 3, (b.seconds / maxBar) * 72)}px`,
+                  background: b.seconds > 0
+                    ? "linear-gradient(180deg,#8fd49a,#2e7d4f)"
+                    : "rgba(127,168,140,.25)",
+                  boxShadow: b.seconds > 0 ? "inset 0 1px 0 rgba(255,255,255,.55), 0 4px 10px rgba(20,60,35,.25)" : undefined,
+                }}
+              />
+              <span className="text-[12px] font-medium text-[var(--dim)]">{b.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {(recap.topSubjects.length > 0 || recap.topTopics.length > 0 || recap.bestDay) && (
+        <div className="mt-4 space-y-2.5 text-sm">
+          {recap.topSubjects.length > 0 && (
+            <p className="text-[var(--dim)]">
+              <span className="font-semibold text-[var(--text)]">Top subjects: </span>
+              {recap.topSubjects.map((t) => `${t.name} (${t.count})`).join(" · ")}
+            </p>
+          )}
+          {recap.topTopics.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {recap.topTopics.map((t) => (
+                <span key={t.name} className="rounded-full bg-[rgba(127,168,140,.22)] px-3 py-1 text-[13px] font-medium text-[var(--text)]">
+                  {t.name} · {t.count}
+                </span>
+              ))}
+            </div>
+          )}
+          {recap.bestDay && (
+            <p className="text-[var(--dim)]">
+              <span className="font-semibold text-[var(--text)]">Best day: </span>
+              {new Date(`${recap.bestDay.date}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
+              {" "}— {fmtStudyTime(recap.bestDay.seconds)}, {recap.bestDay.questions} {recap.bestDay.questions === 1 ? "question" : "questions"}
+            </p>
+          )}
+        </div>
+      )}
+      {recap.estimatedSeconds > 0 && (
+        <p className="mt-3 text-[12px] italic text-[var(--dim)]">
+          Time from before tracking existed is estimated from your past chats; new study time is tracked while the tab is open and you're active.
+        </p>
+      )}
+    </section>
+  );
+}
+
 function ProgressView({ onBack, onCards, onStudy }: { onBack: () => void; onCards: () => void; onStudy: () => void }) {
-  const progress = useQuery({ queryKey: ["progress"], queryFn: () => api.getProgress({}) });
+  const progress = useQuery({ queryKey: ["progress"], queryFn: () => api.getProgress({}), refetchInterval: 30000 });
+  const [recapPeriod, setRecapPeriod] = useState<RecapPeriod>("week");
+  const recap = progress.data?.recaps?.[recapPeriod];
   const topics = progress.data?.topics ?? [];
   const totals = progress.data?.totals;
   const stats = totals ? [
@@ -1050,6 +1157,19 @@ function ProgressView({ onBack, onCards, onStudy }: { onBack: () => void; onCard
         <p className="qd-scene-text mt-1 text-center text-sm text-[var(--ink-on-scene)] opacity-90">
           What you've practiced, and how it's sticking. Gaps here are just signposts, not grades.
         </p>
+
+        <div className="glass-lite qd-liquid mx-auto mt-4 flex w-fit rounded-full p-1" role="tablist" aria-label="Recap period">
+          {(["week", "month", "year"] as RecapPeriod[]).map((per) => (
+            <button
+              key={per} type="button" role="tab" aria-selected={recapPeriod === per}
+              onClick={() => setRecapPeriod(per)}
+              className={`min-h-[44px] rounded-full px-5 text-sm font-semibold capitalize transition active:scale-[.97] ${recapPeriod === per ? "qd-primary" : "text-[var(--text)] hover:bg-white/10"}`}
+            >
+              {per === "week" ? "Week" : per === "month" ? "Month" : "Year"}
+            </button>
+          ))}
+        </div>
+        {recap && <RecapCard recap={recap} />}
 
         {progress.isLoading ? (
           <p className="mt-10 text-center text-sm italic text-[var(--ink-on-scene)]">Looking over your desk…</p>
@@ -1341,6 +1461,38 @@ export function App() {
     // merges in and every query refreshes to the student's real desk.
     initAccounts(() => { void queryClient.invalidateQueries(); });
   }, [queryClient]);
+
+  // Study-time tracking for recaps: credit only visible, non-idle time.
+  // Idle = no pointer/key/touch for 5 minutes (reading the board still
+  // counts for a while, a forgotten open tab does not). Local save on
+  // every credit; cloud sync flushed every ~2 min and on tab hide.
+  useEffect(() => {
+    let lastActivity = Date.now();
+    let lastTick = Date.now();
+    let ticks = 0;
+    const bump = () => { lastActivity = Date.now(); };
+    const events: (keyof WindowEventMap)[] = ["pointerdown", "keydown", "touchstart", "wheel"];
+    events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      const elapsed = (now - lastTick) / 1000;
+      lastTick = now;
+      if (document.hidden) return;
+      if (now - lastActivity > 5 * 60_000) return;
+      ticks += 1;
+      recordStudySeconds(Math.min(elapsed, 30), ticks % 8 === 0);
+    }, 15000);
+    const onHide = () => { if (document.hidden) flushStudySync(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flushStudySync);
+    return () => {
+      window.clearInterval(id);
+      events.forEach((e) => window.removeEventListener(e, bump));
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flushStudySync);
+      flushStudySync();
+    };
+  }, []);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"home" | "chat" | "cards" | "progress">("home");
   const [mode, setMode] = useState<Mode>("work");
@@ -1505,6 +1657,7 @@ export function App() {
     onSuccess: (data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["conversation", data.conversationId] });
       void queryClient.invalidateQueries({ queryKey: ["state"] });
+      void queryClient.invalidateQueries({ queryKey: ["progress"] });
       // The student tapped New chat while Zion was thinking: the reply is
       // saved in the drawer, but the main page stays put.
       if (variables.epoch !== sendEpochRef.current) return;

@@ -128,16 +128,28 @@ export type Flashcard = {
   intervalDays: number; reviews: number; goodCount: number; againCount: number; createdAt: string;
 };
 type Conversation = { id: number; mode: "work" | "chat"; title: string; updatedAt: string; messages: Message[] };
+/* Per-day study log powering weekly/monthly/yearly recaps. activeSeconds
+   is real tracked time (visible tab + not idle); estimatedSeconds is
+   backfilled from old conversation timestamps from before tracking
+   existed, and is labeled as estimated in the UI. The whole log rides
+   inside the same localStorage store / Supabase user_data payload. */
+export type StudyDay = {
+  date: string; activeSeconds: number; estimatedSeconds: number;
+  sessions: number; questions: number;
+  topics: Record<string, number>; subjects: Record<string, number>;
+  cardsReviewed: number; cardsCreated: number;
+};
 type Store = {
   profile: Profile; settings: Settings; conversations: Conversation[];
   flashcards: (Flashcard & { lastReviewedAt: string | null })[]; nextId: number;
+  studyLog: Record<string, StudyDay>; studyBackfillV1?: boolean;
 };
 
 const KEY = "quiet-desk-v1";
 const emptyStore = (): Store => ({
   profile: { name: "", grade: "", subject: "", style: "", goal: "", onboarded: false },
   settings: { theme: "auto", focusMode: false, quietMode: false, showZion: true },
-  conversations: [], flashcards: [], nextId: 1,
+  conversations: [], flashcards: [], nextId: 1, studyLog: {},
 });
 function load(): Store {
   try {
@@ -155,6 +167,243 @@ function save(s: Store, sync = true) {
   if (sync) syncHandler?.();
 }
 
+
+/* ---- study recaps: per-day log, backfill, subject guessing ---- */
+export function localDayKey(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function emptyDay(date: string): StudyDay {
+  return { date, activeSeconds: 0, estimatedSeconds: 0, sessions: 0, questions: 0, topics: {}, subjects: {}, cardsReviewed: 0, cardsCreated: 0 };
+}
+function dayOf(s: Store, date: string): StudyDay {
+  s.studyLog ??= {};
+  return (s.studyLog[date] ??= emptyDay(date));
+}
+function bump(map: Record<string, number>, key: string | null | undefined) {
+  const k = (key ?? "").trim().slice(0, 60);
+  if (k) map[k] = (map[k] ?? 0) + 1;
+}
+const SUBJECT_RULES: [RegExp, string][] = [
+  [/\b(algebra|geometry|calculus|trig|fraction|equation|quadratic|derivative|integral|math|statistics|probability|graphing|polynomial|logarithm|factoring|quadratic equations)\b/i, "Math"],
+  [/\b(essay|grammar|vocab|reading|poem|novel|book|thesis|english|literature|rhetoric|gatsby|shakespeare)\b/i, "English"],
+  [/\b(biology|cell|photosynthesis|dna|genetics|ecosystem|organism|anatomy)\b/i, "Biology"],
+  [/\b(chemistry|atom|molecule|reaction|periodic|acid|mole)\b/i, "Chemistry"],
+  [/\b(physics|force|velocity|momentum|energy|circuit|gravity|wave)\b/i, "Physics"],
+  [/\b(history|revolution|war|century|empire|civilization|government|civics)\b/i, "History"],
+  [/\b(spanish|french|german|conjugation|hablar|vocabulary in|language)\b/i, "Languages"],
+  [/\b(geography|continent|country|capital|climate|map)\b/i, "Geography"],
+  [/\b(code|coding|python|java|javascript|programming|algorithm|computer science)\b/i, "Computer Science"],
+  [/\b(econ|supply|demand|market|business|budget|money)\b/i, "Business & Econ"],
+  [/\b(art|music|painting|instrument|song)\b/i, "Art & Music"],
+  [/\b(health|body|muscle|nutrition|exercise|psychology)\b/i, "Health"],
+];
+export function subjectFor(topic: string | null | undefined, board?: Board | null): string {
+  if (board?.lesson?.subject) return board.lesson.subject.trim().slice(0, 60);
+  if (board?.english) return "English";
+  if (board?.graph || ["graph", "triangle", "fraction"].includes(board?.diagram ?? "")) return "Math";
+  if (board?.diagram === "book") return "English";
+  const text = `${topic ?? ""} ${board?.title ?? ""}`;
+  for (const [re, name] of SUBJECT_RULES) if (re.test(text)) return name;
+  if (board?.lesson?.kind) return board.lesson.kind[0]!.toUpperCase() + board.lesson.kind.slice(1);
+  return "General";
+}
+/* One-time backfill from what already exists: question/topic/card
+   counts from timestamps, sessions from >30min gaps, and an honest
+   time estimate (message-span gaps capped + ~2min/question) kept in
+   estimatedSeconds so real tracked time is never faked. */
+function backfillStudyLog(s: Store) {
+  if (s.studyBackfillV1) return;
+  s.studyBackfillV1 = true;
+  s.studyLog ??= {};
+  const todayKey = localDayKey(new Date());
+  const stamps: { ms: number; day: string }[] = [];
+  for (const c of s.conversations) for (const m of c.messages) {
+    const ms = Date.parse(m.createdAt);
+    if (!ms) continue;
+    const day = localDayKey(new Date(ms));
+    stamps.push({ ms, day });
+    const d = dayOf(s, day);
+    if (m.role === "user") d.questions += 1;
+    else if (m.topic || m.board?.title) {
+      bump(d.topics, m.topic ?? m.board?.title);
+      bump(d.subjects, subjectFor(m.topic, m.board));
+    }
+  }
+  stamps.sort((a, b) => a.ms - b.ms);
+  let prev: { ms: number; day: string } | null = null;
+  for (const st of stamps) {
+    const d = dayOf(s, st.day);
+    if (!prev || st.ms - prev.ms > 30 * 60_000 || st.day !== prev.day) d.sessions += 1;
+    else if (st.day < todayKey) d.estimatedSeconds += Math.min((st.ms - prev.ms) / 1000, 600);
+    prev = st;
+  }
+  for (const d of Object.values(s.studyLog)) {
+    if (d.date < todayKey && d.questions > 0) {
+      d.estimatedSeconds = Math.round(Math.min(Math.max(d.estimatedSeconds, d.questions * 120), 4 * 3600));
+    }
+  }
+  for (const c of s.flashcards) {
+    const createdMs = Date.parse(c.createdAt);
+    if (createdMs) dayOf(s, localDayKey(new Date(createdMs))).cardsCreated += 1;
+    if (c.lastReviewedAt && c.reviews > 0) {
+      const ms = Date.parse(c.lastReviewedAt);
+      if (ms) dayOf(s, localDayKey(new Date(ms))).cardsReviewed += c.reviews;
+    }
+  }
+}
+function ensureLog(s: Store): Store {
+  s.studyLog ??= {};
+  if (!s.studyBackfillV1) { backfillStudyLog(s); save(s, false); }
+  return s;
+}
+function mergeStudyLogs(a: Record<string, StudyDay> = {}, b: Record<string, StudyDay> = {}): Record<string, StudyDay> {
+  // Max per field: re-importing the same data never double-counts.
+  const out: Record<string, StudyDay> = {};
+  for (const date of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const x = a[date] ?? emptyDay(date); const y = b[date] ?? emptyDay(date);
+    const mergeMap = (m: Record<string, number>, n: Record<string, number>) => {
+      const r: Record<string, number> = { ...m };
+      for (const [k, v] of Object.entries(n)) r[k] = Math.max(r[k] ?? 0, v);
+      return r;
+    };
+    out[date] = {
+      date,
+      activeSeconds: Math.max(x.activeSeconds, y.activeSeconds),
+      estimatedSeconds: Math.max(x.estimatedSeconds, y.estimatedSeconds),
+      sessions: Math.max(x.sessions, y.sessions),
+      questions: Math.max(x.questions, y.questions),
+      topics: mergeMap(x.topics ?? {}, y.topics ?? {}),
+      subjects: mergeMap(x.subjects ?? {}, y.subjects ?? {}),
+      cardsReviewed: Math.max(x.cardsReviewed, y.cardsReviewed),
+      cardsCreated: Math.max(x.cardsCreated, y.cardsCreated),
+    };
+  }
+  return out;
+}
+/* Active-time tracker entry point (App calls this on a timer).
+   Credits only visible, non-idle seconds; a >30min gap since the
+   last credit starts a new session. Local save every credit, cloud
+   sync only when flush=true (periodically / tab hidden) so Supabase
+   is not written every few seconds. */
+let lastCreditMs = 0;
+export function recordStudySeconds(seconds: number, flush = false) {
+  if (!(seconds > 0)) return;
+  const s = ensureLog(load());
+  const now = Date.now();
+  const d = dayOf(s, localDayKey(new Date(now)));
+  if (!lastCreditMs || now - lastCreditMs > 30 * 60_000) d.sessions += 1;
+  lastCreditMs = now;
+  d.activeSeconds += Math.round(Math.min(seconds, 120));
+  save(s, flush);
+}
+export function flushStudySync() { syncHandler?.(); }
+
+export type RecapPeriod = "week" | "month" | "year";
+export type Recap = {
+  period: RecapPeriod; label: string; totalSeconds: number; estimatedSeconds: number;
+  sessions: number; questions: number; cardsReviewed: number; cardsCreated: number;
+  activeDays: number; streak: number;
+  topTopics: { name: string; count: number }[];
+  topSubjects: { name: string; count: number }[];
+  bestDay: { date: string; seconds: number; questions: number } | null;
+  bars: { label: string; seconds: number; questions: number }[];
+  previous: { totalSeconds: number; questions: number };
+  deltaPct: number | null; summary: string;
+};
+const daySeconds = (d: StudyDay) => d.activeSeconds + d.estimatedSeconds;
+function summarize(days: StudyDay[]) {
+  const topics = new Map<string, number>(); const subjects = new Map<string, number>();
+  for (const d of days) {
+    for (const [k, v] of Object.entries(d.topics ?? {})) topics.set(k, (topics.get(k) ?? 0) + v);
+    for (const [k, v] of Object.entries(d.subjects ?? {})) subjects.set(k, (subjects.get(k) ?? 0) + v);
+  }
+  const top = (m: Map<string, number>) => [...m.entries()].map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 5);
+  return {
+    totalSeconds: days.reduce((n, d) => n + daySeconds(d), 0),
+    estimatedSeconds: days.reduce((n, d) => n + d.estimatedSeconds, 0),
+    sessions: days.reduce((n, d) => n + d.sessions, 0),
+    questions: days.reduce((n, d) => n + d.questions, 0),
+    cardsReviewed: days.reduce((n, d) => n + d.cardsReviewed, 0),
+    cardsCreated: days.reduce((n, d) => n + d.cardsCreated, 0),
+    activeDays: days.filter((d) => daySeconds(d) > 0 || d.questions > 0 || d.cardsReviewed > 0).length,
+    topTopics: top(topics), topSubjects: top(subjects),
+  };
+}
+function streakFromLog(log: Record<string, StudyDay>): number {
+  const has = (d: Date) => { const x = log[localDayKey(d)]; return !!x && (daySeconds(x) > 0 || x.questions > 0 || x.cardsReviewed > 0); };
+  const today = new Date();
+  let cursor = has(today) ? today : new Date(today.getTime() - 86400_000);
+  if (!has(cursor)) return 0;
+  let n = 0;
+  while (has(cursor)) { n += 1; cursor = new Date(cursor.getTime() - 86400_000); }
+  return n;
+}
+function buildRecap(s: Store, period: RecapPeriod): Recap {
+  const log = s.studyLog ?? {};
+  const now = new Date();
+  const get = (d: Date) => log[localDayKey(d)] ?? emptyDay(localDayKey(d));
+  let days: StudyDay[] = []; let prevDays: StudyDay[] = [];
+  let bars: Recap["bars"] = []; let label = "";
+  const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  if (period === "week") {
+    label = "Last 7 days";
+    days = Array.from({ length: 7 }, (_, i) => get(addDays(now, i - 6)));
+    prevDays = Array.from({ length: 7 }, (_, i) => get(addDays(now, i - 13)));
+    bars = days.map((d) => ({
+      label: new Date(`${d.date}T12:00:00`).toLocaleDateString([], { weekday: "narrow" }),
+      seconds: daySeconds(d), questions: d.questions,
+    }));
+  } else if (period === "month") {
+    // Rolling 30 days (not calendar month) so the recap is never
+    // empty on the 1st despite a month of work behind it.
+    label = "Last 30 days";
+    days = Array.from({ length: 30 }, (_, i) => get(addDays(now, i - 29)));
+    prevDays = Array.from({ length: 30 }, (_, i) => get(addDays(now, i - 59)));
+    for (let w = 0; w < 5; w++) {
+      const slice = w === 0 ? days.slice(0, 2) : days.slice(w * 7 - 5, w * 7 + 2);
+      bars.push({
+        label: w === 4 ? "Now" : `${4 - w}w ago`,
+        seconds: slice.reduce((n, d) => n + daySeconds(d), 0),
+        questions: slice.reduce((n, d) => n + d.questions, 0),
+      });
+    }
+  } else {
+    label = "Last 12 months";
+    const start = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+    const prevStart = new Date(now.getFullYear(), now.getMonth() - 23, 1);
+    const inRange = (from: Date, to: Date) => Object.values(log)
+      .filter((d) => d.date >= localDayKey(from) && d.date <= localDayKey(to));
+    days = inRange(start, now);
+    prevDays = inRange(prevStart, new Date(start.getTime() - 86400_000));
+    bars = Array.from({ length: 12 }, (_, i) => {
+      const m = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
+      const prefix = localDayKey(m).slice(0, 7);
+      const inMonth = days.filter((d) => d.date.startsWith(prefix));
+      return {
+        label: m.toLocaleDateString([], { month: "narrow" }),
+        seconds: inMonth.reduce((n, d) => n + daySeconds(d), 0),
+        questions: inMonth.reduce((n, d) => n + d.questions, 0),
+      };
+    });
+  }
+  const cur = summarize(days); const prev = summarize(prevDays);
+  const best = [...days].filter((d) => daySeconds(d) > 0 || d.questions > 0)
+    .sort((a, b) => daySeconds(b) - daySeconds(a) || b.questions - a.questions)[0];
+  const deltaPct = prev.totalSeconds > 0 ? Math.round(((cur.totalSeconds - prev.totalSeconds) / prev.totalSeconds) * 100) : null;
+  const mins = Math.round(cur.totalSeconds / 60);
+  const topSubject = cur.topSubjects[0]?.name;
+  const summary = cur.questions === 0 && cur.totalSeconds === 0
+    ? "Nothing logged here yet — one question with Zion starts the recap."
+    : `${mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min`} across ${cur.activeDays} ${cur.activeDays === 1 ? "day" : "days"}${topSubject ? `, mostly ${topSubject}` : ""}. ${deltaPct != null && deltaPct > 0 ? `That's ${deltaPct}% more time than the ${period === "week" ? "week" : period} before — keep it gentle and keep it going.` : cur.cardsReviewed > 0 ? `${cur.cardsReviewed} card ${cur.cardsReviewed === 1 ? "review" : "reviews"} in — that's how it sticks.` : "Small, steady sessions beat one big cram."}`;
+  return {
+    period, label, ...cur, streak: streakFromLog(log),
+    bestDay: best ? { date: best.date, seconds: daySeconds(best), questions: best.questions } : null,
+    bars, previous: { totalSeconds: prev.totalSeconds, questions: prev.questions }, deltaPct, summary,
+  };
+}
+
 /* ---- Supabase sync payload: the whole per-student store as one
    jsonb row (profile/settings/conversations/flashcards; progress +
    streak derive from those). ---- */
@@ -164,10 +413,10 @@ export function importUserData(remote: Partial<UserData> | null): UserData {
   const guest = load();
   if (!remote || typeof remote !== "object") return guest;
   const r: Store = { ...emptyStore(), ...(remote as Store) };
-  const guestHasData = guest.conversations.length > 0 || guest.flashcards.length > 0 || guest.profile.onboarded;
-  const remoteHasData = r.conversations.length > 0 || r.flashcards.length > 0 || r.profile.onboarded;
-  if (!guestHasData) { save(r, false); return r; }
-  if (!remoteHasData) return guest; // first login: guest data becomes the account's
+  const guestHasData = guest.conversations.length > 0 || guest.flashcards.length > 0 || guest.profile.onboarded || Object.keys(guest.studyLog ?? {}).length > 0;
+  const remoteHasData = r.conversations.length > 0 || r.flashcards.length > 0 || r.profile.onboarded || Object.keys(r.studyLog ?? {}).length > 0;
+  if (!guestHasData) { save(ensureLog(r), false); return r; }
+  if (!remoteHasData) return ensureLog(guest); // first login: guest data becomes the account's
   // Both sides have data: union, dedupe, re-id guest items that would
   // collide with remote ids (ids are per-device counters).
   let nextId = Math.max(r.nextId || 1, guest.nextId || 1);
@@ -188,6 +437,8 @@ export function importUserData(remote: Partial<UserData> | null): UserData {
     profile: r.profile.onboarded ? r.profile : guest.profile,
     settings: r.settings,
     conversations, flashcards, nextId,
+    studyLog: mergeStudyLogs(r.studyLog, guest.studyLog),
+    studyBackfillV1: Boolean(r.studyBackfillV1 || guest.studyBackfillV1),
   };
   save(merged, false);
   return merged;
@@ -197,7 +448,8 @@ const cardOut = (c: Store["flashcards"][number]): Flashcard => {
   const { lastReviewedAt: _ignored, ...rest } = c; return rest;
 };
 
-function insertCards(s: Store, drafts: { front: string; back: string; topic: string }[], dueAt: Date): number {
+function insertCards(s0: Store, drafts: { front: string; back: string; topic: string }[], dueAt: Date): number {
+  const s = ensureLog(s0); // before pushing, so backfill can't double-count new cards
   const seen = new Set(s.flashcards.map((c) => norm(c.front)));
   let created = 0;
   for (const d of drafts ?? []) {
@@ -213,6 +465,7 @@ function insertCards(s: Store, drafts: { front: string; back: string; topic: str
     });
     created += 1;
   }
+  if (created > 0) dayOf(s, localDayKey(new Date())).cardsCreated += created;
   return created;
 }
 
@@ -247,10 +500,13 @@ async function callChat(payload: unknown): Promise<any> {
 
 export const api = {
   async getState(_args: Record<string, never>) {
-    const s = load();
+    const s = ensureLog(load());
     const now = Date.now();
-    const days = [...new Set(s.conversations.flatMap((c) =>
-      c.messages.filter((m) => m.role === "user").map((m) => m.createdAt.slice(0, 10))))].sort();
+    const days = [...new Set([
+      ...Object.values(s.studyLog).filter((d) => daySeconds(d) > 0 || d.questions > 0 || d.cardsReviewed > 0).map((d) => d.date),
+      ...s.conversations.flatMap((c) => c.messages.filter((m) => m.role === "user")
+        .map((m) => localDayKey(new Date(m.createdAt)))),
+    ])].sort();
     return {
       profile: s.profile, settings: s.settings,
       conversations: [...s.conversations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 60)
@@ -275,7 +531,7 @@ export const api = {
     conversationId: number | null; mode: "work" | "chat"; text: string;
     image: { dataBase64: string; mimeType: string; filename?: string } | null;
   }) {
-    const s = load();
+    const s = ensureLog(load());
     let conv = args.conversationId != null ? s.conversations.find((c) => c.id === args.conversationId) : undefined;
     const mode = conv?.mode ?? args.mode;
     if (!conv) {
@@ -300,6 +556,7 @@ export const api = {
     }));
     conv.messages.push(userMessage);
     conv.updatedAt = new Date().toISOString();
+    dayOf(s, localDayKey(new Date())).questions += 1;
     save(s);
     try {
       const out = await callChat({ mode, text: args.text, profile: s.profile, history, image: args.image });
@@ -309,7 +566,7 @@ export const api = {
         id: s.nextId++, role: "zion", text: String(z.reply || "I'm here. Tell me a little more."),
         board, checkQuestion: mode === "chat" ? null : (z.checkQuestion ?? null),
         verifyHint: z.verifyHint ?? null,
-        topic: mode === "chat" ? null : (z.topic ?? board?.title ?? null),
+        topic: z.topic ?? board?.title ?? null,
         checkResult: mode === "chat" ? null : (z.checkResult ?? null),
         flashcardsSaved: 0, imageUrl: null, createdAt: new Date().toISOString(),
         chatImage: mode === "chat" && z.chatImage &&
@@ -333,6 +590,11 @@ export const api = {
       }
       conv.messages.push(zionMessage);
       conv.updatedAt = new Date().toISOString();
+      if (zionMessage.topic) {
+        const d = dayOf(s, localDayKey(new Date()));
+        bump(d.topics, zionMessage.topic);
+        bump(d.subjects, subjectFor(zionMessage.topic, board));
+      }
       save(s);
       return { conversationId: conv.id, userMessage, zionMessage, error: null as string | null };
     } catch {
@@ -350,7 +612,8 @@ export const api = {
     return { cards: cards.map(cardOut), dueCount: cards.filter((c) => Date.parse(c.dueAt) <= now).length, total: s.flashcards.length };
   },
   async reviewFlashcard(args: { id: number; grade: "again" | "good" }) {
-    const s = load(); const card = s.flashcards.find((c) => c.id === args.id);
+    const s = ensureLog(load()); // before mutating, so backfill can't double-count
+    const card = s.flashcards.find((c) => c.id === args.id);
     if (!card) return { card: null as Flashcard | null };
     const now = new Date();
     if (args.grade === "again") { card.intervalDays = 0; card.dueAt = new Date(now.getTime() + 10 * 60_000).toISOString(); }
@@ -362,6 +625,7 @@ export const api = {
     card.reviews += 1;
     if (args.grade === "good") card.goodCount += 1; else card.againCount += 1;
     card.lastReviewedAt = now.toISOString();
+    dayOf(s, localDayKey(now)).cardsReviewed += 1;
     save(s);
     return { card: cardOut(card) };
   },
@@ -391,7 +655,7 @@ export const api = {
     } catch { return { created: 0, error: "Zion couldn't make cards, even after retrying. Try again in a moment." }; }
   },
   async getProgress(_args: Record<string, never>) {
-    const s = load(); const now = Date.now();
+    const s = ensureLog(load()); const now = Date.now();
     type Agg = { topic: string; lessons: number; checksCorrect: number; checksPartial: number; checksIncorrect: number; cardsTotal: number; cardsDue: number; cardsStrong: number; lastMs: number };
     const byKey = new Map<string, Agg>();
     const ensure = (name: string): Agg => {
@@ -403,7 +667,7 @@ export const api = {
     for (const c of s.conversations) for (const m of c.messages) {
       if (m.role !== "zion") continue;
       const title = m.topic ?? m.board?.title;
-      if (!title) continue;
+      if (!title || (!m.board && !m.checkResult)) continue; // chat topics feed recaps, not mastery
       const a = ensure(title);
       if (m.board) a.lessons += 1;
       if (m.checkResult === "correct") a.checksCorrect += 1;
@@ -432,6 +696,11 @@ export const api = {
         cardsTotal: s.flashcards.length,
         cardsDue: s.flashcards.filter((c) => Date.parse(c.dueAt) <= now).length,
         cardsStrong: s.flashcards.filter((c) => c.intervalDays >= 7).length,
+      },
+      recaps: {
+        week: buildRecap(s, "week"),
+        month: buildRecap(s, "month"),
+        year: buildRecap(s, "year"),
       },
     };
   },
