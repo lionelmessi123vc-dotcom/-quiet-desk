@@ -482,149 +482,248 @@ function HeaderClock({ night }: { night: boolean }) {
 }
 
 /* ---------------- focus music (WebAudio, generated, no files) ----------------
-   Real focus-helping sound, made in-browser: rain-like filtered noise,
-   brown noise, and a slow ambient pad. Never autoplays — only starts
-   when the student presses play. */
-type FocusTrack = "rain" | "brown" | "pad";
+   Genuinely relaxing focus sound, made in-browser: soft generative piano,
+   a warm slow ambient pad, and deep soft brown noise. Everything fades
+   in/out and runs through a gentle compressor so nothing is harsh or
+   clicks. Never autoplays — only starts when the student presses play. */
+type FocusTrack = "piano" | "pad" | "brown";
+
+type RunningTrack = { bus: GainNode; stop: () => void };
 
 function FocusMusic() {
-  const [track, setTrack] = useState<FocusTrack>("rain");
+  const [track, setTrack] = useState<FocusTrack>("piano");
   const [playing, setPlaying] = useState(false);
-  const [volume, setVolume] = useState(0.5);
+  const [volume, setVolume] = useState(0.32);
   const ctxRef = useRef<AudioContext | null>(null);
   const masterRef = useRef<GainNode | null>(null);
-  const nodesRef = useRef<{ stop: () => void } | null>(null);
-
-  const stopNodes = useCallback(() => {
-    try { nodesRef.current?.stop(); } catch { /* already stopped */ }
-    nodesRef.current = null;
-  }, []);
+  const runningRef = useRef<RunningTrack | null>(null);
+  const genRef = useRef(0);
 
   const buildTrack = useCallback((ctx: AudioContext, dest: GainNode, kind: FocusTrack) => {
     const cleanups: (() => void)[] = [];
-    const noiseBuffer = (brown: boolean) => {
-      const len = ctx.sampleRate * 3;
+    const timers: number[] = [];
+    const later = (fn: () => void, ms: number) => { timers.push(window.setTimeout(fn, ms)); };
+
+    // soft generated reverb so notes feel like a quiet room, not a beep
+    const makeReverb = (wetLevel: number) => {
+      const conv = ctx.createConvolver();
+      const len = Math.floor(ctx.sampleRate * 2.8);
+      const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+      }
+      conv.buffer = buf;
+      const wet = ctx.createGain(); wet.gain.value = wetLevel;
+      conv.connect(wet).connect(dest);
+      return conv;
+    };
+
+    if (kind === "brown") {
+      // Deep, soft brown noise: seamless loop, double low-passed, very low
+      const seconds = 8;
+      const len = ctx.sampleRate * seconds;
+      const fade = ctx.sampleRate;
+      const raw = new Float32Array(len + fade);
+      let last = 0;
+      for (let i = 0; i < raw.length; i++) {
+        last = (last + 0.018 * (Math.random() * 2 - 1)) / 1.018;
+        raw[i] = last * 3.2;
+      }
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buf.getChannelData(0);
-      let last = 0;
       for (let i = 0; i < len; i++) {
-        const white = Math.random() * 2 - 1;
-        if (brown) {
-          last = (last + 0.02 * white) / 1.02;
-          data[i] = last * 3.4;
-        } else data[i] = white;
+        // wrap-blend the tail into the head so the loop never clicks
+        data[i] = i < fade ? raw[i]! * (i / fade) + raw[len + i]! * (1 - i / fade) : raw[i]!;
       }
-      return buf;
-    };
-    if (kind === "brown" || kind === "rain") {
       const src = ctx.createBufferSource();
-      src.buffer = noiseBuffer(kind === "brown");
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      if (kind === "brown") { filter.type = "lowpass"; filter.frequency.value = 420; }
-      else { filter.type = "bandpass"; filter.frequency.value = 1400; filter.Q.value = 0.45; }
-      const g = ctx.createGain();
-      g.gain.value = kind === "brown" ? 0.9 : 0.34;
-      src.connect(filter).connect(g).connect(dest);
-      if (kind === "rain") {
-        // slow swell so it feels like weather, not static
-        const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
-        const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.1;
-        lfo.connect(lfoGain).connect(g.gain); lfo.start();
-        cleanups.push(() => lfo.stop());
-        // soft low rumble under the rain
-        const low = ctx.createBufferSource(); low.buffer = noiseBuffer(true); low.loop = true;
-        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 240;
-        const lg = ctx.createGain(); lg.gain.value = 0.22;
-        low.connect(lp).connect(lg).connect(dest); low.start();
-        cleanups.push(() => low.stop());
-      }
-      src.start();
-      cleanups.push(() => src.stop());
-    } else {
-      // Ambient pad: slow-moving warm chords (Am7 – Fmaj7 – Cmaj7 – G6)
+      src.buffer = buf; src.loop = true;
+      const lp1 = ctx.createBiquadFilter(); lp1.type = "lowpass"; lp1.frequency.value = 260;
+      const lp2 = ctx.createBiquadFilter(); lp2.type = "lowpass"; lp2.frequency.value = 180;
+      const g = ctx.createGain(); g.gain.value = 0.5;
+      src.connect(lp1).connect(lp2).connect(g).connect(dest);
+      // barely-there breathing swell, like distant ocean air
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.05;
+      const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.05;
+      lfo.connect(lfoGain).connect(g.gain);
+      src.start(); lfo.start();
+      cleanups.push(() => { src.stop(); lfo.stop(); });
+    } else if (kind === "pad") {
+      // Warm slow pad: low sine chords, long attack/release, gentle filter drift
       const chords = [
-        [110, 164.81, 196, 261.63],
-        [87.31, 130.81, 164.81, 220],
-        [130.81, 164.81, 196, 246.94],
-        [98, 146.83, 196, 246.94],
+        [110, 164.81, 196, 261.63],   // Am7
+        [87.31, 130.81, 164.81, 220], // Fmaj7
+        [98, 146.83, 196, 246.94],    // G6
+        [130.81, 164.81, 196, 246.94],// Cmaj7
       ];
-      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 750;
-      const g = ctx.createGain(); g.gain.value = 0.16;
-      lp.connect(g).connect(dest);
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520; lp.Q.value = 0.4;
+      const g = ctx.createGain(); g.gain.value = 0.1;
+      const verb = makeReverb(0.35);
+      lp.connect(g); g.connect(dest); g.connect(verb);
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.04;
+      const lfoGain = ctx.createGain(); lfoGain.gain.value = 90;
+      lfo.connect(lfoGain).connect(lp.frequency); lfo.start();
+      cleanups.push(() => lfo.stop());
       let step = 0;
       let oscs: OscillatorNode[] = [];
       const playChord = () => {
         const now = ctx.currentTime;
-        oscs.forEach((o) => { try { o.stop(now + 2.6); } catch { /* noop */ } });
-        oscs = (chords[step % chords.length] ?? chords[0]!).map((f, i) => {
-          const o = ctx.createOscillator();
-          o.type = i === 0 ? "sine" : "triangle";
-          o.frequency.value = f;
-          o.detune.value = (i - 1.5) * 3;
-          const og = ctx.createGain();
-          og.gain.setValueAtTime(0, now);
-          og.gain.linearRampToValueAtTime(i === 0 ? 0.5 : 0.26, now + 2.4);
-          og.gain.setValueAtTime(i === 0 ? 0.5 : 0.26, now + 5.6);
-          og.gain.linearRampToValueAtTime(0, now + 8.4);
-          o.connect(og).connect(lp);
-          o.start(now); o.stop(now + 8.6);
-          return o;
+        oscs.forEach((o) => { try { o.stop(now + 6); } catch { /* noop */ } });
+        oscs = [];
+        (chords[step % chords.length] ?? chords[0]!).forEach((f, i) => {
+          [-4, 4].forEach((cents) => {
+            const o = ctx.createOscillator();
+            o.type = "sine";
+            o.frequency.value = f;
+            o.detune.value = cents;
+            const og = ctx.createGain();
+            const peak = i === 0 ? 0.34 : 0.17;
+            og.gain.setValueAtTime(0, now);
+            og.gain.linearRampToValueAtTime(peak, now + 4.5);
+            og.gain.setValueAtTime(peak, now + 8);
+            og.gain.linearRampToValueAtTime(0, now + 13.5);
+            o.connect(og).connect(lp);
+            o.start(now); o.stop(now + 13.7);
+            oscs.push(o);
+          });
         });
         step += 1;
       };
       playChord();
-      const timer = window.setInterval(playChord, 8000);
+      const timer = window.setInterval(playChord, 11000);
       cleanups.push(() => { window.clearInterval(timer); oscs.forEach((o) => { try { o.stop(); } catch { /* noop */ } }); });
+    } else {
+      // Soft generative piano: sparse pentatonic notes with lots of space,
+      // sine + harmonics with a long decay, quiet room reverb.
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1900;
+      const g = ctx.createGain(); g.gain.value = 0.85;
+      const verb = makeReverb(0.3);
+      lp.connect(g); g.connect(dest); g.connect(verb);
+      const roots = [110, 87.31, 98, 130.81]; // A2 F2 G2 C3, one per phrase
+      const scale = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25]; // A minor pentatonic-ish
+      let phrase = 0;
+      let alive = true;
+      const note = (freq: number, peak: number, when = 0) => {
+        const now = ctx.currentTime + when;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0, now);
+        ng.gain.linearRampToValueAtTime(peak, now + 0.02);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 4.2);
+        const pan = ctx.createStereoPanner();
+        pan.pan.value = (Math.random() * 2 - 1) * 0.25;
+        ng.connect(pan).connect(lp);
+        [[1, 1], [2, 0.32], [3, 0.1], [4, 0.04]].forEach(([mult, amp]) => {
+          const o = ctx.createOscillator();
+          o.type = "sine";
+          o.frequency.value = freq * mult!;
+          const og = ctx.createGain(); og.gain.value = amp!;
+          o.connect(og).connect(ng);
+          o.start(now); o.stop(now + 4.4);
+        });
+      };
+      const schedulePhrase = () => {
+        if (!alive) return;
+        const root = roots[phrase % roots.length]!;
+        phrase += 1;
+        note(root, 0.13); // soft low root anchors the phrase
+        const notes = 2 + Math.floor(Math.random() * 3); // 2-4 melody notes
+        let t = 0.7 + Math.random() * 0.8;
+        let idx = 2 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < notes; i++) {
+          idx = Math.max(0, Math.min(scale.length - 1, idx + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]!));
+          note(scale[idx]!, 0.1 + Math.random() * 0.05, t);
+          if (Math.random() < 0.22) note(scale[Math.max(0, idx - 2)]!, 0.05, t + 0.04); // gentle harmony
+          t += 1.4 + Math.random() * 1.8; // lots of space between notes
+        }
+        later(schedulePhrase, (t + 2.2 + Math.random() * 2) * 1000);
+      };
+      schedulePhrase();
+      cleanups.push(() => { alive = false; });
     }
-    return { stop: () => cleanups.forEach((fn) => { try { fn(); } catch { /* noop */ } }) };
+    return {
+      stop: () => {
+        timers.forEach((t) => window.clearTimeout(t));
+        cleanups.forEach((fn) => { try { fn(); } catch { /* noop */ } });
+      },
+    };
   }, []);
 
   const ensureCtx = useCallback(() => {
     if (!ctxRef.current) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      ctxRef.current = new AC();
-      masterRef.current = ctxRef.current.createGain();
+      const ctx = new AC();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -24; comp.knee.value = 18; comp.ratio.value = 4;
+      comp.attack.value = 0.01; comp.release.value = 0.4;
+      comp.connect(ctx.destination);
+      masterRef.current = ctx.createGain();
       masterRef.current.gain.value = volume;
-      masterRef.current.connect(ctxRef.current.destination);
+      masterRef.current.connect(comp);
+      ctxRef.current = ctx;
     }
     return ctxRef.current;
   }, [volume]);
 
-  const toggle = useCallback(async () => {
+  const fadeOutRunning = useCallback((seconds = 0.9) => {
+    const ctx = ctxRef.current;
+    const running = runningRef.current;
+    runningRef.current = null;
+    if (!ctx || !running) return;
+    const now = ctx.currentTime;
+    running.bus.gain.cancelScheduledValues(now);
+    running.bus.gain.setValueAtTime(running.bus.gain.value, now);
+    running.bus.gain.linearRampToValueAtTime(0, now + seconds);
+    window.setTimeout(() => { running.stop(); try { running.bus.disconnect(); } catch { /* noop */ } }, seconds * 1000 + 80);
+  }, []);
+
+  const startTrack = useCallback((kind: FocusTrack) => {
     const ctx = ensureCtx();
+    if (!masterRef.current) return;
+    fadeOutRunning(1.1); // crossfade from whatever was playing
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0, ctx.currentTime);
+    bus.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.8);
+    bus.connect(masterRef.current);
+    const built = buildTrack(ctx, bus, kind);
+    runningRef.current = { bus, stop: built.stop };
+  }, [ensureCtx, fadeOutRunning, buildTrack]);
+
+  const toggle = useCallback(async () => {
+    const gen = ++genRef.current;
     if (playing) {
-      stopNodes();
-      await ctx.suspend();
       setPlaying(false);
+      fadeOutRunning(0.9);
+      window.setTimeout(() => { if (genRef.current === gen) void ctxRef.current?.suspend(); }, 1000);
     } else {
+      const ctx = ensureCtx();
       await ctx.resume();
-      stopNodes();
-      if (masterRef.current) nodesRef.current = buildTrack(ctx, masterRef.current, track);
+      if (genRef.current !== gen) return;
+      startTrack(track);
       setPlaying(true);
     }
-  }, [ensureCtx, playing, stopNodes, buildTrack, track]);
+  }, [ensureCtx, playing, fadeOutRunning, startTrack, track]);
 
   const pick = useCallback((kind: FocusTrack) => {
     setTrack(kind);
-    if (playing && ctxRef.current && masterRef.current) {
-      stopNodes();
-      nodesRef.current = buildTrack(ctxRef.current, masterRef.current, kind);
-    }
-  }, [playing, stopNodes, buildTrack]);
+    if (playing) startTrack(kind);
+  }, [playing, startTrack]);
 
   useEffect(() => {
     if (masterRef.current && ctxRef.current) {
-      masterRef.current.gain.setTargetAtTime(volume, ctxRef.current.currentTime, 0.05);
+      masterRef.current.gain.setTargetAtTime(volume, ctxRef.current.currentTime, 0.08);
     }
   }, [volume]);
 
-  useEffect(() => () => { stopNodes(); void ctxRef.current?.close(); }, [stopNodes]);
+  useEffect(() => () => {
+    genRef.current += 1;
+    runningRef.current?.stop();
+    void ctxRef.current?.close();
+  }, []);
 
   const tracks: { k: FocusTrack; label: string }[] = [
-    { k: "rain", label: "Rain" },
-    { k: "brown", label: "Brown" },
+    { k: "piano", label: "Piano" },
     { k: "pad", label: "Pad" },
+    { k: "brown", label: "Brown" },
   ];
   return (
     <div className="glass-lite flex items-center gap-1 rounded-full py-1 pl-2.5 pr-2" role="group" aria-label="Focus music">
