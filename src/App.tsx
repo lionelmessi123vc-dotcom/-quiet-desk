@@ -66,6 +66,7 @@ const I = {
   cards: "M5 4h13a1 1 0 0 1 1 1v13M3 8a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8ZM7 12h6M7 16h4",
   chart: "M4 20V10M10 20V4M16 20v-8M22 20H2",
   back: "M15 5l-7 7 7 7",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7M12 17h.01",
   flame: "M12 3c1 4-4 6-4 10a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C13.6 7.6 13 5 12 3Z",
 };
 
@@ -176,7 +177,7 @@ function Composer({
   const canSend = Boolean(value.trim() || attachment);
   return (
     <form
-      className="glass flex w-full flex-col gap-2 rounded-[26px] p-2 pl-4"
+      className="glass qd-liquid flex w-full flex-col gap-2 rounded-[26px] p-2 pl-4"
       style={{
         transform: focused ? "translateY(-2px)" : "none",
         boxShadow: focused
@@ -200,7 +201,7 @@ function Composer({
       )}
       <div className="flex w-full items-end gap-1.5">
       <button
-        type="button" onClick={onPhotoClick} aria-label="Attach a photo of your notes or worksheet"
+        type="button" data-tour="photo" onClick={onPhotoClick} aria-label="Attach a photo of your notes or worksheet"
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] transition hover:bg-white/10 hover:text-[var(--text)] active:scale-95"
       >
         <Icon d={I.camera} size={21} />
@@ -377,7 +378,7 @@ function Personalize({
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Make Quiet Desk yours">
-      <div className="glass-lite qd-fade-rise w-full max-w-md rounded-[28px] p-6">
+      <div className="glass-lite qd-liquid qd-fade-rise w-full max-w-md rounded-[32px] p-6">
         <div className="flex items-start justify-between gap-3">
           <SproutMark size={34} />
           <button type="button" onClick={onSkip} className="min-h-[44px] rounded-full px-3 text-sm font-medium text-[var(--dim)] transition hover:text-[var(--text)]">
@@ -726,7 +727,7 @@ function FocusMusic() {
     { k: "brown", label: "Brown" },
   ];
   return (
-    <div className="glass-lite flex items-center gap-1 rounded-full py-1 pl-2.5 pr-2" role="group" aria-label="Focus music">
+    <div data-tour="focus-music" className="glass-lite qd-liquid flex items-center gap-1 rounded-full py-1 pl-2.5 pr-2" role="group" aria-label="Focus music">
       <span className="hidden text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--dim)] min-[420px]:block">Focus music</span>
       <button
         type="button" onClick={() => void toggle()}
@@ -850,7 +851,7 @@ function CardsView({ latestConversationId, onBack, onStudy }: {
   };
 
   return (
-    <main className="qd-scroll min-h-0 flex-1 overflow-y-auto pb-4" aria-label="Flashcards">
+    <main data-tour="flashcards" className="qd-scroll min-h-0 flex-1 overflow-y-auto pb-4" aria-label="Flashcards">
       <div className="mx-auto w-full max-w-[640px] px-1 pt-1">
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={onBack} className="glass-lite flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]">
@@ -888,7 +889,7 @@ function CardsView({ latestConversationId, onBack, onStudy }: {
               type="button"
               onClick={() => setFlipped((f) => !f)}
               aria-label={flipped ? `Answer: ${current.back}. Tap to see the question again.` : `Flashcard question: ${current.front}. Tap to flip and see the answer.`}
-              className="glass qd-fade-rise mt-4 flex min-h-[280px] w-full flex-col items-center justify-center rounded-[28px] px-6 py-8 text-center transition active:scale-[.99]"
+              className="glass qd-liquid qd-fade-rise mt-4 flex min-h-[280px] w-full flex-col items-center justify-center rounded-[32px] px-6 py-8 text-center transition active:scale-[.99]"
               key={`${current.id}-${flipped ? "back" : "front"}`}
             >
               <span className="rounded-full bg-[rgba(127,168,140,.25)] px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.18em] text-[var(--text)]">
@@ -1098,6 +1099,149 @@ function ProgressView({ onBack, onCards, onStudy }: { onBack: () => void; onCard
   );
 }
 
+/* ---------------- tutorial: first-visit guided tour ----------------
+   Coach marks over the real UI. Steps that live on another screen
+   (whiteboard, flashcards) navigate there first, then highlight.
+   Seen once (localStorage), replayable from drawer/settings. */
+
+const TOUR_KEY = "qd-tutorial-seen-v1";
+type TourStepId = "modes" | "ask" | "photo" | "whiteboard" | "flashcards" | "music" | "daynight";
+const TOUR_STEPS: { id: TourStepId; target: string; title: string; body: string }[] = [
+  { id: "modes", target: "modes", title: "Work Mode or Chat Mode", body: "Work Mode teaches step by step on the whiteboard. Chat Mode is just talking it out with Zion — no board, no pressure." },
+  { id: "ask", target: "ask", title: "Ask Zion anything", body: "Type a homework question, a concept you're stuck on, or who someone was. Zion explains it fully, with examples." },
+  { id: "photo", target: "photo", title: "Snap your notes", body: "Tap the camera to attach a photo of your worksheet or notes. Zion reads it and teaches from your actual page." },
+  { id: "whiteboard", target: "whiteboard", title: "The whiteboard", body: "In Work Mode, Zion draws here: numbers and working in the middle for school work, step-by-step pictures with short descriptions under them." },
+  { id: "flashcards", target: "flashcards", title: "Flashcards, saved for you", body: "When Zion teaches something, flashcards are saved here automatically. Review a few minutes a day and they space out as you learn them." },
+  { id: "music", target: "focus-music", title: "Focus music", body: "Soft piano, warm pad, or deep brown noise to lock in. It never autoplays — you press play when you want it." },
+  { id: "daynight", target: "day-night", title: "Day or night", body: "Sunset or stars, your pick. The whiteboard stays white either way, like a real board." },
+];
+
+function Tutorial({ onPrepare, onClose }: { onPrepare: (id: TourStepId) => void; onClose: () => void }) {
+  const [index, setIndex] = useState(0);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const step = TOUR_STEPS[index] ?? TOUR_STEPS[0]!;
+  const last = index === TOUR_STEPS.length - 1;
+  const nextRef = useRef<HTMLButtonElement>(null);
+
+  const measure = useCallback(() => {
+    const el = document.querySelector(`[data-tour="${step.target}"]`);
+    setRect(el ? el.getBoundingClientRect() : null);
+  }, [step.target]);
+
+  useEffect(() => {
+    onPrepare(step.id);
+    setRect(null);
+    // view switch + entrance animations settle, then measure (retry a few)
+    const timers = [60, 240, 520, 900].map((ms) => window.setTimeout(measure, ms));
+    const raf = window.requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    nextRef.current?.focus({ preventScroll: true });
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("resize", measure);
+    };
+  }, [step.id, onPrepare, measure]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") setIndex((i) => Math.min(TOUR_STEPS.length - 1, i + 1));
+      if (e.key === "ArrowLeft") setIndex((i) => Math.max(0, i - 1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const vw = typeof window !== "undefined" ? window.innerWidth : 390;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 700;
+  const pad = 8;
+  const ring = rect
+    ? {
+        top: Math.max(4, rect.top - pad),
+        left: Math.max(4, rect.left - pad),
+        width: Math.min(vw - 8, rect.width + pad * 2),
+        height: rect.height + pad * 2,
+      }
+    : null;
+  // tooltip: below the target when there's room, above otherwise, clamped
+  const cardW = Math.min(360, vw - 24);
+  const cardH = 196;
+  let cardTop = vh / 2 - cardH / 2;
+  let cardLeft = vw / 2 - cardW / 2;
+  if (ring) {
+    const below = ring.top + ring.height + 16;
+    cardTop = below + cardH < vh - 12 ? below : Math.max(12, ring.top - cardH - 16);
+    cardLeft = Math.min(Math.max(12, ring.left + ring.width / 2 - cardW / 2), vw - cardW - 12);
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={`Tutorial: ${step.title}`}>
+      {/* invisible blocker: tour owns the screen until Skip/Done */}
+      <div className="absolute inset-0" aria-hidden="true" style={ring ? undefined : { background: "rgba(4,3,14,.62)" }} />
+      {ring && (
+        <div
+          aria-hidden="true"
+          className="qd-tour-ring"
+          style={{ top: ring.top, left: ring.left, width: ring.width, height: ring.height }}
+        />
+      )}
+      <div
+        key={step.id}
+        className="glass-lite qd-liquid qd-tour-card qd-tour-in fixed z-[62] rounded-[28px] p-5"
+        style={{ top: cardTop, left: cardLeft, width: cardW }}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <SproutMark size={24} />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--dim)]">
+              Tour · {index + 1} of {TOUR_STEPS.length}
+            </span>
+          </span>
+          <button
+            type="button" onClick={onClose}
+            className="min-h-[44px] shrink-0 rounded-full px-3 text-sm font-medium text-[var(--dim)] transition hover:text-[var(--text)] active:scale-95"
+          >
+            Skip
+          </button>
+        </div>
+        <h2 className="mt-1 font-[family-name:var(--font-serif)] text-[24px] font-semibold leading-tight text-[var(--text)]">{step.title}</h2>
+        <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--dim)]">{step.body}</p>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <span className="flex items-center gap-1.5" aria-hidden="true">
+            {TOUR_STEPS.map((s, i) => (
+              <span
+                key={s.id}
+                className="rounded-full transition-all duration-300"
+                style={{
+                  width: i === index ? 22 : 7, height: 7,
+                  background: i === index ? "var(--accent)" : "rgba(255,255,255,.28)",
+                }}
+              />
+            ))}
+          </span>
+          <span className="flex items-center gap-2">
+            <button
+              type="button" disabled={index === 0} onClick={() => setIndex(index - 1)}
+              className="min-h-[44px] rounded-full px-4 text-sm font-medium text-[var(--dim)] transition enabled:hover:text-[var(--text)] disabled:opacity-0"
+            >
+              Back
+            </button>
+            <button
+              ref={nextRef}
+              type="button"
+              onClick={() => (last ? onClose() : setIndex(index + 1))}
+              className="qd-primary min-h-[48px] rounded-full px-6 text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]"
+            >
+              {last ? "Start learning" : "Next"}
+            </button>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- main app ---------------- */
 
 export function App() {
@@ -1124,6 +1268,7 @@ export function App() {
   const [drawer, setDrawer] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [homeKey, setHomeKey] = useState(0);
   // The board is explicit state tied to the NEWEST reply — never derived
   // by scanning back for any older message with a board (that resurrected
@@ -1210,6 +1355,16 @@ export function App() {
       return () => clearTimeout(t);
     }
   }, [loading, profile]);
+
+  // First visit: guided tour once, after personalization is done/skipped.
+  useEffect(() => {
+    if (loading || !profile?.onboarded || personalizeOpen || tutorialOpen) return;
+    let seen = true;
+    try { seen = window.localStorage.getItem(TOUR_KEY) === "1"; } catch { seen = true; }
+    if (seen) return;
+    const t = setTimeout(() => { setView("home"); setTutorialOpen(true); }, 650);
+    return () => clearTimeout(t);
+  }, [loading, profile, personalizeOpen, tutorialOpen]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -1349,6 +1504,32 @@ export function App() {
     setDrawer(false);
   };
 
+  const prepareTourStep = useCallback((id: TourStepId) => {
+    if (id === "whiteboard") {
+      setMode("work");
+      setConversationId(null);
+      setBoardView({ kind: "empty", convId: null });
+      setView("chat");
+    } else if (id === "flashcards") {
+      setView("cards");
+    } else {
+      setView("home");
+    }
+  }, []);
+  const closeTutorial = useCallback(() => {
+    try { window.localStorage.setItem(TOUR_KEY, "1"); } catch { /* private mode */ }
+    setTutorialOpen(false);
+    setView("home");
+    setConversationId(null);
+    setBoardView({ kind: "empty", convId: null });
+  }, []);
+  const replayTutorial = () => {
+    setDrawer(false);
+    setSettingsOpen(false);
+    setView("home");
+    setTutorialOpen(true);
+  };
+
   // New chat / New conversation always lands on the MAIN page — headline,
   // Work/Chat mode choice, quick prompts — never back inside the old
   // Work Mode (or Chat Mode) view. The old conversation is fully detached
@@ -1423,7 +1604,7 @@ export function App() {
           <div className="qd-header-bar flex items-center gap-1.5 py-2">
             <button
               type="button" aria-label="Open menu" onClick={() => setDrawer(true)}
-              className="glass-lite qd-header-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--text)] transition hover:-translate-y-px active:scale-95"
+              className="glass-lite qd-liquid qd-header-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--text)] transition hover:-translate-y-px active:scale-95"
             >
               <Icon d={I.menu} />
             </button>
@@ -1437,7 +1618,7 @@ export function App() {
           <div className="qd-header-bar flex flex-col items-end gap-1.5 py-2">
             <div className="flex items-center gap-2">
             <HeaderClock night={night} />
-            <div className="glass-lite flex rounded-full p-1" role="group" aria-label="Day or night">
+            <div data-tour="day-night" className="glass-lite qd-liquid flex rounded-full p-1" role="group" aria-label="Day or night">
               <button
                 type="button" aria-label="Day mode" aria-pressed={!night}
                 onClick={() => updateSettings({ ...settings, theme: "day" })}
@@ -1494,15 +1675,15 @@ export function App() {
             </p>
 
             {/* mode cards */}
-            <div className="qd-fade-rise mt-5 grid w-full max-w-[620px] shrink-0 grid-cols-2 gap-3 sm:gap-4" style={{ animationDelay: ".74s" }}>
+            <div data-tour="modes" className="qd-fade-rise mt-5 grid w-full max-w-[620px] shrink-0 grid-cols-2 gap-3 sm:gap-4" style={{ animationDelay: ".74s" }}>
               {([
                 { m: "work" as Mode, icon: I.board, title: "Work Mode", sub: "Learn step by step, with Zion drawing on the whiteboard." },
                 { m: "chat" as Mode, icon: I.chat, title: "Chat Mode", sub: "Just talk it out. No whiteboard, no pressure." },
               ]).map((card) => (
                 <button
                   key={card.m} type="button" aria-pressed={mode === card.m} onClick={() => setMode(card.m)}
-                  className="glass qd-mode-card group relative rounded-[24px] text-left hover:-translate-y-1 active:scale-[.98]"
-                  style={mode === card.m ? { boxShadow: "0 2px 5px rgba(6,16,11,.16), 0 14px 30px rgba(6,16,11,.2), 0 0 0 2px rgba(74,175,110,.8), inset 0 1px 0 rgba(255,255,255,.75)", backgroundColor: "var(--glass-strong)" } : undefined}
+                  className="glass qd-liquid qd-mode-card group relative rounded-[28px] text-left hover:-translate-y-1 active:scale-[.98]"
+                  style={mode === card.m ? { boxShadow: "0 2px 5px rgba(0,0,0,.4), 0 18px 38px rgba(0,0,0,.5), 0 0 0 2px rgba(125,230,165,.85), 0 0 26px rgba(90,200,140,.35), inset 0 1px 0 rgba(255,255,255,.8), inset 0 -16px 26px rgba(0,0,0,.28)", backgroundColor: "var(--glass-strong)" } : undefined}
                 >
                   <span className="flex items-center justify-between">
                     <span className="qd-chip-dark qd-mode-icon flex items-center justify-center rounded-2xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
@@ -1521,7 +1702,7 @@ export function App() {
             </div>
 
             {/* composer */}
-            <div className="qd-fade-rise mt-4 w-full max-w-[620px] shrink-0" style={{ animationDelay: ".86s" }}>
+            <div data-tour="ask" className="qd-fade-rise mt-4 w-full max-w-[620px] shrink-0" style={{ animationDelay: ".86s" }}>
               <Composer
                 compact
                 value={composer} setValue={setComposer} busy={send.isPending || photoBusy}
@@ -1655,7 +1836,7 @@ export function App() {
 
               {/* whiteboard column */}
               {mode === "work" && (
-                <section className="qd-scroll order-first min-h-0 overflow-y-auto py-1 lg:order-none lg:py-3" aria-label="Teaching whiteboard">
+                <section data-tour="whiteboard" className="qd-scroll order-first min-h-0 overflow-y-auto py-1 lg:order-none lg:py-3" aria-label="Teaching whiteboard">
                   {boardToShow === "sketching" ? (
                     <SketchingBoard />
                   ) : boardToShow ? (
@@ -1674,7 +1855,7 @@ export function App() {
       {drawer && (
         <div className="fixed inset-0 z-40 bg-black/30" onClick={() => setDrawer(false)}>
           <aside
-            className="glass-lite qd-fade-rise flex h-full w-[min(340px,88vw)] flex-col rounded-r-[28px] p-5 pt-safe"
+            className="glass-lite qd-liquid qd-fade-rise flex h-full w-[min(340px,88vw)] flex-col rounded-r-[32px] p-5 pt-safe"
             onClick={(e) => e.stopPropagation()}
             aria-label="Menu"
           >
@@ -1753,6 +1934,9 @@ export function App() {
               <button type="button" onClick={() => { setDrawer(false); setSettingsOpen(true); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/10">
                 <Icon d={I.gear} size={20} /> Desk settings
               </button>
+              <button type="button" onClick={replayTutorial} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/10">
+                <Icon d={I.help} size={20} /> Tutorial
+              </button>
             </div>
           </aside>
         </div>
@@ -1762,7 +1946,7 @@ export function App() {
       {settingsOpen && (
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 sm:items-center" onClick={() => setSettingsOpen(false)}>
           <div
-            className="glass-lite qd-fade-rise max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[28px] p-6"
+            className="glass-lite qd-liquid qd-fade-rise max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[32px] p-6"
             onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-label="Desk settings"
           >
@@ -1822,6 +2006,12 @@ export function App() {
               </button>
             </div>
             <button
+              type="button" onClick={replayTutorial}
+              className="glass-lite mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]"
+            >
+              <Icon d={I.help} size={17} /> Tutorial
+            </button>
+            <button
               type="button"
               onClick={() => { setSettingsOpen(false); setPersonalizeOpen(true); }}
               className="mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full qd-primary text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]"
@@ -1831,6 +2021,10 @@ export function App() {
             <p className="mt-4 text-center text-[13px] italic text-[var(--dim)]">No pressure. Just progress, at your pace.</p>
           </div>
         </div>
+      )}
+
+      {tutorialOpen && !loading && (
+        <Tutorial onPrepare={prepareTourStep} onClose={closeTutorial} />
       )}
 
       {personalizeOpen && profile && (

@@ -1262,9 +1262,9 @@ function BoardFrame({ children, label }: { children: ReactNode; label?: string }
       aria-label={label}
       className="relative mx-auto w-full max-w-[880px]"
     >
-      {/* aluminum frame */}
+      {/* aluminum frame with a liquid-glass edge (board stays always-white) */}
       <div
-        className="rounded-[14px] p-[9px]"
+        className="qd-board-frame rounded-[18px] p-[9px]"
         style={{
           background: "linear-gradient(145deg,#d7dde2 0%,#9aa6ae 28%,#e8edf0 52%,#8b979f 78%,#c3ccd2 100%)",
           boxShadow: "0 2px 5px rgba(0,0,0,.55), 0 14px 30px rgba(0,0,0,.58), 0 38px 72px rgba(0,0,0,.52), 0 70px 120px rgba(0,0,0,.36), inset 0 1px 2px rgba(255,255,255,.95), inset 0 -3px 6px rgba(0,0,0,.45), inset 2px 0 4px rgba(255,255,255,.5), inset -2px 0 5px rgba(0,0,0,.28)",
