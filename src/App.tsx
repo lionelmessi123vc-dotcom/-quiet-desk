@@ -2065,7 +2065,9 @@ export function App() {
    talking about, inside the bubble in a liquid-glass frame — a
    small grid (never one giant image), each taped up like the
    whiteboard collage with its own caption + tiny Wikimedia
-   credit. Photos compact: ~96px mobile / ~124px desktop max.
+   credit. Photo boxes are 4:3, max ~220px wide each, and the
+   WHOLE photo fits inside (object-contain) — never a wide
+   panorama crop that cuts off the subject's head.
    Photos that fail to load drop out; none left (or a concept with
    no photographable subjects) -> small hand-drawn illustration on
    warm white. Older messages with only image.photo still show
@@ -2081,10 +2083,10 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
     <figure className="glass-lite qd-liquid mt-2.5 overflow-hidden rounded-[18px] p-1.5">
       {photos.length ? (
         <div className={
-          photos.length === 1 ? "mx-auto max-w-[300px]"
-          : photos.length === 2 ? "grid grid-cols-2 gap-2"
-          : photos.length === 3 ? "grid grid-cols-3 gap-2"
-          : "grid grid-cols-2 gap-2 sm:grid-cols-4"
+          photos.length === 1 ? "mx-auto max-w-[220px]"
+          : photos.length === 2 ? "mx-auto grid max-w-[452px] grid-cols-2 gap-2"
+          : photos.length === 3 ? "mx-auto grid max-w-[540px] grid-cols-3 gap-2"
+          : "mx-auto grid max-w-[680px] grid-cols-2 gap-2 sm:grid-cols-4"
         }>
           {photos.map((photo, i) => {
             const main = i === 0;
@@ -2101,7 +2103,7 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
                   }}>
                   <img src={photo.url} alt={caption || image.caption || "Photo"} loading="lazy"
                     onError={() => setFailed((f) => [...f, photo.url])}
-                    className="block h-[96px] w-full rounded-[8px] object-cover object-top sm:h-[112px] lg:h-[124px]" style={{ objectPosition: "50% 0%" }} />
+                    className="block aspect-[4/3] w-full rounded-[8px] object-contain" style={{ background: "#f4f1e8" }} />
                   {/* tape corners */}
                   <div aria-hidden="true" className="absolute -left-2 -top-1.5 h-3.5 w-9 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(-38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />

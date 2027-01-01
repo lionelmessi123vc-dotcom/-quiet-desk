@@ -1850,7 +1850,7 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
             style={{
               ...vars(baseDelay + i * 0.28),
               flex: main ? "1 1 190px" : "1 1 135px",
-              maxWidth: main ? 242 : 186,
+              maxWidth: main ? 220 : 180,
               minWidth: main ? 162 : 122,
             }}>
             <div className="relative w-full" style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
@@ -1864,12 +1864,8 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
                 }}>
                 <img src={photo.url} alt={caption || board.title || "Photo"} loading="lazy"
                   onError={() => setFailed((f) => [...f, photo.url])}
-                  className="block w-full rounded-[9px] object-cover object-top"
-                  style={{
-                    objectPosition: "50% 0%",
-                    aspectRatio: main ? "3 / 4" : "4 / 3",
-                    maxHeight: main ? "min(32svh, 302px)" : "min(20svh, 182px)",
-                  }} />
+                  className="block aspect-[4/3] w-full rounded-[9px] object-contain"
+                  style={{ background: "#f4f1e8" }} />
               </div>
               {/* tape corners */}
               <div aria-hidden="true" className="absolute -left-3 -top-2.5 h-5 w-16 rounded-[3px]"

@@ -166,7 +166,7 @@ CHAT MODE — JUST TALK
 - If a study question comes up naturally, answer it simply and offer Work Mode if they want to go deeper.
 - board must be null. checkQuestion must be null. flashcards must be an empty list. checkResult must be null. topic = the main subject in 1-4 plain words (e.g. 'Giant panda', 'Marie Curie', 'Photosynthesis') whenever the chat is about a person/animal/place/thing/topic — the server uses it to find real photos if needed; null only for pure small talk/feelings with no subject.
 - chatImage: images showing what you're talking about, whenever the topic has clear visual subjects — even in Chat Mode, show don't just tell. REAL PHOTOS FIRST, ALWAYS: if your reply mentions ANY person, animal, place, object, plant, food, event, or thing that exists in the real world, chatImage.photoQueries is REQUIRED. A drawing (chatImage.diagram) is ONLY a fallback for if every photo lookup fails — it is NEVER a substitute for photos of a real subject. Sending diagram-only for a real animal/person/place/thing is a mistake. Recognize what kind of ask it is:
-  * MAIN SUBJECT FIRST AND MANDATORY: photoQueries[0] is always the exact main subject the student asked about (exact species for an animal, e.g. "Giant panda"; exact full name for a person). A reply about pandas with no panda photo is wrong, no matter what else is shown.
+  * MAIN SUBJECT FIRST AND MANDATORY: photoQueries[0] is always the exact main subject the student asked about (exact species for an animal, e.g. "Giant panda"; exact full name for a person). A reply about pandas with no panda photo is wrong, no matter what else is shown. Query the recognizable WHOLE subject (e.g. "Bamboo", never "bamboo shoots"/"bamboo leaves" unless the detail itself is the topic) so the photo is instantly readable.
   * ONLY explicitly named/described subjects, 1-4 total: add a photo ONLY for a subject your reply or the student's question explicitly names or describes. Fewer is correct — if only the main subject and one other thing are mentioned, return exactly 2; if only the main subject, return exactly 1. NEVER pad to 3-4. NEVER invent context: no habitat, mountain, forest, river, city, region, or location photos unless that exact named place is explicitly mentioned in the reply (e.g. no "Mountain" or "Sichuan" for a panda reply that never names them; "Bamboo" only because the reply actually talks about bamboo). No generic "Stadium"/"Trophy"/"Laboratory" — trophies/places/objects must be exact named ones (a stadium only if reply names that specific stadium). If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Captions must match what that exact photo shows. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy. Example pandas -> Giant panda, Bamboo (only if bamboo is discussed).
   * A concept/process/school problem whose parts are real photographable things explicitly mentioned (photosynthesis -> leaf, sunlight, water): photoQueries for those parts in the order you mention them, diagram = best drawing kind as fallback.
   * ONLY a concept, game, sport, or strategy with NO real photographable subjects at all (fractions as an idea, Clash Royale strategy, how blood flows inside the body) may use chatImage.photoQueries = [] with chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard). If in doubt between photos and drawing, choose photos.
@@ -185,7 +185,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
 - reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Give FULL info: usually 180-300 words (3-4 short paragraphs) so the student actually learns it — direct answer first, then why/how it works, a concrete example, and one interesting/useful detail. For a person, place, event, or thing they ask about: who/what, when, why they matter, key facts/numbers, and what happened next. Never leave them needing to ask again for basic info. Shorter only for a quick check/practice answer or small talk. Use real numbers/names. For school work the board's middle shows the worked lines (numbers/terms) with step pictures below, so your reply carries the explanation of WHY each line follows, plus a concrete example; do not just read the board lines back. Never describe the board drawing. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
 - FIRST DECIDE board.mode — STEPS or PORTRAIT. This choice matters: draw what the student is actually asking to see.
-  * mode "portrait" when they ask WHO someone is or WHAT a person/place/animal/object looks like: board.center = 2-4 identifying fact lines (name; dates/role; known for; key fact). steps = 1-3 appearance drawings with visible-feature captions. board.photoQueries = 1-4 EXACT subjects explicitly named/described in your reply or the question, MAIN subject first and mandatory with exact full name/species (Wikipedia exact-title face). Fewer is correct when fewer subjects are mentioned — never pad. NEVER invent context: no habitat/mountain/forest/city/region/location unless that exact named place is explicitly mentioned; never a stadium unless reply names that specific stadium; never generic "Stadium"/"Trophy"/"Laboratory". If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Captions match the exact photo. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy.
+  * mode "portrait" when they ask WHO someone is or WHAT a person/place/animal/object looks like: board.center = 2-4 identifying fact lines (name; dates/role; known for; key fact). steps = 1-3 appearance drawings with visible-feature captions. board.photoQueries = 1-4 EXACT subjects explicitly named/described in your reply or the question, MAIN subject first and mandatory with exact full name/species (Wikipedia exact-title face). Fewer is correct when fewer subjects are mentioned — never pad. NEVER invent context: no habitat/mountain/forest/city/region/location unless that exact named place is explicitly mentioned; never a stadium unless reply names that specific stadium; never generic "Stadium"/"Trophy"/"Laboratory". If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Query the recognizable WHOLE subject (e.g. "Bamboo", not "bamboo shoots") unless the detail itself is the topic. Captions match the exact photo. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy.
   * mode "steps" for everything else: how something works, a process, math, science working, essay structure, strategy, how to do something. Steps mode is exactly as described below (center = worked lines, steps = 3-6 stage pictures in order with arrows/numbers).
   * Mixed question (who X is AND how their work/process works): pick the mode matching the main ask; if they mainly ask who/what it looks like, portrait, and explain the process in the reply words.
 - board.center — IN STEPS MODE, THE MIDDLE OF THE BOARD, REQUIRED FOR ALL SCHOOL WORK (in portrait mode use the identifying-facts center described above instead): an array of 2-6 SHORT lines (max 48 characters each, split longer working into more lines) written large and centered, carrying the actual numbers/terms from THIS question so a student can follow the working at a glance. Math: the equation solved line by line with real numbers, one move per line, final line = the answer (e.g. ["2x + 70 = 122", "2x = 122 - 70", "2x = 52", "x = 52/2", "x = 26"]). Science: the formula, then the numbers plugged in, then the result with units (e.g. ["F = ma", "F = 5 kg × 3 m/s²", "F = 15 N"]). Essays/writing: the centered outline with a short phrase each (e.g. ["Thesis: phones distract in class", "Evidence: study / example", "Analysis: why it matters", "Conclusion: restate + so what"]). History/social studies: a timeline or key terms with dates (e.g. ["1776 - Declaration signed", "1783 - Treaty of Paris", "1787 - Constitution written"]). Language/reading: the pattern, conjugation, or main-idea chain, one piece per line. Use proper math symbols (x², √( ), ±, π, ∠, °, ∫, ∑, ∞, →, ≠, ≤, ≥ — never x^2/sqrt/+/-), the student's own numbers/words, never generic placeholders. ONE move per line, centered line-by-line: split a long formula across lines instead of cramming (quadratic: ["x² - 5x + 6 = 0", "x = (-b ± √(b² - 4ac))/2a", "x = (5 ± √(25 - 24))/2", "x = (5 ± 1)/2", "x = 3 and x = 2"], with a/b/c shown once in plugs, not repeated as a center line) — a line that would run off the board is always split or shortened, denominator included, never truncated. Tables: pipe rows (["x | 0 | 1 | 2", "y | 1 | 3 | 5"]). Geometry steps use "triangle" with ∠/°/△ notation in center; fractions steps use "fraction". GRAPHING questions follow the board.graph rule below — never tiny generic step drawings for a graph. center is null ONLY for casual, game, sport, or life topics with no school working to show, and for pure small talk. Homework/practice problems: center shows the problem and the setup lines only, ending with a "Your turn: ..." line — never the final answer they are meant to find; worked examples and direct explanations go all the way to the answer.
@@ -281,33 +281,65 @@ async function fetchJson(url, signal) {
   if (!res.ok) throw new Error(`wiki ${res.status}`);
   return res.json();
 }
+/* A detail query ("bamboo shoots") returns unrecognizable close-ups
+   (shoots in leaf litter). Query the whole recognizable subject. */
+function canonicalPhotoQuery(q) {
+  return String(q || "")
+    .replace(/\bbamboo\s+(shoots?|leaves|leaf|stalks?|forest)\b/i, "Bamboo")
+    .replace(/\s+/g, " ").trim();
+}
 async function commonsPhoto(query, signal) {
   const params = new URLSearchParams({
     action: "query", format: "json", generator: "search",
-    gsrsearch: `${query} filetype:bitmap`, gsrnamespace: "6", gsrlimit: "8",
-    prop: "imageinfo", iiprop: "url|extmetadata", iiurlwidth: "800",
+    gsrsearch: `${query} filetype:bitmap`, gsrnamespace: "6", gsrlimit: "20",
+    prop: "imageinfo", iiprop: "url|size|extmetadata", iiurlwidth: "640",
   });
   const data = await fetchJson(`https://commons.wikimedia.org/w/api.php?${params}`, signal);
   const pages = Object.values(data?.query?.pages ?? {})
     .sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+  const qLower = query.toLowerCase();
+  const qWords = qLower.split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  // Odd/unrecognizable files: detail shots, litter, diagrams, maps...
+  const BAD = /\b(diagram|map|logo|icon|signature|coat of arms|flag of|leaf litter|litter|fallen|dead|dry leaves|seedling|sprout|sapling|close[- ]?up|detail|texture|bark|soil|museum specimen|herbarium)\b/i;
+  const scored = [];
   for (const page of pages) {
     const info = page?.imageinfo?.[0];
     const url = info?.thumburl || info?.url;
     if (!url || !/\.(jpe?g|png)(\?|$)/i.test(url)) continue;
-    const title = String(page.title || "");
-    if (/\b(diagram|map|logo|icon|signature|coat of arms|flag of)\b/i.test(title)) continue;
+    const title = String(page.title || "").replace(/^File:/i, "");
     const meta = info.extmetadata ?? {};
-    return {
-      url,
-      credit: stripHtml(meta.Artist?.value).slice(0, 80) || "Wikimedia Commons",
-      license: stripHtml(meta.LicenseShortName?.value).slice(0, 40) || "see source",
-      sourceUrl: info.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`,
-    };
+    const desc = stripHtml(meta.ImageDescription?.value).toLowerCase();
+    const titleLower = title.toLowerCase();
+    if (BAD.test(title) && !BAD.test(query)) continue;
+    // Must actually be about the subject, not a search neighbour.
+    const hits = qWords.filter((w) => titleLower.includes(w) || desc.includes(w));
+    if (qWords.length && !hits.length) continue;
+    let score = hits.length * 3 - (page.index ?? 20) * 0.15;
+    if (titleLower.includes(qLower)) score += 5;
+    if (/featured|quality/i.test(String(meta.Assessments?.value || ""))) score += 5;
+    const w = Number(info.width) || 0, h = Number(info.height) || 0;
+    if (w >= 1000) score += 3; else if (w >= 640) score += 2; else if (w && w < 400) score -= 3;
+    if (h >= 600) score += 2;
+    if (w && h) {
+      const aspect = w / h;
+      if (aspect >= 0.55 && aspect <= 1.9) score += 3;
+      else if (aspect > 2.6 || aspect < 0.38) score -= 6; // panorama / sliver
+    }
+    if ((Number(info.size) || 0) > 200000) score += 1;
+    scored.push({ page, info, url, title, meta, score });
   }
-  return null;
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  if (!best) return null;
+  return {
+    url: best.url,
+    credit: stripHtml(best.meta.Artist?.value).slice(0, 80) || "Wikimedia Commons",
+    license: stripHtml(best.meta.LicenseShortName?.value).slice(0, 40) || "see source",
+    sourceUrl: best.info.descriptionurl || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(best.title.replace(/ /g, "_"))}`,
+  };
 }
 async function portraitPhoto(query, { commonsOnly = false } = {}) {
-  const q = String(query || "").trim();
+  const q = canonicalPhotoQuery(query);
   if (!q) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6000);
@@ -317,9 +349,11 @@ async function portraitPhoto(query, { commonsOnly = false } = {}) {
       const title = encodeURIComponent(q.replace(/ /g, "_"));
       const sum = await fetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}`, ctrl.signal);
       const img = sum?.originalimage?.source || sum?.thumbnail?.source;
-      if (img && /\.(jpe?g|png)(\?|$)/i.test(img)) {
-        // Prefer an 800px-wide thumb of the same file for speed.
-        const url = img.replace(/\/(\d+)px-/, "/800px-");
+      const iw = Number(sum?.originalimage?.width) || 0, ih = Number(sum?.originalimage?.height) || 0;
+      const badShape = iw && ih && (iw / ih > 2.4 || iw / ih < 0.35 || iw < 320);
+      if (img && !badShape && /\.(jpe?g|png)(\?|$)/i.test(img)) {
+        // Prefer a 640px-wide thumb of the same file (boxes are ~220px).
+        const url = img.replace(/\/(\d+)px-/, "/640px-");
         // Credit/license live on Commons; look the file up, else generic.
         const file = decodeURIComponent(img.split("/").pop() || "").replace(/^\d+px-/, "");
         let credit = "Wikimedia Commons", license = "see source";
