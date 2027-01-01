@@ -68,7 +68,24 @@ const I = {
   back: "M15 5l-7 7 7 7",
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7M12 17h.01",
   flame: "M12 3c1 4-4 6-4 10a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C13.6 7.6 13 5 12 3Z",
+  bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1.1 2.1h-4.8c-.1-.9-.4-1.6-1.1-2.1A6 6 0 0 1 12 3Z",
+  target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM12 13.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z",
 };
+
+/* Help row under Zion's newest teaching reply: one tap sends a clear
+   follow-up so a stuck student never has to type "I don't get it".
+   The sent wording is what Zion's prompt keys on (api/chat.js). */
+type HelpKind = "still" | "example" | "quiz";
+const HELP_TEXT: Record<HelpKind, string> = {
+  still: "Still don't understand — can you explain it a simpler, different way, in smaller steps with a real-life example? Check where I'm getting lost.",
+  example: "Give me an example — a real-life one, worked through step by step.",
+  quiz: "Quiz me on this — one question at a time, and wait for my answer.",
+};
+const HELP_PILLS: { kind: HelpKind; label: string; icon: string; aria: string }[] = [
+  { kind: "still", label: "Still don't understand?", icon: I.help, aria: "Still don't understand? Ask Zion to explain it a simpler, different way" },
+  { kind: "example", label: "Give me an example", icon: I.bulb, aria: "Ask Zion for a real-life example, step by step" },
+  { kind: "quiz", label: "Quiz me", icon: I.target, aria: "Ask Zion to quiz you, one question at a time" },
+];
 
 /* ---------------- loading: the sprout film ---------------- */
 
@@ -1307,6 +1324,13 @@ export function App() {
     enabled: conversationId != null,
   });
   const messages: Msg[] = conversationId != null ? conversation.data?.messages ?? [] : [];
+  // Help pills live only under the NEWEST Zion reply: tapping one on an
+  // old reply would re-explain the wrong thing, and a row under every
+  // reply would crowd the conversation.
+  let latestZionId: number | null = null;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i]?.role === "zion") { latestZionId = messages[i]!.id; break; }
+  }
   const boardToShow: { board: Board; key: number } | "sketching" | null = useMemo(() => {
     if (pendingText) return "sketching"; // wiped on send, whatever came before
     if (boardView.kind === "sketching") return "sketching";
@@ -1472,16 +1496,18 @@ export function App() {
     setAttachment(null);
   };
 
-  const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId) => {
-    const photo = attachment;
+  const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean }) => {
+    // Help pills (keepDraft) send their own message only — they must
+    // never swallow a half-typed draft or an attached photo.
+    const photo = opts?.keepDraft ? null : attachment;
     const trimmed = text.trim() || (photo ? "Can you help me with this photo? Teach me from it step by step." : "");
     if (!trimmed || send.isPending) return;
-    setComposer("");
+    if (!opts?.keepDraft) setComposer("");
     setSendError(null);
     setAttachError(null);
     setPendingText(trimmed);
     setPendingPhoto(photo?.previewUrl ?? null);
-    setAttachment(null);
+    if (!opts?.keepDraft) setAttachment(null);
     setView("chat");
     setConversationId(convId);
     setBoardView({ kind: "sketching", convId }); // wipe old picture immediately
@@ -1491,6 +1517,12 @@ export function App() {
       image: photo ? { dataBase64: photo.dataBase64, mimeType: photo.mimeType, filename: photo.filename } : null,
       epoch: sendEpochRef.current,
     });
+  };
+
+  // "Still don't understand?" row under Zion's newest teaching reply.
+  const askForHelp = (kind: HelpKind) => {
+    if (send.isPending || photoBusy || conversationId == null) return;
+    doSend(HELP_TEXT[kind], mode, conversationId, { keepDraft: true });
   };
 
   const goHome = () => {
@@ -1777,7 +1809,8 @@ export function App() {
                     </div>
                   )}
                   {messages.map((m) => (
-                    <MessageBubble key={m.id} msg={m} showZion={settings.showZion} onOpenCards={() => setView("cards")} />
+                    <MessageBubble key={m.id} msg={m} showZion={settings.showZion} onOpenCards={() => setView("cards")}
+                      onHelp={m.id === latestZionId && !pendingText && !send.isPending ? askForHelp : undefined} />
                   ))}
                   {pendingText && (
                     <>
@@ -2107,7 +2140,7 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
   );
 }
 
-const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards }: { msg: Msg; showZion: boolean; onOpenCards: () => void }) {
+const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, onHelp }: { msg: Msg; showZion: boolean; onOpenCards: () => void; onHelp?: (kind: HelpKind) => void }) {
   const [highlight, setHighlight] = useState(-1);
   if (msg.role === "user") {
     return (
@@ -2150,6 +2183,16 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards }
           )}
           <ListenButton text={msg.checkQuestion ? `${msg.text} ${msg.checkQuestion}` : msg.text} onSentence={setHighlight} />
         </div>
+        {onHelp && (msg.board || msg.checkQuestion || msg.verifyHint || msg.chatImage) && (
+          <div className="qd-fade-rise mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Need more help with this?">
+            {HELP_PILLS.map((pill) => (
+              <button key={pill.kind} type="button" aria-label={pill.aria} onClick={() => onHelp(pill.kind)}
+                className={`glass-lite qd-liquid inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[13.5px] transition hover:-translate-y-px active:scale-[.97] ${pill.kind === "still" ? "font-semibold text-[#2e7d4f]" : "font-medium text-[var(--text)]"}`}>
+                <Icon d={pill.icon} size={15} /> {pill.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
