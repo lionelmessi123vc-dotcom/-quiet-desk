@@ -56,12 +56,48 @@ export type BoardEssayMarkup = {
   why: string;
   category: EssayMarkupCategory;
 };
+/* Comprehensive English board: essay structure with labeled model
+   examples, book/poem characters-themes-symbols-plot arc-quote
+   analysis (+ author photo in Board.photos), grammar rule with
+   wrong-vs-correct examples, vocab, reading, rhetorical devices,
+   AP Lang/Lit. Sections + labeled examples + optional plot arc.
+   Absent/null on non-English and older stored boards. */
+export type EnglishKind = "essay" | "book" | "poem" | "grammar" | "vocab" | "reading" | "device" | "ap-lang" | "ap-lit";
+export type BoardEnglishSection = { label: string; items: string[] };
+export type BoardEnglishExample = { label: string; text: string; note: string };
+export type BoardEnglish = {
+  kind: EnglishKind;
+  title: string;
+  subtitle: string;
+  sections: BoardEnglishSection[];
+  examples: BoardEnglishExample[];
+  arc: string[];
+};
+/* Every-subject lesson board: science/history/language/geography/
+   CS/art/music/health/business/AP. Sections + labeled examples +
+   timeline (history), table (conjugation/data), code block (CS)
+   as the subject needs; worked formula lines may ride in center,
+   a real curve in graph, place/artwork photos in photos. */
+export type LessonKind = "science" | "history" | "language" | "geography" | "cs" | "art" | "music" | "health" | "business" | "ap";
+export type BoardLesson = {
+  kind: LessonKind;
+  subject: string;
+  title: string;
+  subtitle: string;
+  sections: BoardEnglishSection[];
+  examples: BoardEnglishExample[];
+  timeline: string[];
+  table: { title: string; headers: string[]; rows: string[][] } | null;
+  code: { language: string; text: string; note: string } | null;
+};
 export type Board = {
   mode?: "steps" | "portrait";
   plugs?: BoardPlug[] | null;
   graph?: BoardGraph | null;
   essayMarkup?: BoardEssayMarkup[] | null;
   essayOutline?: string[] | null;
+  english?: BoardEnglish | null;
+  lesson?: BoardLesson | null;
   title: string;
   diagram: DiagramKind;
   diagrams?: DiagramKind[];

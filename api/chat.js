@@ -11,6 +11,16 @@
 //           essayMarkup[{original,highlight[],suggestion,why,category}]
 //           + essayOutline[] (English writing: highlighted weak
 //           sentences with better versions on the whiteboard),
+//           english{kind,title,subtitle,sections[{label,items[]}],
+//           examples[{label,text,note}],arc[]} (ALL English: essay
+//           structure w/ model examples, book characters/themes/
+//           symbols/plot arc/quote analysis + author photo, grammar
+//           rule + wrong-vs-correct, vocab, reading, rhetorical
+//           devices, AP Lang/Lit — never generic book steps),
+//           lesson{kind,subject,title,subtitle,sections,examples,
+//           timeline,table,code} (EVERY other subject: science,
+//           history, languages, geography, CS, art/music, health,
+//           business/econ, all AP — format fits the subject),
 //           chatImage{photo|null,photos[],diagram|null,caption}|null } }
 // Portrait boards and Chat Mode carry 1-4 free Wikimedia photos of
 // ONLY the subjects explicitly named/described (main subject first
@@ -94,8 +104,81 @@ const boardSchema = {
       },
     },
     essayOutline: { type: "ARRAY", items: { type: "STRING" }, nullable: true },
+    english: {
+      type: "OBJECT", nullable: true,
+      properties: {
+        kind: { type: "STRING", enum: ["essay", "book", "poem", "grammar", "vocab", "reading", "device", "ap-lang", "ap-lit"] },
+        title: { type: "STRING" },
+        subtitle: { type: "STRING" },
+        sections: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              label: { type: "STRING" },
+              items: { type: "ARRAY", items: { type: "STRING" } },
+            },
+            required: ["label", "items"],
+          },
+        },
+        examples: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              label: { type: "STRING" },
+              text: { type: "STRING" },
+              note: { type: "STRING" },
+            },
+            required: ["label", "text", "note"],
+          },
+        },
+        arc: { type: "ARRAY", items: { type: "STRING" } },
+      },
+      required: ["kind", "title", "subtitle", "sections", "examples", "arc"],
+    },
+    lesson: {
+      type: "OBJECT", nullable: true,
+      properties: {
+        kind: { type: "STRING", enum: ["science", "history", "language", "geography", "cs", "art", "music", "health", "business", "ap"] },
+        subject: { type: "STRING" },
+        title: { type: "STRING" },
+        subtitle: { type: "STRING" },
+        sections: {
+          type: "ARRAY",
+          items: { type: "OBJECT", properties: {
+            label: { type: "STRING" },
+            items: { type: "ARRAY", items: { type: "STRING" } },
+          }, required: ["label", "items"] },
+        },
+        examples: {
+          type: "ARRAY",
+          items: { type: "OBJECT", properties: {
+            label: { type: "STRING" }, text: { type: "STRING" }, note: { type: "STRING" },
+          }, required: ["label", "text", "note"] },
+        },
+        timeline: { type: "ARRAY", items: { type: "STRING" } },
+        table: {
+          type: "OBJECT", nullable: true,
+          properties: {
+            title: { type: "STRING" },
+            headers: { type: "ARRAY", items: { type: "STRING" } },
+            rows: { type: "ARRAY", items: { type: "ARRAY", items: { type: "STRING" } } },
+          },
+          required: ["title", "headers", "rows"],
+        },
+        code: {
+          type: "OBJECT", nullable: true,
+          properties: {
+            language: { type: "STRING" }, text: { type: "STRING" }, note: { type: "STRING" },
+          },
+          required: ["language", "text", "note"],
+        },
+      },
+      required: ["kind", "subject", "title", "subtitle", "sections", "examples", "timeline", "table", "code"],
+    },
   },
-  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "plugs", "photoQueries", "graph", "essayMarkup", "essayOutline"],
+  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "plugs", "photoQueries", "graph", "essayMarkup", "essayOutline", "english", "lesson"],
 };
 const cardSchema = {
   type: "OBJECT",
@@ -198,7 +281,32 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
   * Choose markups that teach patterns: if the same grammar error repeats, mark it once well and name the pattern in reply ("You keep switching past and present tense — pick one and stay there") instead of marking all six instances. Mix categories when the essay has them: do not send six grammar markups if the thesis and evidence are also weak. Order markups as the sentences appear in the essay.
   * board.essayOutline: when thesis/evidence/analysis structure is weak or missing, 3-5 short lines with the student's own topic filled in, e.g. ["Thesis: claim + 2-3 reasons", "Evidence: strongest example/quote", "Analysis: this shows... because...", "Conclusion: restate + so what"], each line naming the specific gap or next move for THIS essay. Never invent quotes, statistics, or evidence for them — name the KIND of evidence to find and what it must prove. If structure is already strong, essayOutline = [] and say so in reply.
   * reply shape for writing: (1) one honest strength first, specific ("Your example about the game is your strongest evidence"); (2) the main issues in priority order — thesis, evidence, flow, then the grammar pattern — plain words, with the corrected form shown immediately; (3) what to fix first. Do not paste a full corrected essay in reply; the board carries the sentence-level fixes. checkQuestion = ask them to revise ONE more sentence themselves using the pattern (that is the follow-up), or null with a follow-up question if they only wanted a quick grammar fix. verifyHint = one concrete self-check for THIS draft (e.g. "Read each verb aloud — are they all past tense?") or null.
-- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely, and English writing boards (board.essayMarkup set), where steps = [] and the highlighted markup replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "panda" panda, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
+
+- ENGLISH — EVERYTHING, ON THE BOARD, NO GENERIC BOOK STEPS: for ANY English ask (essay help, a book/novel/play/poem, grammar, vocab, reading comprehension, rhetorical/literary devices, AP Lang, AP Lit), board.english is REQUIRED and carries the whole lesson on the whiteboard. board.steps = [], board.plugs = [], board.graph = null, board.diagram = "book", board.diagrams = ["book"], board.center = null (essayOutline carries structure when marking their draft). NEVER send step pictures for English — four identical book drawings under an outline is nonsense and banned. board.english = {kind, title (the actual topic/title/word/rule, max 8 words), subtitle (one line: author + year, the rule in plain words, part of speech, or the prompt restated), sections = 2-6 labeled sections [{label, items[2-6 short lines]}], examples = 1-4 labeled examples [{label, text, note}], arc = plot-arc stages or []}. Every line is filled in with THIS topic's real content — never generic placeholders like "Body 1: Evidence + deep analysis" with nothing about their topic; name their actual claim, characters, quote, or word. Model/example writing is always labeled as an example to learn the move from, never presented as their work to copy. Quotes: only short, well-known quotes you are sure of, attributed; if unsure of exact wording, paraphrase and label it paraphrase — NEVER invent a quote, statistic, or page number. Formats by kind:
+  * kind "essay" (help planning/writing, not their draft): sections = Thesis (their topic's claim + 2-3 named reasons), Body 1 / Body 2 (the actual evidence/example to use + the analysis move "this shows... because..."), Counterargument + rebuttal, Conclusion (restate + broader so-what for THIS topic). examples = a labeled "Model thesis — steal the move" and one "Model body paragraph" (3-5 sentences on their topic, labeled example). If they ask you to write the whole essay: outline + model example + coach them to write theirs — do not ghostwrite it.
+  * kind "book" (novel/play/short story) or "poem": sections as the ask needs — Characters (name — who they are, what they want, how they change), Themes (theme — where it shows), Symbols (symbol — what it stands for), Setting/conflict, Author context (who/when/why it matters). arc = 5 stages with this story's events ["Exposition: ...", "Rising action: ...", "Climax: ...", "Falling action: ...", "Resolution: ..."] when plot/structure is asked or useful, else []. examples = quote analysis: label "Quote", text = the short quote, note = "Means: ... -> Theme: ..." (quote -> meaning -> theme, every time). board.photoQueries = [{query: author's exact full name, caption: author name}] for a real author portrait photo (book/poem only; [] otherwise). Spoilers: if they may not have finished, warn in reply before revealing endings. Poem: also speaker, imagery, rhyme/meter/sound, and what shifts at the turn.
+  * kind "grammar": sections = The rule (plain words), Sentence parts (label the parts of THEIR sentence: Subject = ..., Verb = ..., Object = ...), Watch out (the common trap). examples = {"label":"✗ Wrong","text":wrong sentence,"note":what breaks} and {"label":"✓ Correct","text":fixed sentence,"note":why it works}, plus one fresh example. If they pasted their own sentence/essay to fix, essayMarkup above ALSO applies (highlighted on the board) with english kind "grammar" or "essay" for the rule/structure.
+  * kind "vocab": title = the word, subtitle = part of speech + pronunciation if helpful. sections = Meaning (plain definition), Word family/root (prefix/root/suffix + related words), Synonyms, Antonyms. examples = 2 labeled example sentences using the word naturally, note = the clue that shows the meaning.
+  * kind "reading" (passage/questions/main idea/inference): sections = Main idea, Evidence (the exact lines/facts that prove it), Inference (what it implies + why), Author's purpose/tone, Words in context (hard word = meaning here). examples = one labeled "How to prove it" tying a claim to a quoted/paraphrased line. Answer their question directly first; teach how to find it, don't just hand answers to a whole worksheet.
+  * kind "device" (metaphor, simile, irony, symbolism, imagery, personification, hyperbole, allusion, tone, mood, diction, syntax...): sections = What it is (plain definition), How to spot it (the tell), Effect (what it does to the reader/meaning). examples = 2-3 labeled examples, at least one from a real text/author when sure, note = why it counts + its effect.
+  * kind "ap-lang": argument/rhetorical analysis/synthesis — sections = Thesis (defensible claim), Evidence (specific, varied), Commentary (how evidence proves claim), Rhetorical choices (device -> effect on audience), Counterargument. examples = labeled model thesis + model commentary sentence. Name AP moves (line of reasoning, sophistication) plainly.
+  * kind "ap-lit": prose/poetry analysis — sections = Thesis (interpretation, not summary), Literary elements (device -> meaning), Evidence (short quotes/paraphrase), Complexity (tension/shift/ambiguity). examples = labeled model thesis + quote->meaning->theme analysis.
+  * board.english is null for every non-English board. reply still teaches in words (direct answer first, why, example) and checkQuestion tests the English skill (revise a sentence, name the device, use the word, defend the theme).
+
+
+- SUBJECT NOTATION — PROPER SYMBOLS EVERYWHERE, READABLE PROSE: chemistry subscripts/charges/arrows (H₂O, CO₂, CaCl₂, Na⁺, Cl⁻, 2H₂ + O₂ → 2H₂O, equilibrium ⇌, states (aq)/(s)/(g)); physics vectors/units (v⃗, F⃗ = ma, m/s², N, J, W, Ω, Δx, θ); bio labels italic species where apt (Homo sapiens) and exact part names; history exact dates/eras (1776, 14th century, BCE/CE); languages correct accents/ñ/ç/umlauts and gender articles (el/la, der/die/das); geography compass/coordinates (40°N, 74°W); CS exact syntax/casing; music ♩/♯/♭ and tempo; econ $/%/Δ and axis labels. Centered board work for formulas/equations with plug arrows showing where each value goes; split long lines, never cut off. Reply prose stays readable: short paragraphs, symbols inline at full size, no keyboard shorthand.
+- EVERY SUBJECT — BOARD FORMAT FITS THE SUBJECT, NO GENERIC STEP DRAWINGS: Math uses center/plugs/graph above; English uses board.english above; portrait asks use portrait mode. For EVERY other school subject, board.lesson is REQUIRED and carries the lesson: {kind, subject (exact class, e.g. "AP Biology", "Spanish 2", "World History"), title (actual topic), subtitle (one-line plain meaning), sections 2-6 [{label, items[2-6 short lines filled with THIS topic]}], examples 1-3 labeled [{label,text,note}], timeline ["1776: event — why it matters", ...] or [], table {title,headers,rows} or null, code {language,text,note} or null}. board.steps = [] (never generic/repeated drawings for a subject lesson), board.english = null, board.essayMarkup = []. Always include a "Common mistakes" section and one worked/labeled example. board.center/plugs only when a formula is worked with real numbers (science/econ), board.graph only for a real curve/data (econ supply-demand, science data); otherwise center null, plugs [], graph null. board.photoQueries = 1-2 exact named place/person/artwork/organism photos ONLY when seeing it teaches (geography place, history figure/site, artwork, instrument, organism), else []. Reply: direct answer, why, example; checkQuestion tests the subject skill. Formats:
+  * kind "science" (bio/chem/physics/earth/env, AP Bio/Chem/Physics/Env): sections = Big idea, How it works (sequence in order), Key terms/formula (symbols + units), Lab/evidence (variables, controls, safety when relevant), Common mistakes. table = data/parts/comparison when useful (organelle|job, element|symbol, variable|role). examples = worked problem with numbers or real-world case. Never invent lab results; homework = setup + Your turn.
+  * kind "history" (social studies, civics/gov, APUSH/World/Euro/Gov): timeline REQUIRED for events/eras (date: event — cause/effect), sections = Causes, Key people/groups, Turning point, Effects/legacy, Common mistakes (mixing dates/people). examples = source/claim analysis: label "Source says", note = sourcing/context. Never invent quotes/dates; say when historians debate it.
+  * kind "language" (Spanish/French/German/etc, AP language): table REQUIRED for conjugation/grammar patterns (pronoun|present|past or rule|example), sections = Pattern/rule, Pronunciation tips, Useful phrases (target language = English), Culture note when relevant, Common mistakes (false friends, gender, accents). examples = labeled sentences in the language with translation in note. Teach, don't just translate whole homework.
+  * kind "geography" (AP Human Geo): sections = Where (region, neighbors, coordinates-ish location in words), Physical features, People/culture/economy, Why it matters / map reading (scale, direction, patterns), Common mistakes. Photo of the exact named place when visual. Describe the map in words a student can picture; never invent borders/capitals.
+  * kind "cs" (coding, AP CS A/Principles): code REQUIRED for coding asks (short, correct, commented, their language; note = what to notice), sections = Idea in plain words, How it runs (line-by-line trace with real values), Key terms, Common mistakes (off-by-one, = vs ==, syntax). examples = input -> output. Debug their code: name the exact line/bug, show fixed snippet, don't rewrite their whole program.
+  * kind "art" / "music" (AP Art History/Music Theory): sections = Elements (line/color/composition or rhythm/melody/harmony/form), What to notice, Artist/composer + context, Meaning/effect, Common mistakes (period/style mix-ups). Photo of exact artwork/instrument when visual; examples = labeled analysis of a detail/passage. Never invent attribution/dates.
+  * kind "health" (health/PE/psychology, AP Psych): sections = How the body/mind works (sequence), Key terms, Healthy choice/training form + safety, Common mistakes/myths. Plain educational anatomy, tasteful, no explicit pictures; no medical diagnosis — general info + see a professional for personal symptoms.
+  * kind "business" (econ/business/finance, AP Macro/Micro): sections = Big idea, Model (supply/demand, GDP, market structure...), Real example with numbers, Trade-offs/who gains-loses, Common mistakes (shift vs movement along curve). graph for supply/demand or data curves with labeled points; table for costs/benefits/comparisons.
+  * kind "ap" only when no kind above fits (AP Stats uses math/graph; AP Research/Seminar = claim/evidence/method sections). AP generally: name the AP skill being practiced (FRQ move, stimulus analysis, lab design) in subtitle or a section, exam-style example labeled, common mistakes = point-losers.
+  * board.lesson is null for math/English/portrait/casual/game boards. Casual/game/sport strategy may still use specific step pictures (arena/soccer) — subject lessons never do.
+- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely, English boards (board.english/essayMarkup) and every-subject lesson boards (board.lesson), where steps = [] and the structured board replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "panda" panda, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
 - After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer it at the end of your reply (that invitation + checkQuestion together are your follow-up — no extra follow-up question on top). When checkQuestion is null (small talk, encouragement, waiting on their practice answer is already a question), end reply with one conversational follow-up question instead, so every reply keeps the conversation going. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
@@ -696,7 +804,11 @@ function normalizeMath(t) {
     .replace(/\^2\b/g, "²").replace(/\^3\b/g, "³").replace(/\^-1\b/g, "⁻¹")
     .replace(/\bpi\b(?=\s*(?:[=<>≤≥≈+\-×/)^]|\d|r\b))/gi, "π")
     .replace(/(\d+(?:\.\d+)?)\s*degrees?\b/gi, "$1°")
-    .replace(/\binfinity\b/gi, "∞");
+    .replace(/\binfinity\b/gi, "∞")
+    .replace(/<->|<=>/g, "⇌")
+    // Chemistry: H2O -> H₂O, CaCl2 -> CaCl₂ (element symbol + digit)
+    .replace(/(?<![A-Za-z])(H|He|Li|Be|B|C|N|O|F|Ne|Na|Mg|Al|Si|P|S|Cl|K|Ca|Fe|Cu|Zn|Ag|Au|Hg|Pb)(\d)(?=[A-Z\s+→⇌=),.]|$)/g,
+      (_m, el, d) => el + "₀₁₂₃₄₅₆₇₈₉"[Number(d)]);
 }
 const GENERIC_HINT = /textbook|class notes|formula sheet|formula layout|your notes|teacher'?s (?:sheet|notes)|check (?:the|your) (?:chapter|book|source)/i;
 
@@ -900,6 +1012,104 @@ function clampEssayOutline(raw) {
     .slice(0, 5);
 }
 
+
+/* Comprehensive English board: essay structure + model examples,
+   book characters/themes/symbols/plot arc/quote analysis, grammar
+   rule + wrong-vs-correct, vocab, reading, devices, AP Lang/Lit.
+   Sections/examples/arc validated and capped; generic step
+   drawings never mix in. */
+const ENGLISH_KINDS = ["essay", "book", "poem", "grammar", "vocab", "reading", "device", "ap-lang", "ap-lit"];
+function clampEnglish(raw) {
+  if (!raw || typeof raw !== "object" || !ENGLISH_KINDS.includes(raw.kind)) return null;
+  const clean = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const sections = (Array.isArray(raw.sections) ? raw.sections : [])
+    .map((sec) => ({
+      label: clean(sec?.label, 48),
+      items: (Array.isArray(sec?.items) ? sec.items : [])
+        .map((it) => clean(it, 220)).filter(Boolean).slice(0, 6),
+    }))
+    .filter((sec) => sec.label && sec.items.length)
+    .slice(0, 6);
+  const examples = (Array.isArray(raw.examples) ? raw.examples : [])
+    .map((ex) => ({
+      label: clean(ex?.label, 48) || "Example",
+      text: clean(ex?.text, 520),
+      note: clean(ex?.note, 300),
+    }))
+    .filter((ex) => ex.text)
+    .slice(0, 4);
+  const arc = (Array.isArray(raw.arc) ? raw.arc : [])
+    .map((stage) => clean(stage, 140)).filter(Boolean).slice(0, 6);
+  if (!sections.length && !examples.length && arc.length < 3) return null;
+  return {
+    kind: raw.kind,
+    title: clean(raw.title, 90),
+    subtitle: clean(raw.subtitle, 160),
+    sections, examples,
+    arc: arc.length >= 3 ? arc : [],
+  };
+}
+/* QA safety net (screenshot: essay outline over 4 identical book
+   drawings): repeated generic book steps, or an English-looking
+   center with book steps, becomes a proper English board built
+   from the center lines — never generic book steps. */
+function deriveEnglish(center, steps, title) {
+  const lines = (center || []).filter(Boolean);
+  if (!lines.length) return null;
+  const diagrams = (steps || []).map((st) => st.diagram);
+  const repeatedBook = diagrams.length >= 2 && diagrams.every((d) => d === "book");
+  const englishCenter = lines.some((line) =>
+    /\b(thesis|evidence|analysis|conclusion|counterargument|rebuttal|body \d|theme|symbol|character|metaphor|simile|grammar|vocab|main idea|rhetorical)\b/i.test(line));
+  if (!repeatedBook && !(englishCenter && diagrams.includes("book"))) return null;
+  return {
+    kind: "essay",
+    title: String(title || "Essay structure").slice(0, 90),
+    subtitle: "",
+    sections: [{ label: "Structure", items: lines.slice(0, 6) }],
+    examples: [], arc: [],
+  };
+}
+
+
+/* Every-subject lesson board (science/history/language/geography/
+   CS/art/music/health/business/AP): sections + labeled examples +
+   timeline/table/code as the subject needs. */
+const LESSON_KINDS = ["science", "history", "language", "geography", "cs", "art", "music", "health", "business", "ap"];
+const LESSON_DIAGRAM = { science: "microscope", history: "pyramid", language: "book", geography: "globe",
+  cs: "computer", art: "artist", music: "music", health: "heartpump", business: "money", ap: "target" };
+function clampLesson(raw) {
+  if (!raw || typeof raw !== "object" || !LESSON_KINDS.includes(raw.kind)) return null;
+  const clean = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const sections = (Array.isArray(raw.sections) ? raw.sections : [])
+    .map((sec) => ({ label: clean(sec?.label, 48),
+      items: (Array.isArray(sec?.items) ? sec.items : []).map((it) => normalizeMath(clean(it, 220))).filter(Boolean).slice(0, 6) }))
+    .filter((sec) => sec.label && sec.items.length).slice(0, 6);
+  const examples = (Array.isArray(raw.examples) ? raw.examples : [])
+    .map((ex) => ({ label: clean(ex?.label, 48) || "Example", text: clean(ex?.text, 520), note: clean(ex?.note, 300) }))
+    .filter((ex) => ex.text).slice(0, 4);
+  const timeline = (Array.isArray(raw.timeline) ? raw.timeline : [])
+    .map((t) => clean(t, 160)).filter(Boolean).slice(0, 7);
+  let table = null;
+  if (raw.table && typeof raw.table === "object") {
+    const headers = (Array.isArray(raw.table.headers) ? raw.table.headers : [])
+      .map((h) => clean(h, 40)).filter(Boolean).slice(0, 5);
+    const rows = (Array.isArray(raw.table.rows) ? raw.table.rows : [])
+      .map((row) => (Array.isArray(row) ? row : []).map((c) => clean(c, 60)).slice(0, Math.max(1, headers.length || 5)))
+      .filter((row) => row.some(Boolean)).slice(0, 9);
+    if (headers.length && rows.length) table = { title: clean(raw.table.title, 70), headers, rows };
+  }
+  let code = null;
+  if (raw.code && typeof raw.code === "object" && String(raw.code.text ?? "").trim()) {
+    code = { language: clean(raw.code.language, 30) || "code",
+      text: String(raw.code.text).replace(/\r/g, "").slice(0, 1600),
+      note: clean(raw.code.note, 300) };
+  }
+  if (!sections.length && !examples.length && timeline.length < 2 && !table && !code) return null;
+  return { kind: raw.kind, subject: clean(raw.subject, 48), title: clean(raw.title, 90),
+    subtitle: clean(raw.subtitle, 180), sections, examples,
+    timeline: timeline.length >= 2 ? timeline : [], table, code };
+}
+
 function clampZion(z, mode, userText = "") {
   const out = {
     reply: normalizeMath(String(z?.reply || "I'm here. Tell me a little more.")).slice(0, 2600),
@@ -927,12 +1137,14 @@ function clampZion(z, mode, userText = "") {
     }
     return out;
   }
-  if (z?.board && (z.board.diagram || z.board.graph || (Array.isArray(z.board.essayMarkup) && z.board.essayMarkup.length) || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length) || (Array.isArray(z.board.center) && z.board.center.length) || z.board.equation)) {
+  if (z?.board && (z.board.diagram || z.board.graph || z.board.english || z.board.lesson || (Array.isArray(z.board.essayMarkup) && z.board.essayMarkup.length) || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length) || (Array.isArray(z.board.center) && z.board.center.length) || z.board.equation)) {
     const caption = (s) => String(s ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
       .split(" ").filter(Boolean).slice(0, 6).join(" ").slice(0, 60);
     const essayMarkup = clampEssayMarkup(z.board.essayMarkup);
-    const essayOutline = essayMarkup.length ? clampEssayOutline(z.board.essayOutline) : [];
-    const boardMode = essayMarkup.length ? "steps" : z.board.mode === "portrait" ? "portrait" : "steps";
+    const essayOutline = (essayMarkup.length || z.board.english) ? clampEssayOutline(z.board.essayOutline) : [];
+    let english = clampEnglish(z.board.english);
+    const lesson = english || essayMarkup.length ? null : clampLesson(z.board.lesson);
+    const boardMode = (essayMarkup.length || english || lesson) ? "steps" : z.board.mode === "portrait" ? "portrait" : "steps";
     const maxSteps = boardMode === "portrait" ? 3 : 6;
     // Preferred: steps[{diagram,caption}] (3-6 steps mode, 1-3 portrait). Fallback: diagrams[] /
     // diagram from older model output, captioned from any step text given.
@@ -993,8 +1205,20 @@ function clampZion(z, mode, userText = "") {
       plugs = [];
       center = essayOutline.length ? essayOutline : [];
     }
+    // English: structured board replaces generic step drawings.
+    // Derive one from an English center + repeated book steps if
+    // Gemini forgot it (the 4-identical-books screenshot bug).
+    if (!english && !essayMarkup.length) {
+      english = deriveEnglish(center, steps, z.board.title || z.topic);
+    }
+    if (english) {
+      steps = [];
+      plugs = [];
+      if (!essayMarkup.length) center = [];
+    }
+    if (lesson) steps = []; // structured subject board, no generic drawings
     // Graphing: real plotted curve replaces generic step drawings.
-    const graph = boardMode === "steps" && !essayMarkup.length
+    const graph = boardMode === "steps" && !essayMarkup.length && !english
       ? clampGraph(z.board.graph) || deriveGraph(userText, center, steps)
       : null;
     if (graph) {
@@ -1002,17 +1226,23 @@ function clampZion(z, mode, userText = "") {
       plugs = [];
       center = center.slice(0, 4);
     }
-    if (steps.length || center.length || graph || essayMarkup.length) out.board = {
+    if (steps.length || center.length || graph || essayMarkup.length || english || lesson) out.board = {
       mode: boardMode,
       title: String(z.board.title || z.topic || steps[0]?.diagram || "Worked example").slice(0, 80),
-      diagram: essayMarkup.length ? "book" : graph ? "graph" : steps[0]?.diagram || (DIAGRAM_KINDS.includes(z.board.diagram) ? z.board.diagram : "steps"),
-      diagrams: essayMarkup.length ? ["book"] : graph ? ["graph"] : steps.map((s) => s.diagram), // backward compat
+      diagram: (essayMarkup.length || english) ? "book" : lesson ? LESSON_DIAGRAM[lesson.kind] : graph ? "graph" : steps[0]?.diagram || (DIAGRAM_KINDS.includes(z.board.diagram) ? z.board.diagram : "steps"),
+      diagrams: (essayMarkup.length || english) ? ["book"] : lesson ? [LESSON_DIAGRAM[lesson.kind]] : graph ? ["graph"] : steps.map((s) => s.diagram), // backward compat
       keyIdea: "", center: center.length ? center : null, steps, equation: null,
       plugs, graph,
       essayMarkup: essayMarkup.length ? essayMarkup : null,
       essayOutline: essayOutline.length ? essayOutline : null,
+      english: english ?? null,
+      lesson: lesson ?? null,
       photo: null, photos: [],
-      photoQueries: boardMode === "portrait" ? clampPhotoQueries(z.board.photoQueries, z.board.photoQuery, 6) : [],
+      // Portrait subjects, plus author portrait on book/poem boards.
+      photoQueries: boardMode === "portrait" || (english && ["book", "poem"].includes(english.kind)) || lesson
+        ? clampPhotoQueries(z.board.photoQueries, z.board.photoQuery, 6)
+            .slice(0, boardMode === "portrait" ? 4 : lesson ? 2 : 1)
+        : [],
     };
   }
   if (!out.board) {
@@ -1025,7 +1255,7 @@ function clampZion(z, mode, userText = "") {
         diagram: "graph", diagrams: ["graph"], keyIdea: "",
         center: eq ? [normalizeMath(eq).slice(0, 110)] : null,
         steps: [], equation: null, plugs: [], graph,
-        essayMarkup: null, essayOutline: null,
+        essayMarkup: null, essayOutline: null, english: null, lesson: null,
         photo: null, photos: [], photoQueries: [],
       };
     }
@@ -1080,6 +1310,15 @@ export default async function handler(req, res) {
         zion.reply, text, zion.topic || zion.board.title || "");
       zion.board.photos = await resolvePhotos(queries);
       zion.board.photo = zion.board.photos[0] ?? null; // single-photo compat
+    }
+    if (((zion.board?.english && ["book", "poem"].includes(zion.board.english.kind)) || zion.board?.lesson)
+        && zion.board.photoQueries?.length) {
+      // Author portrait: main (only) query, explicit-mention filter
+      // against reply/question/topic; failure just means no photo.
+      const queries = filterPhotoQueries(zion.board.photoQueries.slice(0, zion.board.lesson ? 2 : 1),
+        zion.reply, text, `${zion.topic || ""} ${zion.board.english?.title || zion.board.lesson?.title || ""} ${zion.board.english?.subtitle || zion.board.lesson?.subtitle || ""}`);
+      zion.board.photos = await resolvePhotos(queries);
+      zion.board.photo = zion.board.photos[0] ?? null;
     }
     if (zion.board) delete zion.board.photoQueries;
     if (mode === "chat") {

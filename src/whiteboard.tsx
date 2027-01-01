@@ -23,7 +23,11 @@ export type Board = NonNullable<
    student's sentences with wrong phrases marker-highlighted, an
    arrow to a better version of each, why it works, a category chip,
    and a thesis/evidence/analysis outline when structure is weak —
-   scrollable inside the board. Casual/game boards have no center
+   scrollable inside the board. Comprehensive English boards
+   (board.english) show labeled sections + model/quote/wrong-vs-
+   correct examples + plot-arc hill + taped author photo for
+   essay/book/poem/grammar/vocab/reading/device/AP Lang/AP Lit —
+   never generic book step drawings. Casual/game boards have no center
    and keep the big picture row. No emojis, ever. */
 
 const INK = "#1e2a3a";
@@ -1971,23 +1975,17 @@ function HighlightedOriginal({ markup }: { markup: EssayMarkupView }) {
   );
 }
 
-function EssayMarkupBoard({ board }: { board: Board }) {
+function EssayMarkupBoard({ board, embedded = false }: { board: Board; embedded?: boolean }) {
   const markups = cleanEssayMarkup(board);
   const outline = (board.essayOutline?.length ? board.essayOutline : centerLines(board))
     .map((line) => String(line ?? "").replace(/\s+/g, " ").trim().slice(0, 140))
     .filter(Boolean)
     .slice(0, 5);
-  return (
-    <div
-      tabIndex={0}
-      aria-label={`Essay markup: ${markups.length} highlighted sentence${markups.length === 1 ? "" : "s"} with better versions${outline.length ? ", plus a stronger structure outline" : ""}. Scroll for more.`}
-      className="relative z-[1] w-full overflow-y-auto overscroll-contain px-1 pr-2 text-left outline-none sm:px-3 sm:pr-4"
-      style={{ minHeight: "clamp(300px, 52svh, 540px)", maxHeight: "min(72svh, 760px)", scrollbarWidth: "thin" }}
-    >
+  const inner = (
       <div className="mx-auto w-full max-w-[780px] pb-4 pt-2">
         <div className="qd-board-item flex flex-wrap items-end justify-between gap-x-4 gap-y-1" style={vars(0.1)}>
           <h3 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.9rem, 5vw, 2.6rem)", color: INK, transform: "rotate(-0.7deg)" }}>
-            Essay markup
+            {embedded ? "Your sentences" : "Essay markup"}
           </h3>
           <span className="pb-1 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.05rem, 2.8vw, 1.3rem)", color: RED }}>
             highlighted = fix this part
@@ -2058,6 +2056,396 @@ function EssayMarkupBoard({ board }: { board: Board }) {
           })}
         </div>
       </div>
+  );
+  if (embedded) return inner;
+  return (
+    <div
+      tabIndex={0}
+      aria-label={`Essay markup: ${markups.length} highlighted sentence${markups.length === 1 ? "" : "s"} with better versions${outline.length ? ", plus a stronger structure outline" : ""}. Scroll for more.`}
+      className="relative z-[1] w-full overflow-y-auto overscroll-contain px-1 pr-2 text-left outline-none sm:px-3 sm:pr-4"
+      style={{ minHeight: "clamp(300px, 52svh, 540px)", maxHeight: "min(72svh, 760px)", scrollbarWidth: "thin" }}
+    >
+      {inner}
+    </div>
+  );
+}
+
+/* Comprehensive English board: essay structure with labeled model
+   examples, book/poem characters-themes-symbols-plot arc-quote
+   analysis (+ taped author photo), grammar rule with wrong-vs-
+   correct, vocab, reading, rhetorical devices, AP Lang/Lit.
+   Sections + labeled examples + plot-arc hill, scrollable inside
+   the board; essay markup renders below when present. Never
+   generic book step drawings. */
+type EnglishView = NonNullable<Board["english"]>;
+const ENGLISH_KIND_LABEL: Record<string, string> = {
+  essay: "Essay", book: "Book", poem: "Poem", grammar: "Grammar",
+  vocab: "Vocab", reading: "Reading", device: "Literary device",
+  "ap-lang": "AP Lang", "ap-lit": "AP Lit",
+  science: "Science", history: "History", language: "Language",
+  geography: "Geography", cs: "Computer Science", art: "Art",
+  music: "Music", health: "Health / PE", business: "Business / Econ",
+  ap: "AP",
+};
+function cleanEnglish(board: Board): EnglishView | null {
+  const lesson: any = board.lesson;
+  if (lesson && ENGLISH_KIND_LABEL[String(lesson.kind)]) {
+    const cleanL = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+    const sections = (Array.isArray(lesson.sections) ? lesson.sections : [])
+      .map((sec: any) => ({ label: cleanL(sec?.label, 48),
+        items: (Array.isArray(sec?.items) ? sec.items : []).map((it: unknown) => cleanL(it, 220)).filter(Boolean).slice(0, 6) }))
+      .filter((sec: any) => sec.label && sec.items.length).slice(0, 6);
+    const examples = (Array.isArray(lesson.examples) ? lesson.examples : [])
+      .map((ex: any) => ({ label: cleanL(ex?.label, 48) || "Example", text: cleanL(ex?.text, 520), note: cleanL(ex?.note, 300) }))
+      .filter((ex: any) => ex.text).slice(0, 4);
+    if (sections.length || examples.length || lesson.table || lesson.code || (lesson.timeline?.length >= 2)) {
+      return { kind: lesson.kind, title: cleanL(lesson.title, 90) || board.title || "Lesson",
+        subtitle: cleanL(lesson.subtitle, 180), sections, examples, arc: [] } as unknown as EnglishView;
+    }
+  }
+  const raw: any = board.english;
+  const clean = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  if (raw && ENGLISH_KIND_LABEL[String(raw.kind)]) {
+    const sections = (Array.isArray(raw.sections) ? raw.sections : [])
+      .map((sec: any) => ({
+        label: clean(sec?.label, 48),
+        items: (Array.isArray(sec?.items) ? sec.items : []).map((it: unknown) => clean(it, 220)).filter(Boolean).slice(0, 6),
+      }))
+      .filter((sec: any) => sec.label && sec.items.length).slice(0, 6);
+    const examples = (Array.isArray(raw.examples) ? raw.examples : [])
+      .map((ex: any) => ({ label: clean(ex?.label, 48) || "Example", text: clean(ex?.text, 520), note: clean(ex?.note, 300) }))
+      .filter((ex: any) => ex.text).slice(0, 4);
+    const arc = (Array.isArray(raw.arc) ? raw.arc : []).map((a: unknown) => clean(a, 140)).filter(Boolean).slice(0, 6);
+    if (sections.length || examples.length || arc.length >= 3) {
+      return {
+        kind: raw.kind, title: clean(raw.title, 90) || board.title || "English",
+        subtitle: clean(raw.subtitle, 160), sections, examples,
+        arc: arc.length >= 3 ? arc : [],
+      };
+    }
+  }
+  // Older stored board QA: English center over repeated book steps
+  // (4 identical books) renders as a structure board, not drawings.
+  const lines = centerLines(board);
+  const diagrams = (board.steps ?? []).map((st: any) => st?.diagram);
+  const repeatedBook = diagrams.length >= 2 && diagrams.every((d: string) => d === "book");
+  const englishCenter = lines.some((line) =>
+    /\b(thesis|evidence|analysis|conclusion|counterargument|rebuttal|body \d|theme|symbol|character|metaphor|simile|grammar|vocab|main idea|rhetorical)\b/i.test(line));
+  if (lines.length && (repeatedBook || (englishCenter && diagrams.includes("book")))) {
+    return {
+      kind: "essay", title: board.title || "Essay structure", subtitle: "",
+      sections: [{ label: "Structure", items: lines.slice(0, 6) }],
+      examples: [], arc: [],
+    };
+  }
+  return null;
+}
+
+function PlotArc({ arc }: { arc: string[] }) {
+  const n = arc.length;
+  const W = 720, H = 150;
+  const pts = arc.map((_, i) => {
+    const x = 50 + (i * (W - 100)) / Math.max(1, n - 1);
+    // Hill: rise to climax (~65% across), then fall.
+    const t = n === 1 ? 0 : i / (n - 1);
+    const y = H - 22 - Math.sin(Math.min(1, t * 1.18) * Math.PI * 0.82) * (H - 58);
+    return { x, y };
+  });
+  const path = pts.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(" ");
+  return (
+    <section aria-label={`Plot arc: ${arc.join("; ")}`} className="qd-board-item mt-4" style={vars(0.35)}>
+      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: PURPLE }}>
+        Plot arc
+      </h4>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-[720px]" aria-hidden="true">
+        <SketchPath d={`M 24 ${H - 18} L ${W - 24} ${H - 18}`} delay={0.45} stroke={INK} width={2.6} len={700} dur={0.6} opacity={0.45} />
+        <SketchPath d={path} delay={0.6} stroke={PURPLE} width={4} len={900} dur={1.1} />
+        {pts.map((pt, i) => (
+          <circle key={i} cx={pt.x} cy={pt.y} r={i === Math.round((n - 1) * 0.62) ? 9 : 7}
+            fill={i === Math.round((n - 1) * 0.62) ? RED : "#fff"} stroke={PURPLE} strokeWidth={3}
+            className="qd-board-pop" style={vars(0.8 + i * 0.22)} />
+        ))}
+      </svg>
+      <ol className="grid gap-2" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+        {arc.map((stage, i) => {
+          const [head, ...rest] = stage.split(/:\s*/);
+          return (
+            <li key={i} className="min-w-0 text-center leading-snug">
+              <span className="block" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.02rem, 2.7vw, 1.3rem)", color: [BLUE, GREEN, RED, AMBER, PURPLE, INK][i % 6] }}>
+                {rest.length ? head : `Stage ${i + 1}`}
+              </span>
+              <span className="block" style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.8rem, 2.1vw, 0.94rem)", color: INK }}>
+                {rest.length ? rest.join(": ") : stage}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function cleanLessonExtras(board: Board) {
+  const lesson: any = board.lesson;
+  if (!lesson) return { subject: "", timeline: [] as string[], table: null as any, code: null as any };
+  const clean = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const timeline = (Array.isArray(lesson.timeline) ? lesson.timeline : [])
+    .map((t: unknown) => clean(t, 160)).filter(Boolean).slice(0, 7);
+  let table = null;
+  if (lesson.table?.headers?.length && lesson.table?.rows?.length) {
+    table = { title: clean(lesson.table.title, 70),
+      headers: lesson.table.headers.map((h: unknown) => clean(h, 40)).filter(Boolean).slice(0, 5),
+      rows: lesson.table.rows.map((row: unknown[]) => (Array.isArray(row) ? row : [])
+        .map((c) => clean(c, 60)).slice(0, 5)).filter((row: string[]) => row.some(Boolean)).slice(0, 9) };
+    if (!table.headers.length || !table.rows.length) table = null;
+  }
+  const code = lesson.code?.text
+    ? { language: clean(lesson.code.language, 30) || "code",
+        text: String(lesson.code.text).replace(/\r/g, "").slice(0, 1600),
+        note: clean(lesson.code.note, 300) }
+    : null;
+  return { subject: clean(lesson.subject, 48), timeline: timeline.length >= 2 ? timeline : [], table, code };
+}
+
+function LessonTimeline({ timeline }: { timeline: string[] }) {
+  return (
+    <section aria-label={`Timeline: ${timeline.join("; ")}`} className="qd-board-item mt-4" style={vars(0.35)}>
+      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: BLUE }}>
+        Timeline
+      </h4>
+      <ol className="relative ml-3 mt-3 space-y-3 pl-6" style={{ borderLeft: `3px solid ${BLUE}55` }}>
+        {timeline.map((entry, i) => {
+          const [head, ...rest] = entry.split(/:\s*| — | - /);
+          return (
+            <li key={i} className="relative leading-snug">
+              <span aria-hidden="true" className="absolute -left-[31px] top-[5px] h-3.5 w-3.5 rounded-full"
+                style={{ background: "#fff", border: `3px solid ${[BLUE, GREEN, AMBER, PURPLE, RED][i % 5]}` }} />
+              <span style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.15rem, 3vw, 1.4rem)", color: [BLUE, GREEN, AMBER, PURPLE, RED][i % 5] }}>
+                {rest.length ? head : ""}
+              </span>{" "}
+              <span style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.96rem, 2.55vw, 1.1rem)", color: INK }}>
+                <MathText text={rest.length ? rest.join(" — ") : entry} variant="inline" />
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function LessonTable({ table }: { table: { title: string; headers: string[]; rows: string[][] } }) {
+  return (
+    <section aria-label={table.title || "Table"} className="qd-board-item mt-4" style={vars(0.45)}>
+      {table.title && (
+        <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: GREEN }}>
+          {table.title}
+        </h4>
+      )}
+      <div className="mt-2 overflow-x-auto overscroll-x-contain rounded-[12px]" style={{ border: `2.5px solid ${GREEN}44` }}>
+        <table className="w-full border-collapse text-left" style={{ minWidth: "min(520px, 100%)" }}>
+          <thead>
+            <tr style={{ background: "rgba(46,125,79,.1)" }}>
+              {table.headers.map((h, i) => (
+                <th key={i} scope="col" className="px-3 py-2 leading-snug"
+                  style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.1rem, 2.9vw, 1.35rem)", color: "#1d5736", borderBottom: `2.5px solid ${GREEN}55` }}>
+                  <MathText text={h} variant="inline" />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row, i) => (
+              <tr key={i} style={{ background: i % 2 ? "rgba(30,42,58,.035)" : "transparent" }}>
+                {table.headers.map((_, j) => (
+                  <td key={j} className="px-3 py-2 align-top leading-snug"
+                    style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.94rem, 2.5vw, 1.08rem)", color: INK, borderTop: i ? "1.5px dashed rgba(30,42,58,.14)" : "none" }}>
+                    <MathText text={row[j] ?? ""} variant="inline" />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function LessonCode({ code }: { code: { language: string; text: string; note: string } }) {
+  const lines = code.text.split("\n").slice(0, 40);
+  return (
+    <section aria-label={`${code.language} code`} className="qd-board-item mt-4" style={vars(0.45)}>
+      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: INK }}>
+        Code · {code.language}
+      </h4>
+      <div className="mt-2 overflow-x-auto overscroll-x-contain rounded-[12px] px-4 py-3"
+        style={{ background: "#16202e", boxShadow: "inset 0 1px 0 rgba(255,255,255,.14), 0 6px 18px rgba(22,32,46,.35)" }}>
+        <pre className="leading-[1.55]" style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "clamp(0.82rem, 2.3vw, 0.95rem)", color: "#e8eef4" }}>
+          {lines.map((line, i) => {
+            const commentAt = line.search(/(\/\/|#(?!!))/);
+            const codePart = commentAt >= 0 ? line.slice(0, commentAt) : line;
+            const comment = commentAt >= 0 ? line.slice(commentAt) : "";
+            return (
+              <div key={i} className="flex gap-3 whitespace-pre">
+                <span aria-hidden="true" className="w-6 shrink-0 select-none text-right" style={{ color: "#7d8ea3" }}>{i + 1}</span>
+                <span>{codePart}<span style={{ color: "#8fd0a4" }}>{comment}</span>{" "}</span>
+              </div>
+            );
+          })}
+        </pre>
+      </div>
+      {code.note && (
+        <p className="mt-1.5 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.12rem, 3vw, 1.38rem)", color: BLUE }}>
+          {code.note}
+        </p>
+      )}
+    </section>
+  );
+}
+
+
+function EnglishBoard({ board }: { board: Board }) {
+  const english = cleanEnglish(board);
+  const markups = cleanEssayMarkup(board);
+  const [photoOk, setPhotoOk] = useState(true);
+  const extras = cleanLessonExtras(board);
+  const centerWork = board.lesson ? centerLines(board) : [];
+  const photos = ((board.photos ?? []).filter((ph) => ph?.url).length
+    ? (board.photos ?? []).filter((ph) => ph?.url)
+    : board.photo?.url ? [board.photo] : []).slice(0, board.lesson ? 2 : 1);
+  const photo = photos[0] ?? null;
+  if (!english && !markups.length) return null;
+  const exampleMeta = (label: string) =>
+    /wrong|✗/i.test(label) ? { ink: RED, bg: "rgba(192,57,43,.07)" }
+    : /correct|✓|better/i.test(label) ? { ink: GREEN, bg: "rgba(46,125,79,.07)" }
+    : /quote/i.test(label) ? { ink: PURPLE, bg: "rgba(122,79,163,.07)" }
+    : { ink: BLUE, bg: "rgba(43,94,167,.06)" };
+  return (
+    <div
+      tabIndex={0}
+      aria-label={`${english ? `${ENGLISH_KIND_LABEL[english.kind]} board: ${english.title}` : "Essay markup"}${markups.length ? `, plus ${markups.length} highlighted sentences` : ""}. Scroll for more.`}
+      className="relative z-[1] w-full overflow-y-auto overscroll-contain px-1 pr-2 text-left outline-none sm:px-3 sm:pr-4"
+      style={{ minHeight: "clamp(300px, 52svh, 540px)", maxHeight: "min(72svh, 760px)", scrollbarWidth: "thin" }}
+    >
+      <div className="mx-auto w-full max-w-[780px] pb-4 pt-2">
+        {english && (
+          <>
+            <div className="qd-board-item flex flex-wrap items-start justify-between gap-x-5 gap-y-3" style={vars(0.1)}>
+              <div className="min-w-0 flex-1">
+                <span className="rounded-full px-2.5 py-[3px] text-[11px] font-bold uppercase tracking-[0.08em]"
+                  style={{ background: "rgba(122,79,163,.12)", color: PURPLE, border: `1.5px solid ${PURPLE}55` }}>
+                  {extras.subject || ENGLISH_KIND_LABEL[english.kind]}
+                </span>
+                <h3 className="mt-1.5 leading-[1.05]" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.9rem, 5vw, 2.6rem)", color: INK, transform: "rotate(-0.6deg)" }}>
+                  {english.title}
+                </h3>
+                {english.subtitle && (
+                  <p className="mt-1 leading-snug" style={{ fontFamily: "Newsreader, Georgia, serif", fontStyle: "italic", fontSize: "clamp(0.98rem, 2.6vw, 1.13rem)", color: "#44536a" }}>
+                    <MathText text={english.subtitle} variant="inline" />
+                  </p>
+                )}
+              </div>
+              {photo && photoOk && (
+                <div className="flex shrink-0 gap-3">{photos.map((photo, photoIdx) => (
+                <figure key={photoIdx} className="relative w-[118px] shrink-0 sm:w-[142px]" style={{ transform: "rotate(1.6deg)" }}>
+                  <span aria-hidden="true" className="absolute -top-2 left-1/2 z-[1] h-5 w-16 -translate-x-1/2 rounded-[2px]"
+                    style={{ background: "rgba(245,222,130,.75)", boxShadow: "0 1px 3px rgba(0,0,0,.18)" }} />
+                  <div className="overflow-hidden rounded-[6px] bg-[#f7f3e8] p-1.5"
+                    style={{ boxShadow: "0 4px 14px rgba(30,42,58,.28)", border: "1px solid rgba(30,42,58,.14)" }}>
+                    <img src={photo.url} alt={photo.caption || "Author portrait"} loading="lazy"
+                      onError={() => setPhotoOk(false)}
+                      className="aspect-[4/3] w-full rounded-[3px] object-contain" />
+                  </div>
+                  <figcaption className="mt-1 text-center leading-tight">
+                    {photo.caption && (
+                      <span className="block" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "1.05rem", color: INK }}>
+                        {photo.caption}
+                      </span>
+                    )}
+                    <span className="block text-[10px] leading-tight" style={{ color: "#6b7686" }}>
+                      Photo: {photo.credit} · {photo.license} ·{" "}
+                      <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline">Wikimedia Commons</a>
+                    </span>
+                  </figcaption>
+                </figure>))}</div>
+              )}
+            </div>
+            {english.arc.length >= 3 && <PlotArc arc={english.arc} />}
+            {centerWork.length > 0 && (
+              <div className="qd-board-item mt-2" style={vars(0.3)}>
+                <Centerpiece lines={centerWork} plugs={board.plugs} />
+              </div>
+            )}
+            {board.lesson && board.graph && board.graph.xMax > board.graph.xMin && board.graph.yMax > board.graph.yMin && (
+              <div className="qd-board-item mt-2" style={vars(0.4)}>
+                <GraphPlot graph={board.graph} />
+              </div>
+            )}
+            {extras.timeline.length >= 2 && <LessonTimeline timeline={extras.timeline} />}
+            {extras.table && <LessonTable table={extras.table} />}
+            {extras.code && <LessonCode code={extras.code} />}
+            {english.sections.length > 0 && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {english.sections.map((sec, i) => {
+                  const ink = [PURPLE, BLUE, GREEN, AMBER, RED, INK][i % 6]!;
+                  return (
+                    <section key={i} aria-label={sec.label}
+                      className={`qd-board-item rounded-[14px] px-4 py-3 ${english.sections.length % 2 === 1 && i === english.sections.length - 1 ? "sm:col-span-2" : ""}`}
+                      style={{ border: `2.5px solid ${ink}44`, background: `${ink}0d`, ...vars(0.3 + i * 0.28) }}>
+                      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.35rem, 3.6vw, 1.7rem)", color: ink }}>
+                        {sec.label}
+                      </h4>
+                      <ul className="mt-2 space-y-1.5">
+                        {sec.items.map((item, j) => (
+                          <li key={j} className="flex items-baseline gap-2 leading-snug"
+                            style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.96rem, 2.55vw, 1.1rem)", color: INK }}>
+                            <span aria-hidden="true" className="shrink-0 font-bold" style={{ color: ink }}>–</span>
+                            <span><MathText text={item} variant="inline" /></span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+            {english.examples.length > 0 && (
+              <div className="mt-4 space-y-3">
+                {english.examples.map((ex, i) => {
+                  const meta = exampleMeta(ex.label);
+                  return (
+                    <article key={i} aria-label={`${ex.label}: ${ex.text}${ex.note ? ` ${ex.note}` : ""}`}
+                      className="qd-board-item rounded-[14px] px-4 py-3 sm:px-5"
+                      style={{ borderLeft: `5px solid ${meta.ink}`, background: meta.bg, ...vars(0.55 + i * 0.35) }}>
+                      <span className="rounded-full px-2.5 py-[3px] text-[11px] font-bold uppercase tracking-[0.08em]"
+                        style={{ background: "#ffffffb8", color: meta.ink, border: `1.5px solid ${meta.ink}55` }}>
+                        {ex.label}
+                      </span>
+                      <p className="mt-2 leading-[1.5]"
+                        style={{ fontFamily: "Newsreader, Georgia, serif", fontStyle: /quote|model/i.test(ex.label) ? "italic" : "normal", fontSize: "clamp(1rem, 2.7vw, 1.18rem)", color: INK }}>
+                        {/quote/i.test(ex.label)
+                          ? <>“<MathText text={ex.text.replace(/^["“]|["”]$/g, "")} variant="inline" />”</>
+                          : <MathText text={ex.text} variant="inline" />}
+                      </p>
+                      {ex.note && (
+                        <p className="mt-1.5 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.12rem, 3vw, 1.38rem)", color: meta.ink }}>
+                          <MathText text={ex.note} variant="inline" />
+                        </p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+        {markups.length > 0 && (
+          <div className={english ? "mt-5" : ""} style={english ? { borderTop: "2px dashed rgba(30,42,58,.18)" } : undefined}>
+            <EssayMarkupBoard board={board} embedded={!!english} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -2125,11 +2513,11 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
   // English writing board: highlighted essay markup + better
   // sentences + structure outline, scrollable inside the board.
   // No generic step drawings, no graph/portrait mixing.
-  if (cleanEssayMarkup(board).length) {
+  if (cleanEnglish(board) || cleanEssayMarkup(board).length) {
     return (
       <BoardFrame>
         <div key={boardKey} className="relative">
-          <EssayMarkupBoard board={board} />
+          <EnglishBoard board={board} />
         </div>
       </BoardFrame>
     );
