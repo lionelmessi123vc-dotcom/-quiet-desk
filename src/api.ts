@@ -5,8 +5,12 @@
 // the student's own device (no accounts yet), and Zion is reached through
 // the /api/chat serverless function, which calls Gemini server-side.
 
-export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark";
-/* Board = CENTERPIECE + step pictures. For school work, center holds
+export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark" | "athlete" | "scientist" | "leader" | "artist" | "soldier" | "landmark" | "dog" | "cat" | "bird" | "horse";
+/* Board mode: "steps" = process/working sequence; "portrait" = how a
+   person/place/animal/thing LOOKS (one large central appearance
+   drawing + feature captions, center = identifying facts). Absent on
+   older stored boards = steps.
+   Board = CENTERPIECE + step pictures. For school work, center holds
    2-6 short worked lines (real numbers/terms, e.g. "2x + 70 = 122" ->
    "2x = 52" -> "x = 26") written large in the middle of the board;
    steps = 3-6 supporting stages below it, each a drawing + a <=6-word
@@ -15,6 +19,7 @@ export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "ar
    diagrams mirrors steps[].diagram for backward compat. */
 export type BoardStep = { diagram: DiagramKind; caption: string };
 export type Board = {
+  mode?: "steps" | "portrait";
   title: string;
   diagram: DiagramKind;
   diagrams?: DiagramKind[];
