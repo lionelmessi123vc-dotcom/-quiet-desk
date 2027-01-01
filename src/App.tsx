@@ -4,7 +4,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fileToBase64, type ApiResponse } from "./api";
 import { Landscape } from "./landscape";
-import { Whiteboard, EmptyBoard, SketchingBoard, type Board } from "./whiteboard";
+import { Whiteboard, EmptyBoard, SketchingBoard, ChatDrawing, type Board } from "./whiteboard";
 
 type Mode = "work" | "chat";
 type Msg = ApiResponse<typeof api, "getConversation">["messages"][number];
@@ -2028,6 +2028,41 @@ export function App() {
   );
 }
 
+/* Chat Mode image card: the picture representing what Zion is
+   talking about, inside the bubble in a liquid-glass frame. Real
+   Wikimedia photo (with tiny credit) when there is one; photo load
+   error or no photo -> hand-drawn illustration on warm white. */
+function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const photo = image.photo?.url && !photoFailed ? image.photo : null;
+  if (!photo && !image.diagram) return null;
+  return (
+    <figure className="glass-lite qd-liquid mt-3 overflow-hidden rounded-[20px] p-2">
+      {photo ? (
+        <img src={photo.url} alt={image.caption || "Photo"} loading="lazy"
+          onError={() => setPhotoFailed(true)}
+          className="block max-h-72 w-full rounded-[14px] object-cover" />
+      ) : (
+        <div className="rounded-[14px] px-3 py-2"
+          style={{ background: "linear-gradient(158deg,#ffffff 0%,#fdfdf7 55%,#f4f4ea 100%)", boxShadow: "inset 0 2px 14px rgba(30,42,58,.14)" }}>
+          <ChatDrawing kind={image.diagram!} />
+        </div>
+      )}
+      {image.caption && (
+        <figcaption className="px-1.5 pb-0.5 pt-2 text-[13.5px] font-medium leading-snug text-[var(--text)]">
+          {image.caption}
+        </figcaption>
+      )}
+      {photo && (
+        <div className="px-1.5 pb-1 text-[11px] leading-snug opacity-70">
+          Photo: {photo.credit} · {photo.license} ·{" "}
+          <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Wikimedia Commons</a>
+        </div>
+      )}
+    </figure>
+  );
+}
+
 const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards }: { msg: Msg; showZion: boolean; onOpenCards: () => void }) {
   const [highlight, setHighlight] = useState(-1);
   if (msg.role === "user") {
@@ -2048,6 +2083,7 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards }
       <div className="min-w-0 max-w-[88%]">
         <div className="glass-lite rounded-[22px] rounded-bl-md px-4 py-3 text-[var(--text)]">
           <ZionText text={msg.text} highlight={highlight} />
+          {msg.chatImage && <ChatImageCard image={msg.chatImage} />}
           {msg.verifyHint && (
             <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[rgba(227,185,78,.2)] px-3.5 py-2.5 text-[13.5px] leading-snug text-[var(--text)]">
               <span className="mt-0.5 shrink-0 text-[#9a7414]"><Icon d={I.check} size={15} /></span>

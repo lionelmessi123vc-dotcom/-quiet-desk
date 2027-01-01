@@ -32,6 +32,11 @@ export type Board = {
   equation: string | null;
   photo?: BoardPhoto | null;
 };
+/* Chat Mode image: ONE picture representing what Zion is talking
+   about — free Wikimedia photo for a person/place/animal/object,
+   else a hand-drawn diagram kind for a concept. Null/absent for
+   small talk, Work Mode, and older stored messages. */
+export type ChatImage = { photo: BoardPhoto | null; diagram: DiagramKind | null; caption: string };
 export type Profile = { name: string; grade: string; subject: string; style: string; goal: string; onboarded: boolean };
 export type Settings = { theme: "auto" | "day" | "night"; focusMode: boolean; quietMode: boolean; showZion: boolean };
 export type Message = {
@@ -39,6 +44,7 @@ export type Message = {
   checkQuestion: string | null; verifyHint: string | null; topic: string | null;
   checkResult: "correct" | "partial" | "incorrect" | null;
   flashcardsSaved: number; imageUrl: string | null; createdAt: string;
+  chatImage?: ChatImage | null;
 };
 export type Flashcard = {
   id: number; front: string; back: string; topic: string; dueAt: string;
@@ -165,7 +171,7 @@ export const api = {
     const userMessage: Message = {
       id: s.nextId++, role: "user", text: args.text, board: null, checkQuestion: null,
       verifyHint: null, topic: null, checkResult: null, flashcardsSaved: 0,
-      imageUrl, createdAt: new Date().toISOString(),
+      imageUrl, createdAt: new Date().toISOString(), chatImage: null,
     };
     const history = conv.messages.slice(-20).map((m) => ({
       role: m.role, text: m.text, checkQuestion: m.checkQuestion, hasPhoto: !!m.imageUrl,
@@ -184,6 +190,13 @@ export const api = {
         topic: mode === "chat" ? null : (z.topic ?? board?.title ?? null),
         checkResult: mode === "chat" ? null : (z.checkResult ?? null),
         flashcardsSaved: 0, imageUrl: null, createdAt: new Date().toISOString(),
+        chatImage: mode === "chat" && z.chatImage && (z.chatImage.photo?.url || z.chatImage.diagram)
+          ? {
+              photo: z.chatImage.photo?.url ? z.chatImage.photo : null,
+              diagram: z.chatImage.diagram ?? null,
+              caption: String(z.chatImage.caption || ""),
+            }
+          : null,
       };
       if (mode === "work" && Array.isArray(z.flashcards) && z.flashcards.length) {
         zionMessage.flashcardsSaved = insertCards(s, z.flashcards.slice(0, 3), new Date(Date.now() + 3 * 3600_000));

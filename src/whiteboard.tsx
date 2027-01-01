@@ -1032,6 +1032,26 @@ function captionLines(caption: string, maxChars: number): string[] {
   return [words.slice(0, best).join(" "), words.slice(best).join(" ")];
 }
 
+/* Standalone hand-drawn illustration for Chat Mode image cards:
+   one marker drawing on its own, sketching in, sized to fit its
+   frame. Kinds with no dedicated drawing map to the closest one. */
+const CHAT_KIND_MAP: Record<string, IlloKind> = {
+  flow: "spark", cycle: "gear", compare: "scale", steps: "stairs", sprout: "plant",
+};
+export function ChatDrawing({ kind }: { kind: string }) {
+  const illo: IlloKind = (DIAGRAM_KINDS as string[]).includes(kind)
+    ? (kind as IlloKind)
+    : (CHAT_KIND_MAP[kind] ?? "bulb");
+  const half = ILLO_HALF_WIDTH[illo] ?? 88;
+  const s = Math.min(1.45, 196 / half);
+  return (
+    <svg viewBox="-212 -152 424 304" className="block h-auto w-full" role="img"
+      aria-label={`Hand-drawn illustration: ${kind}`}>
+      <Illustration kind={illo} x={0} y={0} s={s} delay={0.15} />
+    </svg>
+  );
+}
+
 function IllustrationRow({ board, baseDelay, compact = false }: { board: Board; baseDelay: number; compact?: boolean }) {
   const steps = pickSteps(board);
   const n = steps.length;

@@ -5,7 +5,12 @@
 //           steps[{diagram,caption}]} (center = 2-6 worked lines with
 //           real numbers/terms in the middle of the board for school
 //           work; step pictures + <=6-word captions support below),
-//           checkQuestion, verifyHint, topic, checkResult, flashcards[] } }
+//           checkQuestion, verifyHint, topic, checkResult, flashcards[],
+//           chatImage{photo|null,diagram|null,caption}|null } }
+// Chat Mode has no board, but when the topic has a clear visual
+// subject chatImage carries ONE representing image: a free Wikimedia
+// photo for a person/place/animal/object, else a hand-drawn diagram
+// kind for a concept. Null for small talk/feelings. Work Mode: null.
 
 const DIAGRAM_KINDS = ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe", "person", "signal", "vessel", "vesselopen", "heartpump", "lung", "muscle", "bone", "bulb", "gear", "target", "stairs", "shield", "spark", "athlete", "scientist", "leader", "artist", "soldier", "landmark", "dog", "cat", "bird", "horse"];
 const boardSchema = {
@@ -48,8 +53,17 @@ const zionSchema = {
     topic: { type: "STRING", nullable: true },
     checkResult: { type: "STRING", enum: ["correct", "partial", "incorrect"], nullable: true },
     flashcards: { type: "ARRAY", items: cardSchema },
+    chatImage: {
+      type: "OBJECT", nullable: true,
+      properties: {
+        photoQuery: { type: "STRING", nullable: true },
+        diagram: { type: "STRING", enum: DIAGRAM_KINDS, nullable: true },
+        caption: { type: "STRING" },
+      },
+      required: ["photoQuery", "diagram", "caption"],
+    },
   },
-  required: ["reply", "board", "checkQuestion", "verifyHint", "topic", "checkResult", "flashcards"],
+  required: ["reply", "board", "checkQuestion", "verifyHint", "topic", "checkResult", "flashcards", "chatImage"],
 };
 
 function zionSystem(mode, p, hasPhoto) {
@@ -86,11 +100,17 @@ CHAT MODE — JUST TALK
 - Friendly, curious, a little playful. No lesson structure, no quiz questions unless they ask.
 - If a study question comes up naturally, answer it simply and offer Work Mode if they want to go deeper.
 - board must be null. checkQuestion must be null. flashcards must be an empty list. topic must be null. checkResult must be null.
+- chatImage: ONE image representing what you're talking about, whenever the topic has a clear visual subject — even in Chat Mode, show don't just tell. Recognize what kind of ask it is:
+  * Asking about a specific person, place, animal, or object (who/what/where it is, what it looks like, tell me about X): chatImage.photoQuery = the EXACT name for a free real Wikimedia photo (e.g. "Marie Curie", "Eiffel Tower", "Red panda", no extra words), and chatImage.diagram = the closest matching drawing kind as a fallback if no photo is found ("scientist"/"athlete"/"leader"/"artist"/"soldier"/"person"/"landmark"/"dog"/"cat"/"bird"/"horse"/"fish" or the exact object kind).
+  * A concept, process, school problem, game, sport, or thing with no single real photo (photosynthesis, fractions, gravity, Clash Royale strategy, how blood flows): chatImage.photoQuery = null, chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard).
+  * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force a random/generic image onto a conversation that isn't about a thing.
+  * caption = one short line naming what's pictured (max 8 words, e.g. "Marie Curie in her laboratory", "A plant turning sunlight into food"). Never describe the image in your reply text; the caption does that.
 - Keep reply conversational and short: usually 100-180 words, full but warm, direct, no filler.`;
   }
   return `${base}
 
 WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
+- chatImage must be null in Work Mode (the whiteboard carries the pictures).
 - Be genuinely useful for ANYTHING they ask — school, games, sports, life. If they ask how to win/do something, tell them exactly how, with specifics. Guide homework with small steps instead of dumping the final answer; everything else, answer directly.
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
 - reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Give FULL info: usually 180-300 words (3-4 short paragraphs) so the student actually learns it — direct answer first, then why/how it works, a concrete example, and one interesting/useful detail. For a person, place, event, or thing they ask about: who/what, when, why they matter, key facts/numbers, and what happened next. Never leave them needing to ask again for basic info. Shorter only for a quick check/practice answer or small talk. Use real numbers/names. For school work the board's middle shows the worked lines (numbers/terms) with step pictures below, so your reply carries the explanation of WHY each line follows, plus a concrete example; do not just read the board lines back. Never describe the board drawing. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
@@ -253,9 +273,26 @@ function clampZion(z, mode) {
   const out = {
     reply: String(z?.reply || "I'm here. Tell me a little more.").slice(0, 2600),
     board: null, checkQuestion: null, verifyHint: z?.verifyHint ? String(z.verifyHint).slice(0, 240) : null,
-    topic: null, checkResult: null, flashcards: [],
+    topic: null, checkResult: null, flashcards: [], chatImage: null,
   };
-  if (mode !== "work") return out;
+  if (mode !== "work") {
+    // Chat Mode image: photo (looked up in handler) and/or diagram
+    // fallback. Neither usable -> null, reply still stands.
+    const ci = z?.chatImage;
+    if (ci && typeof ci === "object") {
+      const photoQuery = String(ci.photoQuery || "").trim().slice(0, 80) || null;
+      const diagram = DIAGRAM_KINDS.includes(ci.diagram) ? ci.diagram : null;
+      if (photoQuery || diagram) {
+        out.chatImage = {
+          photo: null, diagram,
+          caption: String(ci.caption || "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
+            .split(" ").filter(Boolean).slice(0, 10).join(" ").slice(0, 80),
+          photoQuery, // internal: handler resolves + deletes
+        };
+      }
+    }
+    return out;
+  }
   if (z?.board && (z.board.diagram || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length) || (Array.isArray(z.board.center) && z.board.center.length) || z.board.equation)) {
     const caption = (s) => String(s ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
       .split(" ").filter(Boolean).slice(0, 6).join(" ").slice(0, 60);
@@ -332,6 +369,14 @@ export default async function handler(req, res) {
       zion.board.photo = await portraitPhoto(zion.board.photoQuery);
     }
     if (zion.board) delete zion.board.photoQuery;
+    if (zion.chatImage?.photoQuery) {
+      zion.chatImage.photo = await portraitPhoto(zion.chatImage.photoQuery);
+    }
+    if (zion.chatImage) {
+      delete zion.chatImage.photoQuery;
+      // No photo and no drawing to fall back on: drop the card.
+      if (!zion.chatImage.photo && !zion.chatImage.diagram) zion.chatImage = null;
+    }
     return res.status(200).json({ zion });
   } catch (err) {
     console.error("quiet-desk chat error:", err?.message || err);
