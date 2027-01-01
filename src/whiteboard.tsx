@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import type { ApiResponse } from "./api";
 import type { api } from "./api";
 
@@ -1521,6 +1521,199 @@ function Centerpiece({ lines, plugs: givenPlugs }: { lines: string[]; plugs?: Pl
   );
 }
 
+/* Real plotted graph: the curve is SAMPLED from board.graph params
+   (mathematically accurate), drawn marker-style with axes, grid,
+   ticks and labeled key-point dots. Graphing boards show this large
+   in the center instead of generic step drawings. */
+type BoardGraphView = NonNullable<Board["graph"]>;
+
+function graphValue(g: BoardGraphView, x: number): number {
+  const { a, b, c, d, h, k } = g;
+  switch (g.type) {
+    case "linear": return a * x + b;
+    case "quadratic": return a * x * x + b * x + c;
+    case "cubic": return a * x ** 3 + b * x * x + c * x + d;
+    case "abs": return a * Math.abs(x - h) + k;
+    case "sqrt": return x >= h ? a * Math.sqrt(x - h) + k : NaN;
+    case "exp": return a * Math.pow(b || Math.E, x) + k;
+    case "log": return x > h ? a * (Math.log(x - h) / Math.log(b > 0 && b !== 1 ? b : 10)) + k : NaN;
+    case "sin": return a * Math.sin((b || 1) * (x - h)) + k;
+    case "cos": return a * Math.cos((b || 1) * (x - h)) + k;
+    case "tan": return a * Math.tan((b || 1) * (x - h)) + k;
+    case "reciprocal": return x !== h ? a / (x - h) + k : NaN;
+    default: return NaN;
+  }
+}
+
+function niceStep(span: number): number {
+  const raw = span / 8;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  return (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+}
+const tickFmt = (n: number) => {
+  const r = Math.round(n * 100) / 100;
+  return Object.is(r, -0) ? "0" : String(r);
+};
+
+function GraphPlot({ graph }: { graph: BoardGraphView }) {
+  const clipId = useId().replace(/[^A-Za-z0-9]/g, "");
+  const W = 800, H = 540;
+  const L = 72, R = 40, T = 36, B = 60;
+  const pw = W - L - R, ph = H - T - B;
+  const { xMin, xMax, yMin, yMax } = graph;
+  if (!(xMax > xMin) || !(yMax > yMin)) return null;
+  const px = (x: number) => L + ((x - xMin) / (xMax - xMin)) * pw;
+  const py = (y: number) => T + (1 - (y - yMin) / (yMax - yMin)) * ph;
+  const xStep = niceStep(xMax - xMin), yStep = niceStep(yMax - yMin);
+  const ticks = (min: number, max: number, step: number) => {
+    const out: number[] = [];
+    for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-6; v += step) out.push(Math.round(v * 1e6) / 1e6);
+    return out;
+  };
+  const xTicks = ticks(xMin, xMax, xStep), yTicks = ticks(yMin, yMax, yStep);
+  // Sample the function; break the path at discontinuities / far
+  // out-of-window values (tan, reciprocal, log asymptotes).
+  const segments: string[] = [];
+  let seg: string[] = [], segLen = 0, lastPt: [number, number] | null = null;
+  const yLo = yMin - (yMax - yMin) * 0.35, yHi = yMax + (yMax - yMin) * 0.35;
+  const flush = () => { if (seg.length > 1) segments.push(seg.join(" ")); seg = []; lastPt = null; };
+  if (graph.type !== "points") {
+    const N = 360;
+    for (let i = 0; i <= N; i++) {
+      const x = xMin + ((xMax - xMin) * i) / N;
+      const y = graphValue(graph, x);
+      if (!Number.isFinite(y) || y < yLo || y > yHi) { flush(); continue; }
+      const X = px(x), Y = py(y);
+      if (lastPt && Math.abs(Y - lastPt[1]) > ph * 0.9) flush();
+      if (lastPt) segLen += Math.hypot(X - lastPt[0], Y - lastPt[1]);
+      seg.push(`${seg.length ? "L" : "M"} ${X.toFixed(1)} ${Y.toFixed(1)}`);
+      lastPt = [X, Y];
+    }
+    flush();
+  }
+  const points = (graph.points ?? []).filter((p) =>
+    Number.isFinite(p?.x) && Number.isFinite(p?.y) &&
+    p.x >= xMin && p.x <= xMax && p.y >= yMin && p.y <= yMax).slice(0, 6);
+  const labelFor = (p: { x: number; y: number; label: string }) =>
+    p.label || `(${tickFmt(p.x)}, ${tickFmt(p.y)})`;
+  const asymptoteX = ["reciprocal", "log"].includes(graph.type) && graph.h > xMin && graph.h < xMax ? graph.h : null;
+  const asymptoteY = ["reciprocal", "exp"].includes(graph.type) && graph.k > yMin && graph.k < yMax ? graph.k : null;
+  const summary = `Plotted graph of ${graph.type} function, x from ${tickFmt(xMin)} to ${tickFmt(xMax)}, y from ${tickFmt(yMin)} to ${tickFmt(yMax)}${points.length ? `. Labeled points: ${points.map(labelFor).join("; ")}` : ""}`;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-[820px]" role="img" aria-label={summary}>
+      <defs>
+        <clipPath id={clipId}><rect x={L} y={T} width={pw} height={ph} /></clipPath>
+      </defs>
+      {/* grid */}
+      {xTicks.map((x) => (
+        <line key={`gx${x}`} x1={px(x)} y1={T} x2={px(x)} y2={T + ph}
+          stroke="#c9d4c9" strokeWidth="1.4" strokeDasharray="5 7" opacity="0.8" />
+      ))}
+      {yTicks.map((y) => (
+        <line key={`gy${y}`} x1={L} y1={py(y)} x2={L + pw} y2={py(y)}
+          stroke="#c9d4c9" strokeWidth="1.4" strokeDasharray="5 7" opacity="0.8" />
+      ))}
+      {/* asymptotes */}
+      {asymptoteX != null && (
+        <line x1={px(asymptoteX)} y1={T} x2={px(asymptoteX)} y2={T + ph}
+          stroke={RED} strokeWidth="2.4" strokeDasharray="9 8" opacity="0.65" className="qd-board-pop" style={vars(0.25)} />
+      )}
+      {asymptoteY != null && (
+        <line x1={L} y1={py(asymptoteY)} x2={L + pw} y2={py(asymptoteY)}
+          stroke={RED} strokeWidth="2.4" strokeDasharray="9 8" opacity="0.65" className="qd-board-pop" style={vars(0.25)} />
+      )}
+      {/* axes (through 0 when in window, else plot edge) */}
+      {(() => {
+        const axisY = yMin <= 0 && yMax >= 0 ? py(0) : T + ph;
+        const axisX = xMin <= 0 && xMax >= 0 ? px(0) : L;
+        return (
+          <g>
+            <SketchPath d={`M ${L - 8} ${axisY} L ${L + pw + 14} ${axisY}`} delay={0.1} stroke={INK} width={3.6} len={pw + 30} dur={0.55} />
+            <SketchPath d={`M ${L + pw + 2} ${axisY - 8} L ${L + pw + 16} ${axisY} L ${L + pw + 2} ${axisY + 8}`} delay={0.6} stroke={INK} width={3.6} len={40} dur={0.3} />
+            <SketchPath d={`M ${axisX} ${T + ph + 8} L ${axisX} ${T - 14}`} delay={0.18} stroke={INK} width={3.6} len={ph + 30} dur={0.55} />
+            <SketchPath d={`M ${axisX - 8} ${T - 2} L ${axisX} ${T - 16} L ${axisX + 8} ${T - 2}`} delay={0.68} stroke={INK} width={3.6} len={40} dur={0.3} />
+            <text x={L + pw + 18} y={axisY + 8} fontSize="30" fontWeight="700" fill={INK}
+              style={{ fontFamily: "Caveat, cursive" }} className="qd-board-pop">x</text>
+            <text x={axisX + 12} y={T - 12} fontSize="30" fontWeight="700" fill={INK}
+              style={{ fontFamily: "Caveat, cursive" }} className="qd-board-pop">y</text>
+          </g>
+        );
+      })()}
+      {/* tick marks + numbers */}
+      {xTicks.map((x) => (
+        <g key={`tx${x}`} className="qd-board-pop" style={vars(0.45)}>
+          <line x1={px(x)} y1={(yMin <= 0 && yMax >= 0 ? py(0) : T + ph) - 6}
+            x2={px(x)} y2={(yMin <= 0 && yMax >= 0 ? py(0) : T + ph) + 6} stroke={INK} strokeWidth="2.6" />
+          <text x={px(x)} y={T + ph + 34} textAnchor="middle" fontSize="23" fontWeight="700" fill={INK} opacity="0.78"
+            style={{ fontFamily: "Caveat, cursive" }}>{tickFmt(x)}</text>
+        </g>
+      ))}
+      {yTicks.map((y) => (
+        <g key={`ty${y}`} className="qd-board-pop" style={vars(0.5)}>
+          <line x1={(xMin <= 0 && xMax >= 0 ? px(0) : L) - 6} y1={py(y)}
+            x2={(xMin <= 0 && xMax >= 0 ? px(0) : L) + 6} y2={py(y)} stroke={INK} strokeWidth="2.6" />
+          <text x={L - 14} y={py(y) + 8} textAnchor="end" fontSize="23" fontWeight="700" fill={INK} opacity="0.78"
+            style={{ fontFamily: "Caveat, cursive" }}>{tickFmt(y)}</text>
+        </g>
+      ))}
+      {/* the curve, marker over a faint offset pass for hand-drawn feel */}
+      <g clipPath={`url(#${clipId})`}>
+        {segments.map((d, i) => (
+          <path key={`shadow${i}`} d={d} fill="none" stroke={BLUE} strokeWidth="7" strokeLinecap="round"
+            strokeLinejoin="round" opacity="0.14" transform="translate(2.5 3)" />
+        ))}
+        {segments.map((d, i) => (
+          <SketchPath key={`curve${i}`} d={d} delay={0.55 + i * 0.25} stroke={BLUE} width={5}
+            len={Math.max(300, Math.ceil(segLen))} dur={1.25} />
+        ))}
+      </g>
+      {/* labeled key points */}
+      {points.map((p, i) => {
+        const X = px(p.x), Y = py(p.y);
+        const label = labelFor(p);
+        const isVertex = /vertex|start|max|min/i.test(label);
+        const anchor = X > L + pw * 0.78 ? "end" : X < L + pw * 0.2 ? "start" : "middle";
+        const lx = anchor === "end" ? X - 14 : anchor === "start" ? X + 14 : X;
+        const ly = isVertex || Y > T + ph * 0.72 ? Y + 38 : Y - 20;
+        return (
+          <g key={`${p.x},${p.y},${i}`} className="qd-board-pop" style={vars(1.15 + i * 0.28)}>
+            <circle cx={X} cy={Y} r="11" fill="#ffffff" opacity="0.9" />
+            <circle cx={X} cy={Y} r="7.5" fill={isVertex ? GREEN : RED} stroke="#ffffff" strokeWidth="2.4" />
+            <text x={lx} y={Math.max(T + 24, Math.min(T + ph - 8, ly))} textAnchor={anchor}
+              fontSize="28" fontWeight="700" fill={isVertex ? GREEN : RED}
+              style={{ fontFamily: "Caveat, cursive", paintOrder: "stroke", stroke: "#fdfdf7", strokeWidth: 5 }}>
+              {label}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/* Compact worked lines above a graph: equation big, key points
+   smaller — support only, the plotted graph is the main event. */
+function GraphHeader({ lines }: { lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <div className="relative mx-auto flex w-full max-w-[760px] flex-col items-center px-2 pt-2 text-center"
+      role="img" aria-label={`Graph key lines: ${lines.join("; ")}`}>
+      {lines.slice(0, 4).map((line, i) => (
+        <div key={i} className="qd-board-item max-w-full leading-[1.2]"
+          style={{
+            fontFamily: "Caveat, cursive", fontWeight: 700,
+            fontSize: i === 0 ? "clamp(1.9rem, 5vw, 2.9rem)" : "clamp(1.25rem, 3.4vw, 1.8rem)",
+            color: i === 0 ? INK : CENTER_COLORS[i % CENTER_COLORS.length],
+            overflowWrap: "break-word", ...vars(0.12 + i * 0.3),
+          }}>
+          <MathText text={line} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* Portrait mode: HOW IT LOOKS, not a process. Identifying facts
    centered on top (name big, then dates/role, known-for), ONE large
    central appearance drawing, optional signature object/place drawn
@@ -1733,6 +1926,19 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
   const firstKind = (board.steps?.[0] as any)?.diagram ?? board.diagrams?.[0] ?? board.diagram;
   const isPortrait = board.mode === "portrait" ||
     (board.mode === undefined && (PORTRAIT_KINDS as string[]).includes(firstKind));
+  // Graphing board: large accurate plotted graph, compact key lines
+  // above, NO generic step drawings underneath.
+  if (!isPortrait && board.graph && board.graph.xMax > board.graph.xMin && board.graph.yMax > board.graph.yMin) {
+    return (
+      <BoardFrame>
+        <div key={boardKey} className="relative flex flex-col items-center justify-center gap-1 py-2"
+          style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
+          <GraphHeader lines={lines} />
+          <GraphPlot graph={board.graph} />
+        </div>
+      </BoardFrame>
+    );
+  }
   if (isPortrait) {
     return (
       <BoardFrame>

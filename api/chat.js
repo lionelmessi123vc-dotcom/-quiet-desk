@@ -6,6 +6,8 @@
 //           real numbers/terms in the middle of the board for school
 //           work; step pictures + <=6-word captions support below),
 //           checkQuestion, verifyHint, topic, checkResult, flashcards[],
+//           graph{type,a,b,c,d,h,k,points[{x,y,label}],xMin,xMax,
+//           yMin,yMax}|null (graphing questions: real plotted curve),
 //           chatImage{photo|null,photos[],diagram|null,caption}|null } }
 // Portrait boards and Chat Mode carry 1-4 free Wikimedia photos of
 // ONLY the subjects explicitly named/described (main subject first
@@ -55,8 +57,27 @@ const boardSchema = {
       },
     },
     photoQueries: photoQueriesSchema,
+    graph: {
+      type: "OBJECT", nullable: true,
+      properties: {
+        type: { type: "STRING", enum: ["quadratic", "linear", "cubic", "abs", "sqrt", "exp", "log", "sin", "cos", "tan", "reciprocal", "points"] },
+        a: { type: "NUMBER" }, b: { type: "NUMBER" }, c: { type: "NUMBER" },
+        d: { type: "NUMBER" }, h: { type: "NUMBER" }, k: { type: "NUMBER" },
+        points: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: { x: { type: "NUMBER" }, y: { type: "NUMBER" }, label: { type: "STRING" } },
+            required: ["x", "y", "label"],
+          },
+        },
+        xMin: { type: "NUMBER" }, xMax: { type: "NUMBER" },
+        yMin: { type: "NUMBER" }, yMax: { type: "NUMBER" },
+      },
+      required: ["type", "a", "b", "c", "d", "h", "k", "points", "xMin", "xMax", "yMin", "yMax"],
+    },
   },
-  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "plugs", "photoQueries"],
+  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "plugs", "photoQueries", "graph"],
 };
 const cardSchema = {
   type: "OBJECT",
@@ -146,10 +167,11 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
   * mode "portrait" when they ask WHO someone is or WHAT a person/place/animal/object looks like: board.center = 2-4 identifying fact lines (name; dates/role; known for; key fact). steps = 1-3 appearance drawings with visible-feature captions. board.photoQueries = 1-4 EXACT subjects explicitly named/described in your reply or the question, MAIN subject first and mandatory with exact full name/species (Wikipedia exact-title face). Fewer is correct when fewer subjects are mentioned — never pad. NEVER invent context: no habitat/mountain/forest/city/region/location unless that exact named place is explicitly mentioned; never a stadium unless reply names that specific stadium; never generic "Stadium"/"Trophy"/"Laboratory". If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Captions match the exact photo. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy.
   * mode "steps" for everything else: how something works, a process, math, science working, essay structure, strategy, how to do something. Steps mode is exactly as described below (center = worked lines, steps = 3-6 stage pictures in order with arrows/numbers).
   * Mixed question (who X is AND how their work/process works): pick the mode matching the main ask; if they mainly ask who/what it looks like, portrait, and explain the process in the reply words.
-- board.center — IN STEPS MODE, THE MIDDLE OF THE BOARD, REQUIRED FOR ALL SCHOOL WORK (in portrait mode use the identifying-facts center described above instead): an array of 2-6 SHORT lines (max 48 characters each, split longer working into more lines) written large and centered, carrying the actual numbers/terms from THIS question so a student can follow the working at a glance. Math: the equation solved line by line with real numbers, one move per line, final line = the answer (e.g. ["2x + 70 = 122", "2x = 122 - 70", "2x = 52", "x = 52/2", "x = 26"]). Science: the formula, then the numbers plugged in, then the result with units (e.g. ["F = ma", "F = 5 kg × 3 m/s²", "F = 15 N"]). Essays/writing: the centered outline with a short phrase each (e.g. ["Thesis: phones distract in class", "Evidence: study / example", "Analysis: why it matters", "Conclusion: restate + so what"]). History/social studies: a timeline or key terms with dates (e.g. ["1776 - Declaration signed", "1783 - Treaty of Paris", "1787 - Constitution written"]). Language/reading: the pattern, conjugation, or main-idea chain, one piece per line. Use proper math symbols (x², √( ), ±, π, ∠, °, ∫, ∑, ∞, →, ≠, ≤, ≥ — never x^2/sqrt/+/-), the student's own numbers/words, never generic placeholders. ONE move per line, centered line-by-line: split a long formula across lines instead of cramming (quadratic: ["x² - 5x + 6 = 0", "x = (-b ± √(b² - 4ac))/2a", "x = (5 ± √(25 - 24))/2", "x = (5 ± 1)/2", "x = 3 and x = 2"], with a/b/c shown once in plugs, not repeated as a center line) — a line that would run off the board is always split or shortened, denominator included, never truncated. Tables: pipe rows (["x | 0 | 1 | 2", "y | 1 | 3 | 5"]). Graphs/functions: center shows the equation + key points (intercepts, vertex, slope) and steps use "graph" (accurate axes/grid/ticks drawn); geometry steps use "triangle" with ∠/°/△ notation in center; fractions steps use "fraction". center is null ONLY for casual, game, sport, or life topics with no school working to show, and for pure small talk. Homework/practice problems: center shows the problem and the setup lines only, ending with a "Your turn: ..." line — never the final answer they are meant to find; worked examples and direct explanations go all the way to the answer.
+- board.center — IN STEPS MODE, THE MIDDLE OF THE BOARD, REQUIRED FOR ALL SCHOOL WORK (in portrait mode use the identifying-facts center described above instead): an array of 2-6 SHORT lines (max 48 characters each, split longer working into more lines) written large and centered, carrying the actual numbers/terms from THIS question so a student can follow the working at a glance. Math: the equation solved line by line with real numbers, one move per line, final line = the answer (e.g. ["2x + 70 = 122", "2x = 122 - 70", "2x = 52", "x = 52/2", "x = 26"]). Science: the formula, then the numbers plugged in, then the result with units (e.g. ["F = ma", "F = 5 kg × 3 m/s²", "F = 15 N"]). Essays/writing: the centered outline with a short phrase each (e.g. ["Thesis: phones distract in class", "Evidence: study / example", "Analysis: why it matters", "Conclusion: restate + so what"]). History/social studies: a timeline or key terms with dates (e.g. ["1776 - Declaration signed", "1783 - Treaty of Paris", "1787 - Constitution written"]). Language/reading: the pattern, conjugation, or main-idea chain, one piece per line. Use proper math symbols (x², √( ), ±, π, ∠, °, ∫, ∑, ∞, →, ≠, ≤, ≥ — never x^2/sqrt/+/-), the student's own numbers/words, never generic placeholders. ONE move per line, centered line-by-line: split a long formula across lines instead of cramming (quadratic: ["x² - 5x + 6 = 0", "x = (-b ± √(b² - 4ac))/2a", "x = (5 ± √(25 - 24))/2", "x = (5 ± 1)/2", "x = 3 and x = 2"], with a/b/c shown once in plugs, not repeated as a center line) — a line that would run off the board is always split or shortened, denominator included, never truncated. Tables: pipe rows (["x | 0 | 1 | 2", "y | 1 | 3 | 5"]). Geometry steps use "triangle" with ∠/°/△ notation in center; fractions steps use "fraction". GRAPHING questions follow the board.graph rule below — never tiny generic step drawings for a graph. center is null ONLY for casual, game, sport, or life topics with no school working to show, and for pure small talk. Homework/practice problems: center shows the problem and the setup lines only, ending with a "Your turn: ..." line — never the final answer they are meant to find; worked examples and direct explanations go all the way to the answer.
 - MATH/SCIENCE EXPLANATION — MAKE IT REALLY GOOD, NOT LONGER: for any math or science working, reply in this shape, one idea per sentence, plain words first: (1) name what we are finding and the move we will use ("We need the x values that make this zero, so we use the quadratic formula"); (2) for each board line, say WHY that move is allowed/needed, not just what you did ("b is -5, so -b flips to +5 — that sign flip is where most people slip"); (3) one common-mistake warning for THIS problem type, specific ("Watch out: b² means (-5)² = 25, not -25"); (4) what the final answer MEANS ("x = 3 and x = 2 are the two places the curve crosses zero"). Name every move (factor, substitute, isolate, divide both sides). Numbers in words match board numbers exactly. Cut any sentence that repeats a board line without adding why. This replaces generic detail for math — same total length, every sentence earns its place.
 - board.plugs — PLUG-IN ARROWS, SIMPLE, NO DUPLICATION: when center substitutes into a formula/rule, plugs = 2-3 short arrows showing where each piece goes, [{from, into}], ONE short assignment per plug — never combine two assignments into one plug, never a long label. E.g. quadratic [{"from":"a = 1","into":"2a"},{"from":"b = -5","into":"-b, b²"},{"from":"c = 6","into":"4ac"}]; product rule [{"from":"u = x³","into":"u·v'"},{"from":"v = sin(x)","into":"u'·v"}]; science F = ma [{"from":"m = 5","into":"m"},{"from":"a = 3","into":"a"}]. CRITICAL: the plug row already shows the assignments, so center must NOT also contain an assignments line repeating them (no "a = 1, b = -5, c = 6" or "u = x³, v = sin(x)" center line when plugs show them — showing the same assignments twice, once in the plug row and once as the next line, is a mistake). Center goes problem -> formula/rule -> substituted line -> ... -> answer (quadratic: ["x² - 5x + 6 = 0", "x = (-b ± √(b² - 4ac))/2a", "x = (5 ± √(25 - 24))/2", "x = (5 ± 1)/2", "x = 3 and x = 2"]). Keep it simple: fewer, cleaner arrows beat more. plugs is [] for everything else (essays, history, portrait, no substitution) — never invent arrows, never more than 3, from/into each max 3 words.
-- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode). caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
+- board.graph — REAL PLOTTED GRAPH, REQUIRED FOR GRAPHING: whenever the student asks to graph/plot/sketch a function or equation, or asks about a parabola/line/curve's shape, vertex, intercepts, asymptotes, domain/range from its graph, board.graph MUST be set and the app draws a large accurate plotted curve (axes, grid, ticks) from your params. A graphing answer with no graph, or with generic step pictures (scale, triangle, stairs...), is WRONG. Set steps = [], diagrams = ["graph"], diagram = "graph", plugs = [], photoQueries = [], and center = 2-4 SHORT lines only (the equation, then key points, e.g. ["f(x) = x² - 4x + 3", "vertex (2, -1)", "x-intercepts (1, 0), (3, 0)"]) — the graph is the main event, center supports above it. Params by type (unused numbers = 0): "linear" y = ax + b; "quadratic" y = ax² + bx + c; "cubic" y = ax³ + bx² + cx + d; "abs" y = a|x - h| + k; "sqrt" y = a√(x - h) + k; "exp" y = a·bˣ + k (b = base, e.g. 2); "log" y = a·log_b(x - h) + k (b = base, e.g. 10 or 2.718); "sin"/"cos"/"tan" y = a·f(b(x - h)) + k (b = frequency, angles in radians); "reciprocal" y = a/(x - h) + k; "points" = labeled points only (scatter/data), a=b=c=d=h=k=0. points = the EXACT key points to dot and label on the curve: vertex, x-intercepts, y-intercept, endpoints, asymptotes' key point, max/min — each {x, y, label} with label like "vertex (2, -1)" (max 6 points, coordinates exact decimals, never guessed). xMin/xMax/yMin/yMax = a window that shows the vertex/intercepts and the shape with a little margin (quadratic x²-4x+3: xMin -1, xMax 5, yMin -2, yMax 6). board.graph is null for every non-graphing board. Homework graphing: still plot the setup points they should find? No — if they must produce the graph themselves, plot only the given points/axes help and end center with "Your turn: plot it"; worked examples and direct "graph this" requests get the full curve with labeled key points.
+- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
 - After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer it at the end of your reply (that invitation + checkQuestion together are your follow-up — no extra follow-up question on top). When checkQuestion is null (small talk, encouragement, waiting on their practice answer is already a question), end reply with one conversational follow-up question instead, so every reply keeps the conversation going. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
@@ -496,7 +518,154 @@ function normalizeMath(t) {
 }
 const GENERIC_HINT = /textbook|class notes|formula sheet|formula layout|your notes|teacher'?s (?:sheet|notes)|check (?:the|your) (?:chapter|book|source)/i;
 
-function clampZion(z, mode) {
+/* Real plotted graph (graphing questions). Validate Gemini's params,
+   recompute exact key points for quadratic/linear/abs/sqrt so labels
+   can never disagree with the curve, and derive the graph from the
+   equation itself if Gemini forgets it (the QA bug: graphing board
+   with tiny generic scale/triangle drawings and no actual graph). */
+const GRAPH_TYPES = ["quadratic", "linear", "cubic", "abs", "sqrt", "exp", "log", "sin", "cos", "tan", "reciprocal", "points"];
+const gnum = (v, fallback = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(-1e6, Math.min(1e6, n)) : fallback;
+};
+const gfmt = (n) => {
+  const r = Math.round(n * 100) / 100;
+  return Object.is(r, -0) ? "0" : String(r);
+};
+function graphFn(g, x) {
+  const { a, b, c, d, h, k } = g;
+  switch (g.type) {
+    case "linear": return a * x + b;
+    case "quadratic": return a * x * x + b * x + c;
+    case "cubic": return a * x ** 3 + b * x * x + c * x + d;
+    case "abs": return a * Math.abs(x - h) + k;
+    case "sqrt": return x >= h ? a * Math.sqrt(x - h) + k : NaN;
+    case "exp": return a * Math.pow(b || Math.E, x) + k;
+    case "log": return x > h ? a * (Math.log(x - h) / Math.log(b > 0 && b !== 1 ? b : 10)) + k : NaN;
+    case "sin": return a * Math.sin((b || 1) * (x - h)) + k;
+    case "cos": return a * Math.cos((b || 1) * (x - h)) + k;
+    case "tan": return a * Math.tan((b || 1) * (x - h)) + k;
+    case "reciprocal": return x !== h ? a / (x - h) + k : NaN;
+    default: return NaN;
+  }
+}
+function computedGraphPoints(g) {
+  const pts = [];
+  const add = (x, y, label) => { if (Number.isFinite(x) && Number.isFinite(y)) pts.push({ x, y, label }); };
+  if (g.type === "quadratic" && g.a !== 0) {
+    const vx = -g.b / (2 * g.a), vy = graphFn(g, vx);
+    add(vx, vy, `vertex (${gfmt(vx)}, ${gfmt(vy)})`);
+    const disc = g.b * g.b - 4 * g.a * g.c;
+    if (disc > 1e-9) {
+      const r1 = (-g.b - Math.sqrt(disc)) / (2 * g.a);
+      const r2 = (-g.b + Math.sqrt(disc)) / (2 * g.a);
+      add(Math.min(r1, r2), 0, `(${gfmt(Math.min(r1, r2))}, 0)`);
+      add(Math.max(r1, r2), 0, `(${gfmt(Math.max(r1, r2))}, 0)`);
+    } else if (disc >= -1e-9) add(vx, 0, `(${gfmt(vx)}, 0)`);
+    add(0, g.c, `y-intercept (0, ${gfmt(g.c)})`);
+  } else if (g.type === "linear" && g.a !== 0) {
+    add(-g.b / g.a, 0, `x-intercept (${gfmt(-g.b / g.a)}, 0)`);
+    add(0, g.b, `y-intercept (0, ${gfmt(g.b)})`);
+  } else if (g.type === "abs") {
+    add(g.h, g.k, `vertex (${gfmt(g.h)}, ${gfmt(g.k)})`);
+    add(0, graphFn(g, 0), `y-intercept (0, ${gfmt(graphFn(g, 0))})`);
+  } else if (g.type === "sqrt") {
+    add(g.h, g.k, `start (${gfmt(g.h)}, ${gfmt(g.k)})`);
+  }
+  return pts;
+}
+function clampGraph(raw) {
+  if (!raw || typeof raw !== "object" || !GRAPH_TYPES.includes(raw.type)) return null;
+  const g = {
+    type: raw.type,
+    a: gnum(raw.a), b: gnum(raw.b), c: gnum(raw.c),
+    d: gnum(raw.d), h: gnum(raw.h), k: gnum(raw.k),
+    points: [], xMin: gnum(raw.xMin, -5), xMax: gnum(raw.xMax, 5),
+    yMin: gnum(raw.yMin, -5), yMax: gnum(raw.yMax, 5),
+  };
+  if (g.type !== "points" && g.a === 0 && !["linear", "quadratic", "cubic"].includes(g.type)) g.a = 1;
+  if ((g.type === "quadratic" || g.type === "cubic") && g.a === 0) return null;
+  const given = (Array.isArray(raw.points) ? raw.points : [])
+    .filter((p) => Number.isFinite(Number(p?.x)) && Number.isFinite(Number(p?.y)))
+    .map((p) => {
+      const x = gnum(p.x); let y = gnum(p.y);
+      // Snap dots onto the curve so a label never floats off it.
+      const fy = graphFn(g, x);
+      if (g.type !== "points" && Number.isFinite(fy) && Math.abs(fy - y) < 0.51) y = fy;
+      return { x, y, label: normalizeMath(String(p.label ?? "")).replace(/\s+/g, " ").trim().slice(0, 32) };
+    });
+  // Computed exact points first; Gemini's extras only if new coords.
+  const seen = new Set();
+  for (const p of [...computedGraphPoints(g), ...given]) {
+    const key = `${Math.round(p.x * 100)},${Math.round(p.y * 100)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    g.points.push(p);
+    if (g.points.length >= 6) break;
+  }
+  if (!(g.xMax > g.xMin)) { g.xMin = -5; g.xMax = 5; }
+  if (!(g.yMax > g.yMin)) { g.yMin = -5; g.yMax = 5; }
+  // Window must contain every labeled point, with margin.
+  for (const p of g.points) {
+    const mx = Math.max(0.6, (g.xMax - g.xMin) * 0.08);
+    const my = Math.max(0.6, (g.yMax - g.yMin) * 0.08);
+    if (p.x <= g.xMin) g.xMin = p.x - mx;
+    if (p.x >= g.xMax) g.xMax = p.x + mx;
+    if (p.y <= g.yMin) g.yMin = p.y - my;
+    if (p.y >= g.yMax) g.yMax = p.y + my;
+  }
+  return g;
+}
+/* Safety net: graphing ask + a parseable quadratic/linear equation
+   in the question or board lines -> build the graph ourselves. */
+function deriveGraph(userText, center, steps) {
+  const ask = String(userText || "");
+  const wantsGraph = /\b(graph|plot|sketch|draw)\b/i.test(ask) || /\bparabola\b/i.test(ask) ||
+    (steps || []).some((s) => s.diagram === "graph");
+  if (!wantsGraph) return null;
+  const coef = (s) => {
+    const t = String(s ?? "").replace(/\s+/g, "").replace(/−/g, "-");
+    if (t === "" || t === "+") return 1;
+    if (t === "-") return -1;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : NaN;
+  };
+  const sources = [ask, ...(center || [])];
+  for (const src of sources) {
+    const t = String(src).replace(/−/g, "-");
+    const q = t.match(/([+-]?\d*\.?\d*)\s*x\s*(?:²|\^2)(?:\s*([+-]\s*\d*\.?\d*)\s*x)?(?:\s*([+-]\s*\d+\.?\d*))?/);
+    if (q && coef(q[1]) !== 0 && Number.isFinite(coef(q[1]))) {
+      const a = coef(q[1]), b = q[2] ? coef(q[2]) : 0, c = q[3] ? coef(q[3]) : 0;
+      if (![a, b, c].every(Number.isFinite)) continue;
+      const vx = -b / (2 * a), vy = a * vx * vx + b * vx + c;
+      const disc = b * b - 4 * a * c;
+      const roots = disc > 0 ? [(-b - Math.sqrt(disc)) / (2 * a), (-b + Math.sqrt(disc)) / (2 * a)] : [vx];
+      const xs = [vx, 0, ...roots], ys = [vy, c, 0];
+      const xPad = Math.max(2, (Math.max(...xs) - Math.min(...xs)) * 0.45);
+      const yPad = Math.max(1.5, (Math.max(...ys) - Math.min(...ys)) * 0.35);
+      return clampGraph({
+        type: "quadratic", a, b, c, d: 0, h: 0, k: 0, points: [],
+        xMin: Math.min(...xs) - xPad, xMax: Math.max(...xs) + xPad,
+        yMin: Math.min(...ys) - yPad, yMax: Math.max(...ys) + yPad,
+      });
+    }
+  }
+  for (const src of sources) {
+    const t = String(src).replace(/−/g, "-");
+    if (/x\s*(?:²|\^2)/.test(t)) continue;
+    const l = t.match(/(?:f\(x\)|y)\s*=\s*([+-]?\d*\.?\d*)\s*x(?:\s*([+-]\s*\d+\.?\d*))?/);
+    if (l && Number.isFinite(coef(l[1]))) {
+      const a = coef(l[1]), b = l[2] ? coef(l[2]) : 0;
+      return clampGraph({
+        type: "linear", a, b, c: 0, d: 0, h: 0, k: 0, points: [],
+        xMin: -5, xMax: 5, yMin: Math.min(-5, b - 2), yMax: Math.max(5, b + 2),
+      });
+    }
+  }
+  return null;
+}
+
+function clampZion(z, mode, userText = "") {
   const out = {
     reply: normalizeMath(String(z?.reply || "I'm here. Tell me a little more.")).slice(0, 2600),
     board: null, checkQuestion: null,
@@ -523,7 +692,7 @@ function clampZion(z, mode) {
     }
     return out;
   }
-  if (z?.board && (z.board.diagram || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length) || (Array.isArray(z.board.center) && z.board.center.length) || z.board.equation)) {
+  if (z?.board && (z.board.diagram || z.board.graph || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length) || (Array.isArray(z.board.center) && z.board.center.length) || z.board.equation)) {
     const caption = (s) => String(s ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
       .split(" ").filter(Boolean).slice(0, 6).join(" ").slice(0, 60);
     const boardMode = z.board.mode === "portrait" ? "portrait" : "steps";
@@ -547,7 +716,7 @@ function clampZion(z, mode) {
     if (!center.length && z.board.equation) center = [normalizeMath(String(z.board.equation).trim()).slice(0, 110)].filter(Boolean);
     // Plug-in arrows: max 3, short labels only (a = 1 -> 2a), deduped.
     const plugSeen = new Set();
-    const plugs = boardMode === "steps" && Array.isArray(z.board.plugs)
+    let plugs = boardMode === "steps" && Array.isArray(z.board.plugs)
       ? z.board.plugs
           .map((pl) => ({
             from: normalizeMath(String(pl?.from ?? "").replace(/\s+/g, " ").trim()).slice(0, 32),
@@ -580,16 +749,39 @@ function clampZion(z, mode) {
       });
       if (dupIdx >= 0) center = center.filter((_, i) => i !== dupIdx);
     }
-    if (steps.length || center.length) out.board = {
+    // Graphing: real plotted curve replaces generic step drawings.
+    const graph = boardMode === "steps"
+      ? clampGraph(z.board.graph) || deriveGraph(userText, center, steps)
+      : null;
+    if (graph) {
+      steps = [];
+      plugs = [];
+      center = center.slice(0, 4);
+    }
+    if (steps.length || center.length || graph) out.board = {
       mode: boardMode,
       title: String(z.board.title || z.topic || steps[0]?.diagram || "Worked example").slice(0, 80),
-      diagram: steps[0]?.diagram || (DIAGRAM_KINDS.includes(z.board.diagram) ? z.board.diagram : "steps"),
-      diagrams: steps.map((s) => s.diagram), // backward compat
+      diagram: graph ? "graph" : steps[0]?.diagram || (DIAGRAM_KINDS.includes(z.board.diagram) ? z.board.diagram : "steps"),
+      diagrams: graph ? ["graph"] : steps.map((s) => s.diagram), // backward compat
       keyIdea: "", center: center.length ? center : null, steps, equation: null,
-      plugs,
+      plugs, graph,
       photo: null, photos: [],
       photoQueries: boardMode === "portrait" ? clampPhotoQueries(z.board.photoQueries, z.board.photoQuery, 6) : [],
     };
+  }
+  if (!out.board) {
+    // Graphing ask but Gemini sent no board at all: plot it anyway.
+    const graph = deriveGraph(userText, [], []);
+    if (graph) {
+      const eq = String(userText).match(/(?:f\(x\)|y)\s*=\s*[^.?\n]+/i)?.[0]?.trim();
+      out.board = {
+        mode: "steps", title: String(z?.topic || "Graph").slice(0, 80),
+        diagram: "graph", diagrams: ["graph"], keyIdea: "",
+        center: eq ? [normalizeMath(eq).slice(0, 110)] : null,
+        steps: [], equation: null, plugs: [], graph,
+        photo: null, photos: [], photoQueries: [],
+      };
+    }
   }
   out.checkQuestion = z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
   out.topic = z?.topic ? String(z.topic).slice(0, 80) : (out.board?.title ?? null);
@@ -631,7 +823,7 @@ export default async function handler(req, res) {
     }];
     if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.dataBase64 } });
     const z = await gemini({ system: zionSystem(mode, body.profile ?? {}, !!image), parts, schema: zionSchema });
-    const zion = clampZion(z, mode);
+    const zion = clampZion(z, mode, text);
     if (zion.board?.mode === "portrait") {
       // Main subject mandatory first; extras only if explicitly
       // mentioned. No invented context, no padding.

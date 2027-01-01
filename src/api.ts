@@ -28,9 +28,25 @@ export type BoardPhoto = { url: string; credit: string; license: string; sourceU
    (a = 1 into 2a). Max 3; absent on older stored boards, where the
    whiteboard derives them from an assignments line when it can. */
 export type BoardPlug = { from: string; into: string };
+/* Real plotted graph for graphing questions: the whiteboard samples
+   the function from these params and draws an accurate curve with
+   axes/grid/ticks + labeled key points (vertex/intercepts).
+   linear y=ax+b · quadratic y=ax²+bx+c · cubic y=ax³+bx²+cx+d ·
+   abs/sqrt y=a·f(x-h)+k · exp y=a·bˣ+k · log y=a·log_b(x-h)+k ·
+   sin/cos/tan y=a·f(b(x-h))+k · reciprocal y=a/(x-h)+k ·
+   points = labeled points only. Absent/null on non-graph boards. */
+export type BoardGraphType = "quadratic" | "linear" | "cubic" | "abs" | "sqrt" | "exp" | "log" | "sin" | "cos" | "tan" | "reciprocal" | "points";
+export type BoardGraphPoint = { x: number; y: number; label: string };
+export type BoardGraph = {
+  type: BoardGraphType;
+  a: number; b: number; c: number; d: number; h: number; k: number;
+  points: BoardGraphPoint[];
+  xMin: number; xMax: number; yMin: number; yMax: number;
+};
 export type Board = {
   mode?: "steps" | "portrait";
   plugs?: BoardPlug[] | null;
+  graph?: BoardGraph | null;
   title: string;
   diagram: DiagramKind;
   diagrams?: DiagramKind[];
