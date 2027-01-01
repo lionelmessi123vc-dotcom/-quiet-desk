@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Newsreader:wght@500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Newsreader:wght@500;600;700&display=swap");
 /* Fonts are self-hosted (latin subsets, OFL) so the headline never
    swaps/reflows mid-load the way the Google Fonts fetch did. */
 @import "tailwindcss";
@@ -181,7 +181,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 
 /* ---------- one-screen home: fluid in BOTH width and height ---------- */
 .qd-home {
-  gap: clamp(6px, 1.5svh, 16px);
+  gap: clamp(14px, 3svh, 28px);
   padding-block: clamp(2px, .8svh, 12px);
 }
 .qd-home > * { margin-top: 0 !important; }
@@ -363,7 +363,22 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
   animation: qd-board-wipe .85s cubic-bezier(.3,.7,.3,1) both;
 }
 
-.qd-word { display: inline-block; opacity: 0; animation: qd-rise-blur .85s cubic-bezier(.22,.8,.3,1) forwards; }
+.qd-word { position: relative; z-index: 0; display: inline-block; opacity: 0; animation: qd-rise-blur .85s cubic-bezier(.22,.8,.3,1) forwards; }
+.qd-word::before {
+  content: ""; position: absolute; z-index: -1;
+  left: -3%; right: -3%; bottom: 7%; height: 38%;
+  background: linear-gradient(92deg, rgba(255,193,7,0) 0%, rgba(255,213,79,.78) 14%, rgba(255,202,40,.68) 82%, rgba(255,193,7,.25) 100%);
+  border-radius: 45% 55% 52% 48% / 78% 72% 28% 22%;
+  box-shadow: 0 2px 14px rgba(255,193,7,.35);
+  transform: scaleX(0) rotate(-1.2deg); transform-origin: left center;
+  animation: qd-highlight-sweep 1.15s cubic-bezier(.22,.8,.3,1) forwards;
+  animation-delay: calc(var(--d, 0s) + .6s);
+}
+@keyframes qd-highlight-sweep {
+  from { transform: scaleX(0) rotate(-1.2deg); opacity: 0; }
+  18% { opacity: 1; }
+  to { transform: scaleX(1) rotate(-1.2deg); opacity: 1; }
+}
 .qd-fade-rise { animation: qd-fade-rise .55s cubic-bezier(.22,.8,.3,1) both; }
 .qd-draw-path {
   stroke-dasharray: var(--len, 600);
@@ -398,6 +413,7 @@ button, [role="button"], select, summary { min-height: 2.75rem; }
     transition-delay: 0ms !important;
   }
   .qd-word, .qd-board-item, .qd-board-pop { opacity: 1 !important; }
+  .qd-word::before { transform: scaleX(1) rotate(-1.2deg) !important; opacity: 1 !important; }
   .qd-draw-path { stroke-dashoffset: 0 !important; }
 }
 

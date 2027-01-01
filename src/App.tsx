@@ -1657,22 +1657,16 @@ export function App() {
           <ProgressView onBack={goHome} onCards={() => setView("cards")} onStudy={goHome} />
         ) : view === "home" ? (
           <main key={homeKey} className="qd-home flex min-h-0 flex-1 flex-col items-center justify-center text-center">
-            <p className="qd-home-eyebrow qd-scene-text qd-fade-rise text-[12px] font-semibold uppercase tracking-[0.32em] text-[var(--ink-on-scene)] opacity-90 sm:text-xs" style={{ animationDelay: ".05s" }}>
-              A little space to figure things out
-            </p>
             <h1
-              className="qd-home-title qd-headline-shadow mt-2 font-[family-name:var(--font-serif)] font-medium leading-[1.03] tracking-tight text-[var(--ink-on-scene)]"
-              style={{ fontSize: "clamp(1.9rem, min(10.5vw, 7.8svh), 4.6rem)" }}
+              className="qd-home-title qd-headline-shadow font-[family-name:var(--font-serif)] font-bold leading-[1.03] tracking-tight text-[var(--ink-on-scene)]"
+              style={{ fontSize: "clamp(2.1rem, min(11.5vw, 8.6svh), 5rem)" }}
             >
               {"What are you working on?".split(" ").map((w, i) => (
-                <span key={i} className="qd-word" style={{ animationDelay: `${0.12 + i * 0.11}s` }}>
+                <span key={i} className="qd-word" style={{ animationDelay: `${0.12 + i * 0.11}s`, ["--d" as string]: `${0.12 + i * 0.11}s` } as React.CSSProperties}>
                   {w}{i < 4 ? "\u00A0" : ""}
                 </span>
               ))}
             </h1>
-            <p className="qd-home-sub qd-scene-text qd-fade-rise mt-2 text-[var(--ink-on-scene)] opacity-90" style={{ animationDelay: ".62s" }}>
-              Big questions. Small steps. We're here for all of it.
-            </p>
 
             {/* mode cards */}
             <div data-tour="modes" className="qd-fade-rise mt-5 grid w-full max-w-[620px] shrink-0 grid-cols-2 gap-3 sm:gap-4" style={{ animationDelay: ".74s" }}>
@@ -1735,17 +1729,14 @@ export function App() {
               </div>
             )}
 
-            <div className="qd-home-footer qd-fade-rise mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2" style={{ animationDelay: "1.1s" }}>
-              <p className="qd-scene-text italic text-[var(--ink-on-scene)] opacity-85">
-                No pressure. Just progress, at your pace.
-              </p>
-              {(state.data?.cardsDue ?? 0) > 0 && (
+            {(state.data?.cardsDue ?? 0) > 0 && (
+              <div className="qd-fade-rise flex flex-wrap items-center justify-center" style={{ animationDelay: "1.1s" }}>
                 <button type="button" onClick={() => setView("cards")}
                   className="glass-lite inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]">
                   <Icon d={I.cards} size={16} /> {state.data?.cardsDue} {state.data?.cardsDue === 1 ? "flashcard" : "flashcards"} due
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </main>
         ) : (
           <main className="flex min-h-0 flex-1 flex-col pb-2">
@@ -2018,7 +2009,6 @@ export function App() {
             >
               <SproutMark size={20} /> Edit personalization
             </button>
-            <p className="mt-4 text-center text-[13px] italic text-[var(--dim)]">No pressure. Just progress, at your pace.</p>
           </div>
         </div>
       )}
