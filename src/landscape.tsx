@@ -37,32 +37,145 @@ export const Landscape = memo(function Landscape({ night, quiet }: { night: bool
           {/* DAY 60/40: color band in top ~40%, then falls to near-black */}
           <linearGradient id="qd-sky-sunset" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#10163c" />
-            <stop offset="11%" stopColor="#2a2260" />
+            <stop offset="2%" stopColor="#12173f" />
+            <stop offset="4%" stopColor="#181a47" />
+            <stop offset="6%" stopColor="#1f1d50" />
+            <stop offset="8%" stopColor="#252059" />
+            <stop offset="10%" stopColor="#29225f" />
+            <stop offset="12%" stopColor="#2c2260" />
+            <stop offset="14%" stopColor="#372461" />
+            <stop offset="16%" stopColor="#472762" />
+            <stop offset="18%" stopColor="#562963" />
             <stop offset="20%" stopColor="#5c2a63" />
+            <stop offset="22%" stopColor="#682c61" />
+            <stop offset="24%" stopColor="#82325c" />
+            <stop offset="26%" stopColor="#9c3857" />
             <stop offset="28%" stopColor="#a83a55" />
+            <stop offset="30%" stopColor="#b7424c" />
+            <stop offset="32%" stopColor="#d1523c" />
             <stop offset="34%" stopColor="#e05a33" />
-            <stop offset="39%" stopColor="#ff8a3d" />
-            <stop offset="43%" stopColor="#7a352f" />
+            <stop offset="36%" stopColor="#eb6b37" />
+            <stop offset="38%" stopColor="#fc853c" />
+            <stop offset="40%" stopColor="#ea7d3b" />
+            <stop offset="42%" stopColor="#8f4231" />
+            <stop offset="44%" stopColor="#75332e" />
+            <stop offset="46%" stopColor="#55262a" />
+            <stop offset="48%" stopColor="#2f1725" />
             <stop offset="50%" stopColor="#1c0f22" />
+            <stop offset="52%" stopColor="#1b0e21" />
+            <stop offset="54%" stopColor="#170d1e" />
+            <stop offset="56%" stopColor="#120a1a" />
+            <stop offset="58%" stopColor="#0d0816" />
+            <stop offset="60%" stopColor="#090713" />
             <stop offset="62%" stopColor="#080612" />
+            <stop offset="64%" stopColor="#080612" />
+            <stop offset="66%" stopColor="#080612" />
+            <stop offset="68%" stopColor="#080611" />
+            <stop offset="70%" stopColor="#070611" />
+            <stop offset="72%" stopColor="#070510" />
+            <stop offset="74%" stopColor="#070510" />
+            <stop offset="76%" stopColor="#06050f" />
+            <stop offset="78%" stopColor="#06040e" />
+            <stop offset="80%" stopColor="#05040d" />
+            <stop offset="82%" stopColor="#05040d" />
+            <stop offset="84%" stopColor="#04040c" />
+            <stop offset="86%" stopColor="#04030b" />
+            <stop offset="88%" stopColor="#03030a" />
+            <stop offset="90%" stopColor="#03030a" />
+            <stop offset="92%" stopColor="#030209" />
+            <stop offset="94%" stopColor="#020209" />
+            <stop offset="96%" stopColor="#020208" />
+            <stop offset="98%" stopColor="#020208" />
             <stop offset="100%" stopColor="#020208" />
           </linearGradient>
           <linearGradient id="qd-sky-night" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#01030c" />
+            <stop offset="2%" stopColor="#01030c" />
+            <stop offset="4%" stopColor="#01030d" />
+            <stop offset="6%" stopColor="#01040d" />
+            <stop offset="8%" stopColor="#02040e" />
+            <stop offset="10%" stopColor="#020510" />
+            <stop offset="12%" stopColor="#020511" />
+            <stop offset="14%" stopColor="#020613" />
+            <stop offset="16%" stopColor="#030714" />
+            <stop offset="18%" stopColor="#030716" />
+            <stop offset="20%" stopColor="#040818" />
+            <stop offset="22%" stopColor="#04091a" />
+            <stop offset="24%" stopColor="#04091c" />
+            <stop offset="26%" stopColor="#050a1d" />
+            <stop offset="28%" stopColor="#050b1f" />
+            <stop offset="30%" stopColor="#050b20" />
+            <stop offset="32%" stopColor="#050c22" />
+            <stop offset="34%" stopColor="#060c23" />
+            <stop offset="36%" stopColor="#060d23" />
+            <stop offset="38%" stopColor="#060d24" />
             <stop offset="40%" stopColor="#060d24" />
-            <stop offset="75%" stopColor="#0b1634" />
+            <stop offset="42%" stopColor="#060d24" />
+            <stop offset="44%" stopColor="#060d25" />
+            <stop offset="46%" stopColor="#060e25" />
+            <stop offset="48%" stopColor="#070e26" />
+            <stop offset="50%" stopColor="#070f27" />
+            <stop offset="52%" stopColor="#070f28" />
+            <stop offset="54%" stopColor="#08102a" />
+            <stop offset="56%" stopColor="#08112b" />
+            <stop offset="58%" stopColor="#09122c" />
+            <stop offset="60%" stopColor="#09122e" />
+            <stop offset="62%" stopColor="#09132f" />
+            <stop offset="64%" stopColor="#0a1430" />
+            <stop offset="66%" stopColor="#0a1531" />
+            <stop offset="68%" stopColor="#0a1532" />
+            <stop offset="70%" stopColor="#0b1633" />
+            <stop offset="72%" stopColor="#0b1634" />
+            <stop offset="74%" stopColor="#0b1634" />
+            <stop offset="76%" stopColor="#0b1634" />
+            <stop offset="78%" stopColor="#0b1533" />
+            <stop offset="80%" stopColor="#0a1531" />
+            <stop offset="82%" stopColor="#0a132f" />
+            <stop offset="84%" stopColor="#09122c" />
+            <stop offset="86%" stopColor="#091029" />
+            <stop offset="88%" stopColor="#080f26" />
+            <stop offset="90%" stopColor="#070d23" />
+            <stop offset="92%" stopColor="#060b20" />
+            <stop offset="94%" stopColor="#060a1e" />
+            <stop offset="96%" stopColor="#05091c" />
+            <stop offset="98%" stopColor="#05081a" />
             <stop offset="100%" stopColor="#05081a" />
           </linearGradient>
           <radialGradient id="qd-horizon-glow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#ffc46b" stopOpacity="0.9" />
-            <stop offset="34%" stopColor="#ff8a3d" stopOpacity="0.42" />
-            <stop offset="68%" stopColor="#e05a33" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#e05a33" stopOpacity="0" />
+            <stop offset="5%" stopColor="#ffc46b" stopOpacity="0.896" />
+            <stop offset="10%" stopColor="#ffc46b" stopOpacity="0.882" />
+            <stop offset="15%" stopColor="#ffc46b" stopOpacity="0.861" />
+            <stop offset="20%" stopColor="#ffc46b" stopOpacity="0.831" />
+            <stop offset="25%" stopColor="#ffc46b" stopOpacity="0.793" />
+            <stop offset="30%" stopColor="#ff8a3d" stopOpacity="0.748" />
+            <stop offset="35%" stopColor="#ff8a3d" stopOpacity="0.697" />
+            <stop offset="40%" stopColor="#ff8a3d" stopOpacity="0.641" />
+            <stop offset="45%" stopColor="#ff8a3d" stopOpacity="0.581" />
+            <stop offset="50%" stopColor="#ff8a3d" stopOpacity="0.517" />
+            <stop offset="55%" stopColor="#ff8a3d" stopOpacity="0.451" />
+            <stop offset="60%" stopColor="#ff8a3d" stopOpacity="0.385" />
+            <stop offset="65%" stopColor="#e05a33" stopOpacity="0.319" />
+            <stop offset="70%" stopColor="#e05a33" stopOpacity="0.254" />
+            <stop offset="75%" stopColor="#e05a33" stopOpacity="0.194" />
+            <stop offset="80%" stopColor="#e05a33" stopOpacity="0.137" />
+            <stop offset="85%" stopColor="#e05a33" stopOpacity="0.088" />
+            <stop offset="90%" stopColor="#e05a33" stopOpacity="0.046" />
+            <stop offset="95%" stopColor="#e05a33" stopOpacity="0.015" />
+            <stop offset="100%" stopColor="#e05a33" stopOpacity="0.0" />
           </radialGradient>
           <radialGradient id="qd-glow-shadow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#000000" stopOpacity="0.55" />
-            <stop offset="60%" stopColor="#000000" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+            <stop offset="10%" stopColor="#000000" stopOpacity="0.47" />
+            <stop offset="20%" stopColor="#000000" stopOpacity="0.394" />
+            <stop offset="30%" stopColor="#000000" stopOpacity="0.322" />
+            <stop offset="40%" stopColor="#000000" stopOpacity="0.256" />
+            <stop offset="50%" stopColor="#000000" stopOpacity="0.194" />
+            <stop offset="60%" stopColor="#000000" stopOpacity="0.139" />
+            <stop offset="70%" stopColor="#000000" stopOpacity="0.09" />
+            <stop offset="80%" stopColor="#000000" stopOpacity="0.049" />
+            <stop offset="90%" stopColor="#000000" stopOpacity="0.017" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.0" />
           </radialGradient>
           <linearGradient id="qd-glow-fall" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#ff8a3d" stopOpacity="0.34" />
@@ -95,6 +208,14 @@ export const Landscape = memo(function Landscape({ night, quiet }: { night: bool
             <stop offset="0%" stopColor="#000000" stopOpacity="0.42" />
             <stop offset="60%" stopColor="#000000" stopOpacity="0" />
           </radialGradient>
+          <linearGradient id="qd-ridge-shadow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#000000" stopOpacity="0.38" />
+            <stop offset="45%" stopColor="#000000" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+          </linearGradient>
+          <filter id="qd-soft-6" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="6" /></filter>
+          <filter id="qd-soft-14" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="14" /></filter>
+          <filter id="qd-dither"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" /><feColorMatrix type="saturate" values="0" /></filter>
         </defs>
 
         <rect width="1440" height="900" fill="url(#qd-sky-sunset)" />
@@ -149,25 +270,32 @@ export const Landscape = memo(function Landscape({ night, quiet }: { night: bool
         {/* layered dark ridges — the black 60%, each with rim light + cast shadow */}
         <g opacity={night ? 0 : 1} style={groundFade}>
           <path d="M0 452 C 260 408, 520 438, 780 452 C 1040 466, 1240 420, 1440 444 L1440 900 L0 900 Z" fill="url(#qd-ridge-far)" />
+          <path d="M0 452 C 260 408, 520 438, 780 452 C 1040 466, 1240 420, 1440 444" fill="none" stroke="#ff9a4d" strokeWidth="7" filter="url(#qd-soft-6)" opacity="0.33" />
           <path d="M0 452 C 260 408, 520 438, 780 452 C 1040 466, 1240 420, 1440 444" fill="none" stroke="#ff9a4d" strokeWidth="2.6" opacity="0.6" />
-          <path d="M0 470 C 260 428, 520 456, 780 470 C 1040 484, 1240 438, 1440 462 L1440 520 L0 520 Z" fill="#000000" opacity="0.34" />
+          <path d="M0 470 C 260 428, 520 456, 780 470 C 1040 484, 1240 438, 1440 462 L1440 640 L0 640 Z" fill="url(#qd-ridge-shadow)" />
           <path d="M0 600 C 300 552, 620 588, 920 602 C 1160 614, 1320 572, 1440 590 L1440 900 L0 900 Z" fill="url(#qd-ridge-mid)" />
+          <path d="M0 600 C 300 552, 620 588, 920 602 C 1160 614, 1320 572, 1440 590" fill="none" stroke="#e85d3d" strokeWidth="6" filter="url(#qd-soft-6)" opacity="0.19" />
           <path d="M0 600 C 300 552, 620 588, 920 602 C 1160 614, 1320 572, 1440 590" fill="none" stroke="#e85d3d" strokeWidth="2" opacity="0.34" />
-          <path d="M0 618 C 300 572, 620 606, 920 620 C 1160 632, 1320 590, 1440 608 L1440 676 L0 676 Z" fill="#000000" opacity="0.4" />
+          <path d="M0 618 C 300 572, 620 606, 920 620 C 1160 632, 1320 590, 1440 608 L1440 800 L0 800 Z" fill="url(#qd-ridge-shadow)" />
           <path d="M0 762 C 320 718, 680 752, 1000 766 C 1200 776, 1340 742, 1440 756 L1440 900 L0 900 Z" fill="url(#qd-ridge-near)" />
+          <path d="M0 762 C 320 718, 680 752, 1000 766 C 1200 776, 1340 742, 1440 756" fill="none" stroke="#a83a55" strokeWidth="5" filter="url(#qd-soft-6)" opacity="0.17" />
           <path d="M0 762 C 320 718, 680 752, 1000 766 C 1200 776, 1340 742, 1440 756" fill="none" stroke="#a83a55" strokeWidth="1.7" opacity="0.3" />
         </g>
         <g opacity={night ? 1 : 0} style={groundFade}>
           <path d="M0 452 C 260 408, 520 438, 780 452 C 1040 466, 1240 420, 1440 444 L1440 900 L0 900 Z" fill="url(#qd-ridge-night)" />
+          <path d="M0 452 C 260 408, 520 438, 780 452 C 1040 466, 1240 420, 1440 444" fill="none" stroke="#8fb0e8" strokeWidth="6" filter="url(#qd-soft-6)" opacity="0.14" />
           <path d="M0 452 C 260 408, 520 438, 780 452 C 1040 466, 1240 420, 1440 444" fill="none" stroke="#8fb0e8" strokeWidth="2.2" opacity="0.26" />
           <path d="M0 600 C 300 552, 620 588, 920 602 C 1160 614, 1320 572, 1440 590 L1440 900 L0 900 Z" fill="#04071a" opacity="0.94" />
+          <path d="M0 600 C 300 552, 620 588, 920 602 C 1160 614, 1320 572, 1440 590" fill="none" stroke="#5f7fc0" strokeWidth="5" filter="url(#qd-soft-6)" opacity="0.11" />
           <path d="M0 600 C 300 552, 620 588, 920 602 C 1160 614, 1320 572, 1440 590" fill="none" stroke="#5f7fc0" strokeWidth="1.8" opacity="0.2" />
           <path d="M0 762 C 320 718, 680 752, 1000 766 C 1200 776, 1340 742, 1440 756 L1440 900 L0 900 Z" fill="#010208" />
+          <path d="M0 762 C 320 718, 680 752, 1000 766 C 1200 776, 1340 742, 1440 756" fill="none" stroke="#3d548f" strokeWidth="5" filter="url(#qd-soft-6)" opacity="0.12" />
           <path d="M0 762 C 320 718, 680 752, 1000 766 C 1200 776, 1340 742, 1440 756" fill="none" stroke="#3d548f" strokeWidth="1.5" opacity="0.22" />
         </g>
 
         <rect width="1440" height="900" fill="url(#qd-top-shade)" />
         <rect width="1440" height="900" fill="url(#qd-vignette)" />
+        <rect width="1440" height="900" filter="url(#qd-dither)" opacity="0.05" />
       </svg>
       {/* grain + readability scrim (CSS only, no backdrop-filter) */}
       <div className="qd-grain absolute inset-0" />
