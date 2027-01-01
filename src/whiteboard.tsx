@@ -1048,7 +1048,7 @@ function Fraction({ top, bottom }: { top: string; bottom: string }) {
   };
   return (
     <span className="mx-[0.12em] inline-flex flex-col items-center align-middle leading-[1.15]"
-      style={{ fontSize: "0.78em", transform: "translateY(-0.08em)" }}>
+      style={{ fontSize: "0.86em", transform: "translateY(-0.08em)" }}>
       <span className="px-[0.35em]"><MathText text={strip(top)} /></span>
       <span className="w-full px-[0.35em] text-center" style={{ borderTop: "0.07em solid currentColor" }}>
         <MathText text={strip(bottom)} />
@@ -1101,13 +1101,32 @@ function preprocessMath(text: string): string {
   return t;
 }
 
-export function MathText({ text }: { text: string }) {
+/* Inline (prose) fractions stay on the line at full readable size —
+   (5 + 1)/2, 3/4 — never the tiny stacked board style. Stacked
+   fractions are display-only: board centerpiece, tables, facts. */
+function InlineFraction({ top, bottom }: { top: string; bottom: string }) {
+  const wrap = (part: string) => {
+    const t = part.trim();
+    const already = t.startsWith("(") && matchingParen(t, 0) === t.length - 1;
+    const needs = !already && /[+\-±×÷\s]/.test(t);
+    return (<>{needs && "("}<MathText text={t} variant="inline" />{needs && ")"}</>);
+  };
+  return (
+    <span className="whitespace-nowrap" style={{ fontSize: "1em" }}>
+      {wrap(top)}<span aria-hidden="true">/</span>{wrap(bottom)}
+    </span>
+  );
+}
+
+export function MathText({ text, variant = "display" }: { text: string; variant?: "display" | "inline" }) {
   const t = preprocessMath(String(text ?? ""));
   const frac = splitFraction(t);
   if (frac) {
-    return (<>{frac.before && <MathText text={frac.before} />}
-      <Fraction top={frac.top} bottom={frac.bottom} />
-      {frac.after && <MathText text={frac.after} />}</>);
+    return (<>{frac.before && <MathText text={frac.before} variant={variant} />}
+      {variant === "inline"
+        ? <InlineFraction top={frac.top} bottom={frac.bottom} />
+        : <Fraction top={frac.top} bottom={frac.bottom} />}
+      {frac.after && <MathText text={frac.after} variant={variant} />}</>);
   }
   const nodes: ReactNode[] = [];
   let buf = "";
@@ -1125,13 +1144,18 @@ export function MathText({ text }: { text: string }) {
       if (close > open) {
         const inner = t.slice(open + 1, close);
         const sym = root[1] === "cbrt" || root[1] === "∛" ? "∛" : "√";
-        push(<span className="whitespace-nowrap">{sym}<span style={{ borderTop: "0.07em solid currentColor", padding: "0 0.12em" }}><MathText text={inner} /></span></span>);
+        push(<span className="whitespace-nowrap">{sym}<span style={{ borderTop: "0.07em solid currentColor", padding: "0 0.12em" }}><MathText text={inner} variant={variant} /></span></span>);
         i = close + 1; continue;
       }
     }
     // \frac{a}{b}
     const fracCmd = rest.match(/^\\d?frac\{([^{}]*)\}\{([^{}]*)\}/);
-    if (fracCmd) { push(<Fraction top={fracCmd[1]!} bottom={fracCmd[2]!} />); i += fracCmd[0].length; continue; }
+    if (fracCmd) {
+      push(variant === "inline"
+        ? <InlineFraction top={fracCmd[1]!} bottom={fracCmd[2]!} />
+        : <Fraction top={fracCmd[1]!} bottom={fracCmd[2]!} />);
+      i += fracCmd[0].length; continue;
+    }
     // trig/log functions upright, incl. sin^2 / sin^-1 handled by ^ below
     const fn = rest.match(new RegExp(`^(${MATH_FUNCS.join("|")})(?![A-Za-z])`));
     if (fn && (i === 0 || !/[A-Za-z]/.test(t[i - 1]!))) {
@@ -1143,7 +1167,7 @@ export function MathText({ text }: { text: string }) {
     if (script && buf !== undefined && (i > 0)) {
       const content = script[2] ?? script[3] ?? script[4] ?? "";
       const Tag = script[1] === "^" ? "sup" : "sub";
-      push(<Tag style={{ fontSize: "0.62em", lineHeight: 0 }}><MathText text={content} /></Tag>);
+      push(<Tag style={{ fontSize: "0.62em", lineHeight: 0 }}><MathText text={content} variant={variant} /></Tag>);
       i += script[0].length; continue;
     }
     // bare exponent x2 / r2 / (x+1)2 / cm2 ; chemistry H2O / CO2 subscript
@@ -1312,7 +1336,60 @@ function centerLines(board: Board): string[] {
   return board.equation ? [String(board.equation).trim().slice(0, 110)].filter(Boolean) : [];
 }
 
-function Centerpiece({ lines }: { lines: string[] }) {
+/* Plug-in arrows: a few clean curved marker arrows showing where each
+   number goes (a = 1 -> 2a, b = -5 -> -b). Zion may send board.plugs;
+   when it doesn't, derive them from an assignments line (a = 1, b = -5,
+   c = 6) so the quadratic/science case always shows. Max 3, never
+   clutter: no assignments/formula, no arrows. */
+export type PlugIn = { from: string; into: string };
+
+function derivePlugs(lines: string[], given?: PlugIn[] | null): PlugIn[] {
+  const clean = (given ?? [])
+    .map((pl) => ({ from: String(pl?.from ?? "").trim().slice(0, 24), into: String(pl?.into ?? "").trim().slice(0, 24) }))
+    .filter((pl) => pl.from && pl.into)
+    .slice(0, 3);
+  if (clean.length) return clean;
+  const assignLine = lines.find((l) => (l.match(/[A-Za-z]\s*=\s*-?[\d.]+/g) ?? []).length >= 2);
+  if (!assignLine) return [];
+  const vars = [...assignLine.matchAll(/([A-Za-z])\s*=\s*(-?[\d.]+)/g)]
+    .map((m) => ({ v: m[1]!, val: m[2]! }));
+  const rest = lines.filter((l) => l !== assignLine).join(" ");
+  const names = new Set(vars.map((x) => x.v));
+  if (names.has("a") && names.has("b") && names.has("c") && /2a|4ac|-b|√/.test(rest)) {
+    const get = (v: string) => vars.find((x) => x.v === v)!;
+    return [
+      { from: `a = ${get("a").val}`, into: "2a" },
+      { from: `b = ${get("b").val}`, into: "-b, b²" },
+      { from: `c = ${get("c").val}`, into: "4ac" },
+    ];
+  }
+  return vars
+    .filter(({ v }) => new RegExp(`(^|[^A-Za-z])${v}([^A-Za-z]|$)`).test(rest))
+    .slice(0, 3)
+    .map(({ v, val }) => ({ from: `${v} = ${val}`, into: v }));
+}
+
+function PlugArrows({ plugs, delay }: { plugs: PlugIn[]; delay: number }) {
+  if (!plugs.length) return null;
+  const colors = [BLUE, PURPLE, GREEN];
+  return (
+    <div aria-hidden="true" className="flex max-w-full flex-wrap items-center justify-center gap-x-5 gap-y-0.5 px-2 py-0.5">
+      {plugs.map((pl, i) => (
+        <span key={i} className="qd-board-pop inline-flex items-center gap-1 whitespace-nowrap"
+          style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.05rem, 3.4vw, 1.45rem)", color: colors[i % 3], ...vars(delay + i * 0.18) }}>
+          <MathText text={pl.from} />
+          <svg viewBox="0 0 44 22" className="w-9 shrink-0 sm:w-11" aria-hidden="true">
+            <SketchPath d="M 3 5 Q 22 20, 38 12" delay={delay + i * 0.18} stroke={colors[i % 3]} width={3.4} len={60} dur={0.45} />
+            <SketchPath d="M 30 6 L 39 12 L 30 17" delay={delay + i * 0.18 + 0.35} stroke={colors[i % 3]} width={3.4} len={30} dur={0.3} />
+          </svg>
+          <MathText text={pl.into} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Centerpiece({ lines, plugs: givenPlugs }: { lines: string[]; plugs?: PlugIn[] | null }) {
   // Pipe rows = a real table (x | 0 | 1 | 2 / y | 1 | 3 | 5).
   const isTable = lines.filter((l) => l.includes("|")).length >= 2;
   if (isTable) {
@@ -1342,9 +1419,15 @@ function Centerpiece({ lines }: { lines: string[] }) {
       </div>
     );
   }
+  const plugs = derivePlugs(lines, givenPlugs);
+  // Arrows sit under the assignments line (a = 1, b = -5, c = 6),
+  // pointing into the formula/substitution line below it; with no
+  // assignments line they sit under the formula (first) line.
+  const assignIdx = lines.findIndex((l) => (l.match(/[A-Za-z]\s*=\s*-?[\d.]+/g) ?? []).length >= 2);
+  const plugAfter = plugs.length ? Math.min(assignIdx >= 0 ? assignIdx : 0, lines.length - 2) : -1;
   return (
     <div className="relative mx-auto flex w-full max-w-[760px] flex-col items-center px-2 pt-3 text-center"
-      role="img" aria-label={`Worked lines: ${lines.join("; ")}`}>
+      role="img" aria-label={`Worked lines: ${lines.join("; ")}${plugs.length ? `. Plug in: ${plugs.map((pl) => `${pl.from} into ${pl.into}`).join(", ")}` : ""}`}>
       {lines.map((line, i) => {
         const last = i === lines.length - 1 && lines.length > 1;
         const delay = 0.15 + i * 0.55;
@@ -1356,11 +1439,11 @@ function Centerpiece({ lines }: { lines: string[] }) {
         const size = `clamp(1.15rem, ${(rem * 1.55).toFixed(2)}vw, ${rem.toFixed(2)}rem)`;
         return (
           <div key={i} className="flex w-full flex-col items-center">
-            {i > 0 && (
-              <div aria-hidden="true" className="qd-board-pop -my-1 leading-none"
-                style={{ color: AMBER, fontSize: "1.15rem", fontFamily: "Caveat, cursive", fontWeight: 700, ...vars(delay - 0.18) }}>
-                ↓
-              </div>
+            {i > 0 && i - 1 !== plugAfter && (
+              <svg aria-hidden="true" viewBox="0 0 24 26" className="-my-0.5 w-4">
+                <SketchPath d="M 7 3 Q 16 12, 12 21" delay={delay - 0.18} stroke={AMBER} width={3.2} len={34} dur={0.4} />
+                <SketchPath d="M 5 16 L 12 22 L 18 15" delay={delay + 0.14} stroke={AMBER} width={3.2} len={24} dur={0.3} />
+              </svg>
             )}
             <div className="qd-board-item max-w-full leading-[1.18]"
               style={{
@@ -1383,6 +1466,7 @@ function Centerpiece({ lines }: { lines: string[] }) {
                 ) : <MathText text={line} />}
               </span>
             </div>
+            {i === plugAfter && <PlugArrows plugs={plugs} delay={delay + 0.3} />}
           </div>
         );
       })}
@@ -1633,7 +1717,7 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
     <BoardFrame>
       <div key={boardKey} className="relative flex flex-col items-center justify-center gap-1 py-2"
         style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
-        <Centerpiece lines={lines} />
+        <Centerpiece lines={lines} plugs={board.plugs} />
         {hasSteps && pickSteps(board).some((st) => st.caption) && (
           <IllustrationRow board={board} compact baseDelay={0.35 + lines.length * 0.55} />
         )}

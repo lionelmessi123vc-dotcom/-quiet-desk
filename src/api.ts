@@ -24,8 +24,13 @@ export type BoardStep = { diagram: DiagramKind; caption: string };
    credit/license under it. photo = photos[0] for backward compat
    with older stored boards/messages that only carry one. */
 export type BoardPhoto = { url: string; credit: string; license: string; sourceUrl: string; caption?: string };
+/* Plug-in arrows on the board: where each number goes in the formula
+   (a = 1 into 2a). Max 3; absent on older stored boards, where the
+   whiteboard derives them from an assignments line when it can. */
+export type BoardPlug = { from: string; into: string };
 export type Board = {
   mode?: "steps" | "portrait";
+  plugs?: BoardPlug[] | null;
   title: string;
   diagram: DiagramKind;
   diagrams?: DiagramKind[];
