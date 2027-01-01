@@ -1343,10 +1343,20 @@ function centerLines(board: Board): string[] {
    clutter: no assignments/formula, no arrows. */
 export type PlugIn = { from: string; into: string };
 
+const normPlugText = (s: string) => s.toLowerCase().replace(/\s+/g, "");
+
 function derivePlugs(lines: string[], given?: PlugIn[] | null): PlugIn[] {
+  const seen = new Set<string>();
   const clean = (given ?? [])
-    .map((pl) => ({ from: String(pl?.from ?? "").trim().slice(0, 24), into: String(pl?.into ?? "").trim().slice(0, 24) }))
-    .filter((pl) => pl.from && pl.into)
+    .map((pl) => ({ from: String(pl?.from ?? "").trim().slice(0, 32), into: String(pl?.into ?? "").trim().slice(0, 32) }))
+    .filter((pl) => {
+      if (!pl.from || !pl.into) return false;
+      if (normPlugText(pl.from) === normPlugText(pl.into)) return false;
+      const key = `${normPlugText(pl.from)}→${normPlugText(pl.into)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .slice(0, 3);
   if (clean.length) return clean;
   const assignLine = lines.find((l) => (l.match(/[A-Za-z]\s*=\s*-?[\d.]+/g) ?? []).length >= 2);
@@ -1369,16 +1379,50 @@ function derivePlugs(lines: string[], given?: PlugIn[] | null): PlugIn[] {
     .map(({ v, val }) => ({ from: `${v} = ${val}`, into: v }));
 }
 
+/* If the plug row already shows the assignments (u = x³, v = sin(x)
+   -> u·v' + u'·v), the same assignments must not repeat as the next
+   center line. Returns the display lines plus where the plug row
+   sits (index of the line it follows; -1 = above the first line). */
+function dedupePlugLine(lines: string[], plugs: PlugIn[]): { display: string[]; plugAfter: number } {
+  if (!plugs.length || lines.length < 3) {
+    const assignIdx = lines.findIndex((l) => (l.match(/[A-Za-z]\s*=/g) ?? []).length >= 2);
+    return { display: lines, plugAfter: plugs.length ? Math.min(assignIdx >= 0 ? assignIdx : 0, lines.length - 2) : -1 };
+  }
+  const fromsNorm = plugs.map((pl) => normPlugText(pl.from));
+  const fromsJoined = fromsNorm.join(";");
+  const dupIdx = lines.findIndex((line, i) => {
+    if (i === lines.length - 1) return false; // never drop the answer
+    const lineNorm = normPlugText(line);
+    if (fromsJoined.includes(lineNorm)) return true;
+    if (fromsNorm.some((f) => f.length >= 5 && lineNorm.includes(f))) return true;
+    // Assignments line whose every variable is shown in the plugs
+    // (a = 1, b = -5, c = 6 with plugs a = 1 / b = -5 / c = 6).
+    const vars = [...line.matchAll(/(?:^|[,;]\s*)([A-Za-z])\s*=/g)].map((m) => m[1]!);
+    return vars.length >= 2 && vars.every((v) =>
+      plugs.some((pl) => new RegExp(`(?:^|[,;])\\s*${v}\\s*=`).test(pl.from)));
+  });
+  if (dupIdx < 0) {
+    const assignIdx = lines.findIndex((l) => (l.match(/[A-Za-z]\s*=/g) ?? []).length >= 2);
+    return { display: lines, plugAfter: Math.min(assignIdx >= 0 ? assignIdx : 0, lines.length - 2) };
+  }
+  const display = lines.filter((_, i) => i !== dupIdx);
+  return { display, plugAfter: Math.min(dupIdx - 1, display.length - 2) };
+}
+
 function PlugArrows({ plugs, delay }: { plugs: PlugIn[]; delay: number }) {
   if (!plugs.length) return null;
   const colors = [BLUE, PURPLE, GREEN];
+  // Long labels (u = x³, v = sin(x) -> u·v' + u'·v) stack one per
+  // row with breathing room instead of squeezing side by side.
+  const stacked = plugs.some((pl) => pl.from.length + pl.into.length > 20);
   return (
-    <div aria-hidden="true" className="flex max-w-full flex-wrap items-center justify-center gap-x-5 gap-y-0.5 px-2 py-0.5">
+    <div aria-hidden="true"
+      className={`my-2 flex max-w-full items-center justify-center px-3 py-1.5 ${stacked ? "flex-col gap-y-2.5" : "flex-wrap gap-x-8 gap-y-2.5"}`}>
       {plugs.map((pl, i) => (
-        <span key={i} className="qd-board-pop inline-flex items-center gap-1 whitespace-nowrap"
-          style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.05rem, 3.4vw, 1.45rem)", color: colors[i % 3], ...vars(delay + i * 0.18) }}>
+        <span key={i} className="qd-board-pop inline-flex max-w-full items-center gap-1.5 whitespace-nowrap"
+          style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.15rem, 3.6vw, 1.55rem)", lineHeight: 1.25, color: colors[i % 3], ...vars(delay + i * 0.18) }}>
           <MathText text={pl.from} />
-          <svg viewBox="0 0 44 22" className="w-9 shrink-0 sm:w-11" aria-hidden="true">
+          <svg viewBox="0 0 44 22" className="w-10 shrink-0 sm:w-12" aria-hidden="true">
             <SketchPath d="M 3 5 Q 22 20, 38 12" delay={delay + i * 0.18} stroke={colors[i % 3]} width={3.4} len={60} dur={0.45} />
             <SketchPath d="M 30 6 L 39 12 L 30 17" delay={delay + i * 0.18 + 0.35} stroke={colors[i % 3]} width={3.4} len={30} dur={0.3} />
           </svg>
@@ -1420,25 +1464,24 @@ function Centerpiece({ lines, plugs: givenPlugs }: { lines: string[]; plugs?: Pl
     );
   }
   const plugs = derivePlugs(lines, givenPlugs);
-  // Arrows sit under the assignments line (a = 1, b = -5, c = 6),
-  // pointing into the formula/substitution line below it; with no
-  // assignments line they sit under the formula (first) line.
-  const assignIdx = lines.findIndex((l) => (l.match(/[A-Za-z]\s*=\s*-?[\d.]+/g) ?? []).length >= 2);
-  const plugAfter = plugs.length ? Math.min(assignIdx >= 0 ? assignIdx : 0, lines.length - 2) : -1;
+  // Plug row shows the assignments, so a center line repeating those
+  // same assignments is dropped (AP bug: u = x³, v = sin(x) twice).
+  const { display, plugAfter } = dedupePlugLine(lines, plugs);
   return (
-    <div className="relative mx-auto flex w-full max-w-[760px] flex-col items-center px-2 pt-3 text-center"
-      role="img" aria-label={`Worked lines: ${lines.join("; ")}${plugs.length ? `. Plug in: ${plugs.map((pl) => `${pl.from} into ${pl.into}`).join(", ")}` : ""}`}>
-      {lines.map((line, i) => {
-        const last = i === lines.length - 1 && lines.length > 1;
+    <div className="relative mx-auto flex w-full max-w-[760px] flex-col items-center px-2 pt-4 text-center"
+      role="img" aria-label={`Worked lines: ${display.join("; ")}${plugs.length ? `. Plug in: ${plugs.map((pl) => `${pl.from} into ${pl.into}`).join(", ")}` : ""}`}>
+      {plugAfter < 0 && plugs.length > 0 && <PlugArrows plugs={plugs} delay={0.3} />}
+      {display.map((line, i) => {
+        const last = i === display.length - 1 && display.length > 1;
         const delay = 0.15 + i * 0.55;
         // Auto-shrink per line by length + line count; wrap as backstop.
         // A long formula shrinks/wraps inside the board, never cut off.
         const len = line.length;
-        const base = lines.length <= 3 ? 3.4 : lines.length <= 4 ? 3.0 : 2.6;
+        const base = display.length <= 3 ? 3.4 : display.length <= 4 ? 3.0 : 2.6;
         const rem = Math.max(1.25, Math.min(base, base * (len <= 20 ? 1 : len <= 30 ? 0.82 : len <= 42 ? 0.68 : len <= 58 ? 0.56 : 0.46)));
         const size = `clamp(1.15rem, ${(rem * 1.55).toFixed(2)}vw, ${rem.toFixed(2)}rem)`;
         return (
-          <div key={i} className="flex w-full flex-col items-center">
+          <div key={i} className="flex w-full flex-col items-center py-0.5">
             {i > 0 && i - 1 !== plugAfter && (
               <svg aria-hidden="true" viewBox="0 0 24 26" className="-my-0.5 w-4">
                 <SketchPath d="M 7 3 Q 16 12, 12 21" delay={delay - 0.18} stroke={AMBER} width={3.2} len={34} dur={0.4} />
@@ -1471,7 +1514,7 @@ function Centerpiece({ lines, plugs: givenPlugs }: { lines: string[]; plugs?: Pl
         );
       })}
       <svg viewBox="0 0 320 14" className="mt-2 w-[min(52%,320px)]" aria-hidden="true">
-        <SketchPath d="M 6 8 Q 80 2, 160 8 Q 240 13, 314 5" delay={0.15 + lines.length * 0.55}
+        <SketchPath d="M 6 8 Q 80 2, 160 8 Q 240 13, 314 5" delay={0.15 + display.length * 0.55}
           stroke={AMBER} width={3.6} len={330} dur={0.6} />
       </svg>
     </div>
