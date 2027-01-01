@@ -6,15 +6,18 @@
 // the /api/chat serverless function, which calls Gemini server-side.
 
 export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark";
-/* Board is IMAGES ONLY: diagrams = 3-4 step pictures in order drawn large.
-   title/keyIdea/steps/equation stay in the shape for stored data but
-   are empty and never rendered as text on the board. */
+/* Board = step pictures WITH short captions: steps = 3-6 stages in
+   order, each a large drawing + a <=6-word marker description under it.
+   diagrams mirrors steps[].diagram for backward compat with older stored
+   boards (which have diagrams + empty/legacy {label,detail} steps and
+   still render, captionless or from their old labels). */
+export type BoardStep = { diagram: DiagramKind; caption: string };
 export type Board = {
   title: string;
   diagram: DiagramKind;
   diagrams?: DiagramKind[];
   keyIdea: string;
-  steps: { label: string; detail: string }[];
+  steps: BoardStep[];
   equation: string | null;
 };
 export type Profile = { name: string; grade: string; subject: string; style: string; goal: string; onboarded: boolean };
@@ -224,7 +227,7 @@ export const api = {
     const conv = s.conversations.find((c) => c.id === args.conversationId);
     const teachable = (conv?.messages ?? []).filter((m) => m.role === "zion" && (m.board || m.checkQuestion));
     if (!teachable.length) return { created: 0, error: "That chat doesn't have a lesson to turn into cards yet. Ask Zion to teach something first." };
-    const source = teachable.slice(-8).map((m) => `Zion: ${m.text}${m.board ? `\nBoard: ${m.board.title} — ${m.board.keyIdea}\n${m.board.steps.map((x) => `- ${x.label}: ${x.detail}`).join("\n")}${m.board.equation ? `\n${m.board.equation}` : ""}` : ""}`).join("\n\n");
+    const source = teachable.slice(-8).map((m) => `Zion: ${m.text}${m.board ? `\nBoard: ${m.board.title}${m.board.keyIdea ? ` — ${m.board.keyIdea}` : ""}\n${(m.board.steps ?? []).map((x: any, i: number) => `- Step ${i + 1}: ${x.caption ?? x.label ?? x.diagram ?? ""}${x.detail ? ` — ${x.detail}` : ""}`).join("\n")}${m.board.equation ? `\n${m.board.equation}` : ""}` : ""}`).join("\n\n");
     try {
       const out = await callChat({ task: "flashcards", source });
       const created = insertCards(s, (out?.cards ?? []).slice(0, 8), new Date());

@@ -7,11 +7,12 @@ export type Board = NonNullable<
 >;
 
 /* The teacher's whiteboard: always warm white, aluminum frame, marker
-   tray, gloss, soft black shadow. IMAGES ONLY (V final decision): the
-   board shows only big topic-related hand-drawn marker pictures,
-   sketching in sequence, a 3-4 picture step sequence with arrows + tiny step numbers. No title, no
-   steps, no text on the board — Zion's reply carries the words.
-   No emojis, ever. */
+   tray, gloss, soft black shadow. Step pictures WITH short captions:
+   3-6 big topic-related hand-drawn marker pictures sketching in
+   sequence, arrows + tiny step numbers, and a <=6-word Caveat marker
+   description under each picture. 5-6 steps wrap into 2 rows with
+   smaller pictures. No title/equation text — Zion's reply carries the
+   full explanation. No emojis, ever. */
 
 const INK = "#1e2a3a";
 const GREEN = "#2e7d4f";
@@ -689,12 +690,32 @@ type IlloKind = "plant" | "sun" | "apple" | "droplet" | "book" | "rocket" | "hea
 
 const DIAGRAM_KINDS: IlloKind[] = ["arena","brain","atom","cell","graph","triangle","fraction","money","soccer","music","computer","scale","magnet","volcano","dna","keyboard","clock","wave","microscope","eye","car","pyramid","chess","basketball","fish","weather","person","signal","vessel","vesselopen","heartpump","lung","muscle","bone","bulb","gear","target","stairs","shield","spark","plant","sun","apple","droplet","book","rocket","heart","globe"];
 
-function pickIllustrations(board: Board): IlloKind[] {
+type BoardStepView = { kind: IlloKind; caption: string };
+
+const shortCaption = (s: unknown): string =>
+  String(s ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
+    .split(" ").filter(Boolean).slice(0, 6).join(" ");
+
+function pickSteps(board: Board): BoardStepView[] {
+  // New shape: steps[{diagram, caption}] — the source of truth.
+  const fromSteps = (board.steps ?? [])
+    .filter((s: any) => (DIAGRAM_KINDS as string[]).includes(s?.diagram))
+    .map((s: any) => ({ kind: s.diagram as IlloKind, caption: shortCaption(s.caption) }));
+  if (fromSteps.length) return fromSteps.slice(0, 6);
+  // Legacy stored boards: diagrams[] (+ old {label,detail} steps, whose
+  // labels become captions when they line up).
+  const legacyLabels = (board.steps ?? []).map((s: any) => shortCaption(s?.label));
   const chosen = (board.diagrams ?? []).filter((d) => (DIAGRAM_KINDS as string[]).includes(d)) as IlloKind[];
-  if (chosen.length) return chosen.slice(0, 4);
-  if (board.diagram === "plant") return ["sun", "plant", "droplet"];
-  if ((DIAGRAM_KINDS as string[]).includes(board.diagram)) return [board.diagram as IlloKind];
-  const hay = `${board.title} ${board.keyIdea} ${board.steps.map((s) => `${s.label} ${s.detail}`).join(" ")}`.toLowerCase();
+  if (chosen.length) return chosen.slice(0, 6).map((kind, i) => ({ kind, caption: legacyLabels[i] ?? "" }));
+  if (board.diagram === "plant") return [
+    { kind: "sun", caption: "Sunlight hits the leaf" },
+    { kind: "plant", caption: "Plant makes its food" },
+    { kind: "droplet", caption: "Water feeds the roots" },
+  ];
+  if ((DIAGRAM_KINDS as string[]).includes(board.diagram)) {
+    return [{ kind: board.diagram as IlloKind, caption: legacyLabels[0] ?? "" }];
+  }
+  const hay = `${board.title} ${board.keyIdea} ${(board.steps ?? []).map((s: any) => `${s.caption ?? s.label ?? ""} ${s.detail ?? ""}`).join(" ")}`.toLowerCase();
   const picks: IlloKind[] = [];
   const test = (kind: IlloKind, words: string[]) => {
     if (words.some((w) => hay.includes(w))) picks.push(kind);
@@ -745,7 +766,7 @@ function pickIllustrations(board: Board): IlloKind[] {
   test("stairs", ["step by step", "improve", "level up", "progress"]);
   test("shield", ["protect", "safety", "immune", "defense", "defend"]);
   if (picks.length === 0) picks.push("sprout");
-  return picks.slice(0, 4);
+  return picks.slice(0, 6).map((kind, i) => ({ kind, caption: legacyLabels[i] ?? "" }));
 }
 
 function Illustration({ kind, x, y, s, delay }: { kind: IlloKind; x: number; y: number; s: number; delay: number }) {
@@ -802,49 +823,105 @@ function Illustration({ kind, x, y, s, delay }: { kind: IlloKind; x: number; y: 
   }
 }
 
-/* Images only: big centered drawings filling the board, arrows between.
-   They sketch in one after another like a hand-drawn mini-video. */
+/* Step pictures + short captions: big centered drawings, arrows
+   between, tiny number above, <=6-word Caveat caption below. They
+   sketch in one after another like a hand-drawn mini-video.
+   1-4 steps = one row; 5-6 steps wrap to 2 rows (snake order, so the
+   arrow from step 3 drops straight down to step 4) with smaller art. */
+const CAPTION_COLORS = [GREEN, AMBER, BLUE, PURPLE, RED, GREEN];
+/* Rough half-width of each drawing in its own units, so wide art
+   (arena, soccer field) shrinks to fit its cell instead of overlapping. */
+const ILLO_HALF_WIDTH: Partial<Record<IlloKind, number>> = {
+  arena: 182, soccer: 136, scale: 112, keyboard: 96, vessel: 82,
+  vesselopen: 82, car: 94, weather: 82, fish: 84, chess: 78,
+};
+
+function captionLines(caption: string, maxChars: number): string[] {
+  if (!caption) return [];
+  if (caption.length <= maxChars) return [caption];
+  const words = caption.split(" ");
+  let best = 1, bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const diff = Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length);
+    if (diff < bestDiff) { bestDiff = diff; best = i; }
+  }
+  return [words.slice(0, best).join(" "), words.slice(best).join(" ")];
+}
+
 function IllustrationRow({ board, baseDelay }: { board: Board; baseDelay: number }) {
-  const kinds = pickIllustrations(board);
+  const steps = pickSteps(board);
+  const n = steps.length;
   const W = 800;
-  const cy = 225;
-  const positions =
-    kinds.length === 1 ? [W / 2]
-    : kinds.length === 2 ? [W / 2 - 195, W / 2 + 195]
-    : kinds.length === 3 ? [W / 2 - 258, W / 2, W / 2 + 258]
-    : [112, 304, 496, 688];
-  const scale =
-    kinds.length === 1 ? (kinds[0] === "arena" || kinds[0] === "soccer" ? 1.95 : 2.05)
-    : kinds.length === 2 ? 1.42
-    : kinds.length === 3 ? 1.12 : 0.86;
-  const gap = kinds.length === 2 ? 128 : kinds.length === 3 ? 96 : 74;
-  const stepDelay = 0.95;
+  const twoRows = n >= 5;
+  const H = twoRows ? 590 : 460;
+  const cols = twoRows ? 3 : Math.max(n, 1);
+  const cellW = W / cols;
+  const baseScale = n === 1 ? 1.55 : n === 2 ? 1.3 : n === 3 ? 1.05 : n === 4 ? 0.88 : 0.75;
+  const fontSize = n <= 3 ? 31 : n === 4 ? 28 : 27;
+  const stepDelay = twoRows ? 0.72 : 0.9;
+  const rowY = twoRows ? [140, 425] : [202];
+
+  const placed = steps.map((step, i) => {
+    const row = twoRows && i >= 3 ? 1 : 0;
+    const inRow = twoRows ? i % 3 : i;
+    // Snake: row 2 runs right-to-left so step 4 sits under step 3.
+    const col = row === 1 ? cols - 1 - inRow : inRow;
+    const x = cellW * (col + 0.5);
+    const y = rowY[row] ?? rowY[0]!;
+    const halfW = ILLO_HALF_WIDTH[step.kind] ?? 88;
+    const s = Math.min(baseScale, (cellW / 2 - 16) / halfW);
+    return { ...step, i, row, x, y, s, extent: 92 * s, widthExtent: halfW * s };
+  });
+
   return (
-    <svg viewBox={`0 0 ${W} 450`} className="mx-auto w-full max-w-[820px]" role="img" aria-label={`Step-by-step drawn pictures for ${board.title || "this topic"}`}>
-      {positions.slice(0, -1).map((x, i) => {
-        const next = positions[i + 1] ?? x;
+    <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-[820px]" role="img"
+      aria-label={`Step-by-step drawn pictures for ${board.title || "this topic"}: ${steps.map((s, i) => `${i + 1}. ${s.caption || s.kind}`).join("; ")}`}>
+      {/* arrows between consecutive steps */}
+      {placed.slice(0, -1).map((a, i) => {
+        const b = placed[i + 1]!;
+        const color = i % 2 === 0 ? GREEN : AMBER;
+        const delay = baseDelay + (i + 1) * stepDelay - 0.35;
+        if (a.row !== b.row) {
+          // drop-down arrow at the snake turn (step 3 -> step 4),
+          // tucked at the board's right edge, clear of the captions
+          const edgeX = W - 18;
+          return <Arrow key={i} x1={edgeX} y1={a.y + a.extent + 74} x2={edgeX} y2={b.y - b.extent - 50}
+            delay={delay} color={color} bend={0} />;
+        }
+        const dir = Math.sign(b.x - a.x) || 1;
+        return <Arrow key={i} x1={a.x + dir * (a.widthExtent + 8)} y1={a.y} x2={b.x - dir * (b.widthExtent + 8)} y2={b.y}
+          delay={delay} color={color} bend={dir * 26} />;
+      })}
+      {board.diagram === "cycle" && n > 1 && !twoRows && (
+        <Arrow x1={(placed[n - 1]?.x ?? W / 2) + 36} y1={rowY[0]! + 150}
+          x2={(placed[0]?.x ?? W / 2) - 36} y2={rowY[0]! + 150}
+          delay={baseDelay + n * stepDelay + 0.4} color={BLUE} bend={-40} />
+      )}
+      {placed.map(({ kind, caption, i, x, y, s, extent }) => {
+        const color = CAPTION_COLORS[i % CAPTION_COLORS.length]!;
+        const lines = captionLines(caption, Math.floor(cellW / (fontSize * 0.4)));
         return (
-          <Arrow key={i} x1={x + gap} y1={cy} x2={next - gap} y2={cy}
-            delay={baseDelay + (i + 1) * stepDelay - 0.35} color={i % 2 === 0 ? GREEN : AMBER} bend={30} />
+          <g key={`${kind}-${i}`}>
+            <Illustration kind={kind} x={x} y={y} s={s} delay={baseDelay + i * stepDelay} />
+            {n > 1 && (
+              <g className="qd-board-pop" style={vars(baseDelay + i * stepDelay + 0.15)}>
+                <circle cx={x} cy={y - extent - 27} r="18" fill="#ffffff" stroke={color} strokeWidth="3.4" />
+                <text x={x} y={y - extent - 19} textAnchor="middle" fontSize="23" fontWeight="700" fill={INK}
+                  style={{ fontFamily: "Caveat, cursive" }}>{i + 1}</text>
+              </g>
+            )}
+            {lines.length > 0 && (
+              <text x={x} y={y + extent + 40} textAnchor="middle" fontSize={fontSize} fontWeight="700"
+                fill={color} className="qd-board-pop"
+                style={{ fontFamily: "Caveat, cursive", ...vars(baseDelay + i * stepDelay + 0.6) }}>
+                {lines.map((line, li) => (
+                  <tspan key={li} x={x} dy={li === 0 ? 0 : fontSize * 0.92}>{line}</tspan>
+                ))}
+              </text>
+            )}
+          </g>
         );
       })}
-      {board.diagram === "cycle" && positions.length > 1 && (
-        <Arrow x1={(positions[positions.length - 1] ?? W / 2) + 36} y1={cy + 140}
-          x2={(positions[0] ?? W / 2) - 36} y2={cy + 140}
-          delay={baseDelay + kinds.length * stepDelay + 0.4} color={BLUE} bend={-40} />
-      )}
-      {kinds.map((kind, i) => (
-        <g key={`${kind}-${i}`}>
-          <Illustration kind={kind} x={positions[i] ?? W / 2} y={cy} s={scale} delay={baseDelay + i * stepDelay} />
-          {kinds.length > 1 && (
-            <g className="qd-board-pop" style={vars(baseDelay + i * stepDelay + 0.15)}>
-              <circle cx={positions[i] ?? W / 2} cy={cy - 158} r="19" fill="#ffffff" stroke={i % 2 === 0 ? GREEN : AMBER} strokeWidth="3.4" />
-              <text x={positions[i] ?? W / 2} y={cy - 150} textAnchor="middle" fontSize="24" fontWeight="700" fill={INK}
-                style={{ fontFamily: "Caveat, cursive" }}>{i + 1}</text>
-            </g>
-          )}
-        </g>
-      ))}
     </svg>
   );
 }
