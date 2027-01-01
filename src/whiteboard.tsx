@@ -1047,7 +1047,7 @@ export function ChatDrawing({ kind }: { kind: string }) {
   const half = ILLO_HALF_WIDTH[illo] ?? 88;
   const s = Math.min(1.0, 132 / half);
   return (
-    <svg viewBox="-212 -152 424 304" className="mx-auto block h-auto max-h-[140px] w-full sm:max-h-[180px]" role="img"
+    <svg viewBox="-212 -152 424 304" className="mx-auto block h-auto max-h-[104px] w-full sm:max-h-[124px]" role="img"
       aria-label={`Hand-drawn illustration: ${kind}`}>
       <Illustration kind={illo} x={0} y={0} s={s} delay={0.15} />
     </svg>
@@ -1296,7 +1296,7 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
   const tilts = [-1.1, 1.4, -1.8, 1];
   const captionColors = [GREEN, AMBER, BLUE, "#7a4fa3"];
   return (
-    <div className="relative mx-auto flex w-full max-w-[820px] flex-wrap items-end justify-center gap-x-4 gap-y-3 px-3 pb-3 pt-5"
+    <div className="relative mx-auto flex w-full max-w-[700px] flex-wrap items-end justify-center gap-x-3 gap-y-2 px-5 pb-4 pt-6"
       role="img"
       aria-label={`Real photos for ${board.title || "this subject"} from Wikimedia Commons: ${photos.map((ph, i) => ph.caption || steps[i]?.caption || board.title || "photo").join("; ")}`}>
       {photos.map((photo, i) => {
@@ -1307,9 +1307,9 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
             className="qd-board-pop relative flex flex-col items-center"
             style={{
               ...vars(baseDelay + i * 0.28),
-              flex: main ? "1 1 260px" : "1 1 175px",
-              maxWidth: main ? 330 : 248,
-              minWidth: main ? 210 : 150,
+              flex: main ? "1 1 190px" : "1 1 135px",
+              maxWidth: main ? 242 : 186,
+              minWidth: main ? 162 : 122,
             }}>
             <div className="relative w-full" style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
               {/* marker frame */}
@@ -1326,20 +1326,20 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
                   style={{
                     objectPosition: "50% 0%",
                     aspectRatio: main ? "3 / 4" : "4 / 3",
-                    maxHeight: main ? "min(44svh, 440px)" : "min(26svh, 242px)",
+                    maxHeight: main ? "min(32svh, 302px)" : "min(20svh, 182px)",
                   }} />
               </div>
               {/* tape corners */}
-              <div aria-hidden="true" className="absolute -left-4 -top-3 h-6 w-20 rounded-[3px]"
+              <div aria-hidden="true" className="absolute -left-3 -top-2.5 h-5 w-16 rounded-[3px]"
                 style={{ background: "rgba(255,233,138,.75)", transform: "rotate(-38deg)", boxShadow: "0 2px 4px rgba(30,42,58,.18)" }} />
-              <div aria-hidden="true" className="absolute -right-4 -top-3 h-6 w-20 rounded-[3px]"
+              <div aria-hidden="true" className="absolute -right-3 -top-2.5 h-5 w-16 rounded-[3px]"
                 style={{ background: "rgba(255,233,138,.75)", transform: "rotate(38deg)", boxShadow: "0 2px 4px rgba(30,42,58,.18)" }} />
             </div>
             {caption && (
-              <figcaption className="mt-2.5 text-center leading-tight"
+              <figcaption className="mt-2 text-center leading-tight"
                 style={{
                   fontFamily: "Caveat, cursive", fontWeight: 700,
-                  fontSize: main ? "clamp(1.5rem,4vw,2.1rem)" : "clamp(1.2rem,3.2vw,1.55rem)",
+                  fontSize: main ? "clamp(1.3rem,3.4vw,1.75rem)" : "clamp(1.08rem,2.8vw,1.35rem)",
                   color: captionColors[i % captionColors.length],
                   transform: `rotate(${i % 2 === 0 ? -0.6 : 0.5}deg)`,
                 }}>

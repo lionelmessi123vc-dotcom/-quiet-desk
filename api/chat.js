@@ -7,9 +7,10 @@
 //           work; step pictures + <=6-word captions support below),
 //           checkQuestion, verifyHint, topic, checkResult, flashcards[],
 //           chatImage{photo|null,photos[],diagram|null,caption}|null } }
-// Portrait boards carry 2-4 and Chat Mode 3-4 free Wikimedia photos of
-// the subjects actually mentioned (main subject first, then the
-// trophy/place/object/concept in the description), each taped up
+// Portrait boards and Chat Mode carry 1-4 free Wikimedia photos of
+// ONLY the subjects explicitly named/described (main subject first
+// and mandatory; fewer photos is correct when fewer subjects are
+// mentioned — never pad with habitat/context), each taped up
 // with its own caption + credit; board.photo / chatImage.photo stay
 // as the first photo for backward compat. Chat concepts with no
 // photographable subjects fall back to a hand-drawn diagram kind.
@@ -112,9 +113,10 @@ CHAT MODE — JUST TALK
 - Friendly, curious, a little playful. No lesson structure, no quiz questions unless they ask.
 - If a study question comes up naturally, answer it simply and offer Work Mode if they want to go deeper.
 - board must be null. checkQuestion must be null. flashcards must be an empty list. checkResult must be null. topic = the main subject in 1-4 plain words (e.g. 'Giant panda', 'Marie Curie', 'Photosynthesis') whenever the chat is about a person/animal/place/thing/topic — the server uses it to find real photos if needed; null only for pure small talk/feelings with no subject.
-- chatImage: 3-4 images showing what you're talking about, whenever the topic has clear visual subjects — even in Chat Mode, show don't just tell. REAL PHOTOS FIRST, ALWAYS: if your reply mentions ANY person, animal, place, object, plant, food, event, or thing that exists in the real world, chatImage.photoQueries is REQUIRED with 3-4 EXACT subjects for free real Wikimedia photos. A drawing (chatImage.diagram) is ONLY a fallback for if every photo lookup fails — it is NEVER a substitute for photos of a real subject. Sending diagram-only for a real animal/person/place/thing is a mistake. Recognize what kind of ask it is:
-  * Asking about a specific person/place/animal/object/event: photoQueries = 3-4 EXACT subjects explicitly named/described in your reply, MAIN subject first (exact full name for a person). If reply mentions teammates/their team/playing for a team, MUST include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). NEVER a stadium unless reply names that specific stadium; never generic "Stadium"/"Trophy"/"Laboratory" — trophies/places/objects must be exact named ones. Captions must match what that exact photo shows. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy. Animals: exact species first, then explicitly mentioned food/habitat.
-  * A concept/process/school problem whose parts are real photographable things (photosynthesis -> leaf, sunlight, water; the water cycle -> ocean, clouds, rain): photoQueries for those 3-4 parts in the order you mention them, diagram = best drawing kind as fallback.
+- chatImage: images showing what you're talking about, whenever the topic has clear visual subjects — even in Chat Mode, show don't just tell. REAL PHOTOS FIRST, ALWAYS: if your reply mentions ANY person, animal, place, object, plant, food, event, or thing that exists in the real world, chatImage.photoQueries is REQUIRED. A drawing (chatImage.diagram) is ONLY a fallback for if every photo lookup fails — it is NEVER a substitute for photos of a real subject. Sending diagram-only for a real animal/person/place/thing is a mistake. Recognize what kind of ask it is:
+  * MAIN SUBJECT FIRST AND MANDATORY: photoQueries[0] is always the exact main subject the student asked about (exact species for an animal, e.g. "Giant panda"; exact full name for a person). A reply about pandas with no panda photo is wrong, no matter what else is shown.
+  * ONLY explicitly named/described subjects, 1-4 total: add a photo ONLY for a subject your reply or the student's question explicitly names or describes. Fewer is correct — if only the main subject and one other thing are mentioned, return exactly 2; if only the main subject, return exactly 1. NEVER pad to 3-4. NEVER invent context: no habitat, mountain, forest, river, city, region, or location photos unless that exact named place is explicitly mentioned in the reply (e.g. no "Mountain" or "Sichuan" for a panda reply that never names them; "Bamboo" only because the reply actually talks about bamboo). No generic "Stadium"/"Trophy"/"Laboratory" — trophies/places/objects must be exact named ones (a stadium only if reply names that specific stadium). If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Captions must match what that exact photo shows. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy. Example pandas -> Giant panda, Bamboo (only if bamboo is discussed).
+  * A concept/process/school problem whose parts are real photographable things explicitly mentioned (photosynthesis -> leaf, sunlight, water): photoQueries for those parts in the order you mention them, diagram = best drawing kind as fallback.
   * ONLY a concept, game, sport, or strategy with NO real photographable subjects at all (fractions as an idea, Clash Royale strategy, how blood flows inside the body) may use chatImage.photoQueries = [] with chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard). If in doubt between photos and drawing, choose photos.
   * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force random/generic images onto a conversation that isn't about a thing.
   * caption = one short line naming the main picture (max 8 words). Never describe the images in your reply text; the captions do that.
@@ -128,7 +130,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
 - reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Give FULL info: usually 180-300 words (3-4 short paragraphs) so the student actually learns it — direct answer first, then why/how it works, a concrete example, and one interesting/useful detail. For a person, place, event, or thing they ask about: who/what, when, why they matter, key facts/numbers, and what happened next. Never leave them needing to ask again for basic info. Shorter only for a quick check/practice answer or small talk. Use real numbers/names. For school work the board's middle shows the worked lines (numbers/terms) with step pictures below, so your reply carries the explanation of WHY each line follows, plus a concrete example; do not just read the board lines back. Never describe the board drawing. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
 - FIRST DECIDE board.mode — STEPS or PORTRAIT. This choice matters: draw what the student is actually asking to see.
-  * mode "portrait" when they ask WHO someone is or WHAT a person/place/animal/object looks like: board.center = 2-4 identifying fact lines (name; dates/role; known for; key fact). steps = 1-3 appearance drawings with visible-feature captions. board.photoQueries = 2-4 EXACT subjects explicitly named/described in your reply, MAIN subject first with exact full name (Wikipedia exact-title face). If reply mentions teammates/their team/playing for a team, MUST include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). NEVER a stadium unless reply names that specific stadium; never generic "Stadium"/"Trophy"/"Laboratory". Captions match the exact photo. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy.
+  * mode "portrait" when they ask WHO someone is or WHAT a person/place/animal/object looks like: board.center = 2-4 identifying fact lines (name; dates/role; known for; key fact). steps = 1-3 appearance drawings with visible-feature captions. board.photoQueries = 1-4 EXACT subjects explicitly named/described in your reply or the question, MAIN subject first and mandatory with exact full name/species (Wikipedia exact-title face). Fewer is correct when fewer subjects are mentioned — never pad. NEVER invent context: no habitat/mountain/forest/city/region/location unless that exact named place is explicitly mentioned; never a stadium unless reply names that specific stadium; never generic "Stadium"/"Trophy"/"Laboratory". If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Captions match the exact photo. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy.
   * mode "steps" for everything else: how something works, a process, math, science working, essay structure, strategy, how to do something. Steps mode is exactly as described below (center = worked lines, steps = 3-6 stage pictures in order with arrows/numbers).
   * Mixed question (who X is AND how their work/process works): pick the mode matching the main ask; if they mainly ask who/what it looks like, portrait, and explain the process in the reply words.
 - board.center — IN STEPS MODE, THE MIDDLE OF THE BOARD, REQUIRED FOR ALL SCHOOL WORK (in portrait mode use the identifying-facts center described above instead): an array of 2-6 SHORT lines (max 40 characters each) written large and centered, carrying the actual numbers/terms from THIS question so a student can follow the working at a glance. Math: the equation solved line by line with real numbers, one move per line, final line = the answer (e.g. ["2x + 70 = 122", "2x = 122 - 70", "2x = 52", "x = 52 / 2", "x = 26"]). Science: the formula, then the numbers plugged in, then the result with units (e.g. ["F = m x a", "F = 5 kg x 3 m/s2", "F = 15 N"]). Essays/writing: the centered outline with a short phrase each (e.g. ["Thesis: phones distract in class", "Evidence: study / example", "Analysis: why it matters", "Conclusion: restate + so what"]). History/social studies: a timeline or key terms with dates (e.g. ["1776 - Declaration signed", "1783 - Treaty of Paris", "1787 - Constitution written"]). Language/reading: the pattern, conjugation, or main-idea chain, one piece per line. Use plain keyboard symbols (+ - x / = ->) and the student's own numbers/words, never generic placeholders. center is null ONLY for casual, game, sport, or life topics with no school working to show, and for pure small talk. Homework/practice problems: center shows the problem and the setup lines only, ending with a "Your turn: ..." line — never the final answer they are meant to find; worked examples and direct explanations go all the way to the answer.
@@ -240,14 +242,14 @@ async function commonsPhoto(query, signal) {
   }
   return null;
 }
-async function portraitPhoto(query) {
+async function portraitPhoto(query, { commonsOnly = false } = {}) {
   const q = String(query || "").trim();
   if (!q) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6000);
   try {
     // Wikipedia exact-title summary: best likeness for people/places.
-    try {
+    if (!commonsOnly) try {
       const title = encodeURIComponent(q.replace(/ /g, "_"));
       const sum = await fetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}`, ctrl.signal);
       const img = sum?.originalimage?.source || sum?.thumbnail?.source;
@@ -309,16 +311,24 @@ function clampPhotoQueries(raw, legacyQuery, maxCaptionWords = 6) {
   return out;
 }
 
-/* Fetch 2-4 Wikimedia photos in parallel (each lookup keeps its own
-   6s timeout inside portraitPhoto). Failures drop out, duplicate
-   files dedupe by URL, order = query order (main subject first).
-   Each photo carries its own caption + credit/license. */
+/* Fetch 1-4 Wikimedia photos in parallel (each lookup keeps its own
+   6s timeout inside portraitPhoto). The MAIN subject (first query)
+   is mandatory: if its lookup fails, retry once with a fresh
+   Commons exact search; if it still fails, return NO photos rather
+   than substituting context/other subjects for the main one (the
+   panda bug: bamboo + a random mountain, no panda). Other failures
+   drop out, duplicate files dedupe by URL, order = query order. */
 async function resolvePhotos(queries) {
   if (!queries?.length) return [];
   const found = await Promise.all(queries.map(async ({ query, caption }) => {
     const photo = await portraitPhoto(query);
     return photo ? { ...photo, caption } : null;
   }));
+  if (!found[0]) {
+    const retry = await portraitPhoto(queries[0].query, { commonsOnly: true });
+    if (retry) found[0] = { ...retry, caption: queries[0].caption };
+  }
+  if (!found[0]) return [];
   const seen = new Set();
   return found.filter((photo) => {
     if (!photo || seen.has(photo.url)) return false;
@@ -329,32 +339,50 @@ async function resolvePhotos(queries) {
 
 
 
-/* Strict photo-description match: drop generic queries and any
-   stadium/trophy/place not explicitly named in reply/user text.
-   Main subject (first query) always kept for exact-title lookup. */
-function filterPhotoQueries(queries, reply, userText) {
-  const hay = `${userText || ""} ${reply || ""}`.toLowerCase();
-  const generic = /^(stadium|trophy|the stadium|the trophy|laboratory|museum|castle|team|teammates?)$/i;
-  return (queries || []).filter(({ query }, i) => {
-    if (i === 0) return true;
-    if (generic.test(query.trim())) return false;
-    if (/\bstadium\b/i.test(query)) {
-      // Only a specific named stadium actually mentioned, e.g. Camp Nou.
-      const name = query.replace(/\bstadium\b/i, "").trim().toLowerCase();
-      return name.length > 2 && hay.includes(name);
-    }
-    return true;
-  });
+/* Strict photo-description match. Photo queries may ONLY be exact
+   subjects explicitly named/described in the question or reply.
+   Generic context (mountain, habitat, forest, city, stadium,
+   trophy...) is banned outright as a query — a generic photo can
+   never match the description. A named place (Sichuan, Camp Nou)
+   survives only if that exact name appears in question/reply. */
+const GENERIC_PHOTO_TOKENS = new Set(["mountain", "mountains", "habitat", "forest", "forests",
+  "river", "rivers", "ocean", "sea", "desert", "savanna", "rainforest", "wetland", "wetlands",
+  "glacier", "waterfall", "city", "town", "village", "region", "landscape", "nature", "stadium",
+  "trophy", "laboratory", "lab", "museum", "castle", "team", "teammate", "teammates", "place",
+  "location", "home", "environment", "wild", "wilderness", "area", "country", "world"]);
+const TOKEN_ALIASES = { spanish: "spain", english: "england", french: "france", german: "germany",
+  italian: "italy", portuguese: "portugal", dutch: "netherlands", brazilian: "brazil",
+  argentine: "argentina", argentinian: "argentina", american: "america", british: "britain" };
+function normTokens(s) {
+  return String(s ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(" ")
+    .filter((w) => w && !["the", "a", "an", "of", "for", "in", "on", "at", "with", "and", "de", "la", "el"].includes(w))
+    .map((w) => TOKEN_ALIASES[w] || w.replace(/(ies)$/, "y").replace(/s$/, ""));
+}
+function queryExplicitlyMentioned(query, hayTokens) {
+  const tokens = normTokens(query);
+  if (!tokens.length) return false;
+  if (tokens.every((tok) => GENERIC_PHOTO_TOKENS.has(tok))) return false;
+  const matched = tokens.filter((tok) => hayTokens.has(tok)).length;
+  const specificMatched = tokens.some((tok) => !GENERIC_PHOTO_TOKENS.has(tok) && hayTokens.has(tok));
+  // e.g. "Spain national football team" vs reply "Spanish national
+  // team" (3/4) and "UEFA Euro 2024 trophy" vs "UEFA Euro 2024
+  // championship" (3/4) pass; "Camp Nou" / "Sichuan" absent from
+  // the text (0) are dropped.
+  return specificMatched && matched >= Math.ceil(tokens.length / 2);
+}
+function filterPhotoQueries(queries, reply, userText, extraText = "") {
+  const hayTokens = new Set(normTokens(`${userText || ""} ${reply || ""} ${extraText || ""}`));
+  return (queries || []).filter(({ query }) => queryExplicitlyMentioned(query, hayTokens));
 }
 
-/* Server-side safety net for Chat Mode photos: Gemini sometimes
-   returns a diagram-only card for a real subject (the panda bug:
-   a huge generic dog drawing, no photo). If that happens — or it
-   returns too few queries — derive exact Wikimedia subjects from
-   the topic, caption, the student's question, and the reply text
-   (animals by exact species, proper nouns, mentioned context like
-   bamboo/habitat), so real subjects still get real photos.
-   Diagram remains only if every photo lookup fails. */
+/* Main-subject safety net ONLY. Gemini sometimes omits the main
+   subject or returns a diagram-only card for a real subject (the
+   panda bug). We may derive the ONE main subject — exact animal
+   species, the topic, or what the student asked about — and put it
+   first. We never derive extra/context subjects (no habitat,
+   mountain, region, proper nouns from the reply): extra photos
+   come only from Gemini queries that pass the explicit-mention
+   filter above. Fewer photos is correct. */
 const ANIMAL_SUBJECTS = ["giant panda", "red panda", "polar bear", "grizzly bear", "brown bear", "black bear",
   "elephant", "giraffe", "penguin", "dolphin", "octopus", "koala", "kangaroo", "zebra", "hippopotamus",
   "rhinoceros", "crocodile", "alligator", "flamingo", "owl", "eagle", "shark", "whale", "sea turtle",
@@ -362,83 +390,60 @@ const ANIMAL_SUBJECTS = ["giant panda", "red panda", "polar bear", "grizzly bear
   "gorilla", "chimpanzee", "lion", "tiger", "leopard", "cheetah", "wolf", "fox", "deer", "horse",
   "cow", "pig", "chicken", "duck", "dog", "cat", "rabbit", "mouse", "bat", "jellyfish", "seahorse",
   "sloth", "otter", "beaver", "moose", "bison", "camel", "donkey", "goat", "sheep", "panda", "bear"];
-const CONTEXT_SUBJECTS = [
-  [/\bbamboo\b/i, "Bamboo", "Bamboo it eats"],
-  [/\brainforest\b/i, "Rainforest", "Rainforest habitat"],
-  [/\bcoral reef\b/i, "Coral reef", "Coral reef habitat"],
-  [/\bsavanna\b/i, "Savanna", "Savanna habitat"],
-  [/\bdesert\b/i, "Desert", "Desert habitat"],
-  [/\bwetlands?\b/i, "Wetland", "Wetland habitat"],
-  [/\bglacier\b/i, "Glacier", "Glacier ice"],
-  [/\bvolcano\b/i, "Volcano", "Volcano"],
-  [/\bwaterfall\b/i, "Waterfall", "Waterfall"],
-  [/\bocean\b/i, "Ocean", "The ocean"],
-  [/\bforest\b/i, "Forest", "Forest habitat"],
-  [/\briver\b/i, "River", "The river"],
-  [/\bmountains?\b/i, "Mountain", "Mountain habitat"],
-];
 const GENERIC_SUBJECTS = new Set(["it", "this", "that", "they", "them", "he", "she", "we", "you",
   "the process", "the topic", "a thing", "something", "anything", "stuff", "one", "ones"]);
 function cleanSubject(s) {
   return String(s ?? "").replace(/\s+/g, " ").replace(/^(the|a|an)\s+/i, "")
     .replace(/[.!?,;:]+$/, "").trim().slice(0, 80);
 }
-function deriveChatPhotoQueries({ topic, caption, reply, userText }) {
-  const out = [];
-  const seen = new Set();
-  let strong = false;
-  const push = (query, cap) => {
-    const q = cleanSubject(query);
-    if (!q || q.split(" ").length > 5 || GENERIC_SUBJECTS.has(q.toLowerCase())) return;
-    const key = q.toLowerCase().split(" ").map((w) => w.replace(/s$/, "")).join(" ");
-    // Skip near-duplicates: "Giant pandas" / "pandas" after "Giant Panda".
-    for (const prev of seen) {
-      const a = new Set(prev.split(" ")), b = new Set(key.split(" "));
-      if ([...b].every((w) => a.has(w)) || [...a].every((w) => b.has(w))) return;
-    }
-    if (out.length >= 4) return;
-    seen.add(key);
-    out.push({ query: q, caption: String(cap || q).slice(0, 60) });
-  };
-  const haystack = `${userText || ""}\n${reply || ""}`;
-  // Exact animal species mentioned anywhere wins the main slot.
+function animalIn(text) {
   for (const animal of ANIMAL_SUBJECTS) {
-    if (new RegExp(`\\b${animal.replace(/ /g, "\\s+")}(?:e?s)?\\b`, "i").test(haystack)) {
-      push(animal.replace(/\b\w/g, (c) => c.toUpperCase()), animal.replace(/\b\w/g, (c) => c.toUpperCase()));
-      strong = true;
-      break;
+    if (new RegExp(`\\b${animal.replace(/ /g, "\\s+")}(?:e?s)?\\b`, "i").test(text || "")) {
+      return animal.replace(/\b\w/g, (c) => c.toUpperCase());
     }
   }
-  if (topic) { push(topic, topic); strong = true; }
-  // Caption like "Giant panda eating bamboo" -> subject + context.
-  const cap = cleanSubject(caption);
-  if (cap) {
-    const split = cap.match(/^(.+?)\s+(?:eating|drinking|in|on|at|with|near|holding|wearing)\s+(?:the\s+|a\s+|an\s+)?(.+)$/i);
-    if (split) { push(split[1], cap); push(split[2], cleanSubject(split[2])); }
-    else if (cap.split(" ").length <= 4) push(cap, cap);
+  return null;
+}
+/* The one main subject, or null. `strong` = clear evidence from the
+   student's own words/topic (safe to create a card from nothing);
+   reply-only evidence only reorders/supplements an existing card. */
+function deriveMainSubject({ topic, reply, userText }) {
+  const fromTopicAnimal = animalIn(topic);
+  if (fromTopicAnimal) return { subject: fromTopicAnimal, strong: true };
+  const fromUserAnimal = animalIn(userText);
+  if (fromUserAnimal) {
+    // Reply/topic may name the exact species ("Giant pandas...")
+    // when the student just said "pandas" — prefer the exact one.
+    const exact = animalIn(topic) || animalIn(reply);
+    return { subject: exact && exact.toLowerCase().includes(fromUserAnimal.toLowerCase()) ? exact : fromUserAnimal, strong: true };
   }
-  // "tell me about X" / "what does X look like" from the student.
   const asked = String(userText || "").match(
     /(?:tell me about|about|who (?:is|was)|what (?:is|was|does)|where (?:is|was))\s+(?:the\s+|a\s+|an\s+)?([A-Za-z][A-Za-z' -]{1,40}?)(?:\?|\.|,| look like| eat| do|$)/i);
-  if (asked) { push(asked[1], cleanSubject(asked[1])); strong = true; }
-  // Reply's leading subject: "Giant pandas are famous for..."
-  const lead = String(reply || "").match(/^([A-Z][A-Za-z' -]{1,40}?)\s+(?:is|are|was|were)\b/);
-  if (lead && lead[1].split(" ").length <= 4) push(lead[1].replace(/s$/, ""), cleanSubject(lead[1]));
-  // Proper nouns in the reply (places, teams, people): Sichuan, Paris...
-  for (const sentence of String(reply || "").split(/(?<=[.!?])\s+/)) {
-    const rest = sentence.replace(/^\S+\s+/, ""); // drop sentence opener
-    for (const m of rest.matchAll(/\b([A-Z][a-z]+(?:\s+(?:[A-Z][a-z]+)){0,2})\b/g)) {
-      if (!/^(I|Zion)$/.test(m[1])) push(m[1], m[1]);
-      if (out.length >= 4) break;
-    }
-    if (out.length >= 4) break;
+  if (asked && !GENERIC_SUBJECTS.has(cleanSubject(asked[1]).toLowerCase())) {
+    return { subject: cleanSubject(topic) || cleanSubject(asked[1]), strong: true };
   }
-  // Mentioned context: food, habitat, trophy, place...
-  for (const [re, query, capText] of CONTEXT_SUBJECTS) {
-    if (out.length >= 4) break;
-    if (re.test(reply || "")) push(query, capText);
+  const cleanTopic = cleanSubject(topic);
+  if (cleanTopic && cleanTopic.split(" ").length <= 5 && !GENERIC_SUBJECTS.has(cleanTopic.toLowerCase())) {
+    return { subject: cleanTopic, strong: false };
   }
-  return { queries: out, strong };
+  const fromReplyAnimal = animalIn(reply);
+  if (fromReplyAnimal) return { subject: fromReplyAnimal, strong: false };
+  return null;
+}
+function sameSubject(a, b) {
+  const ta = new Set(normTokens(a)), tb = new Set(normTokens(b));
+  if (!ta.size || !tb.size) return false;
+  return [...ta].every((w) => tb.has(w)) || [...tb].every((w) => ta.has(w));
+}
+/* Main subject first, always. If Gemini's list omits it, prepend it
+   (dropping extras past 4); if it's buried later, move it first. */
+function ensureMainFirst(queries, mainSubject) {
+  const list = [...(queries || [])];
+  if (!mainSubject) return list;
+  const idx = list.findIndex(({ query }) => sameSubject(query, mainSubject));
+  if (idx === 0) return list;
+  if (idx > 0) { const [main] = list.splice(idx, 1); return [main, ...list].slice(0, 4); }
+  return [{ query: mainSubject, caption: mainSubject }, ...list].slice(0, 4);
 }
 
 /* Zion always ends with a follow-up question so the conversation
@@ -558,29 +563,32 @@ export default async function handler(req, res) {
     if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.dataBase64 } });
     const z = await gemini({ system: zionSystem(mode, body.profile ?? {}, !!image), parts, schema: zionSchema });
     const zion = clampZion(z, mode);
-    if (zion.board?.mode === "portrait" && zion.board.photoQueries?.length) {
-      zion.board.photos = await resolvePhotos(filterPhotoQueries(zion.board.photoQueries, zion.reply, text));
+    if (zion.board?.mode === "portrait") {
+      // Main subject mandatory first; extras only if explicitly
+      // mentioned. No invented context, no padding.
+      const main = deriveMainSubject({ topic: zion.topic || zion.board.title, reply: zion.reply, userText: text });
+      const queries = filterPhotoQueries(
+        ensureMainFirst(zion.board.photoQueries ?? [], main?.subject),
+        zion.reply, text, zion.topic || zion.board.title || "");
+      zion.board.photos = await resolvePhotos(queries);
       zion.board.photo = zion.board.photos[0] ?? null; // single-photo compat
     }
     if (zion.board) delete zion.board.photoQueries;
     if (mode === "chat") {
-      // Real subjects MUST get real photos: supplement/replace a
-      // diagram-only (or too-few-queries) card with subjects derived
-      // from topic/caption/question/reply, aiming for 3-4 photos.
+      // Main subject mandatory first; extras only if explicitly
+      // mentioned. Never derive context subjects, never pad count.
+      const main = deriveMainSubject({ topic: zion.topic, reply: zion.reply, userText: text });
       const existing = zion.chatImage?.photoQueries ?? [];
-      if (existing.length < 3) {
-        const derived = deriveChatPhotoQueries({
-          topic: zion.topic, caption: zion.chatImage?.caption,
-          reply: zion.reply, userText: text,
-        });
-        const merged = clampPhotoQueries([...existing, ...derived.queries], null, 6);
-        if (merged.length && (zion.chatImage || derived.strong)) {
-          zion.chatImage = zion.chatImage ?? {
-            photo: null, photos: [], diagram: null,
-            caption: merged[0].caption || merged[0].query, photoQueries: [],
-          };
-          zion.chatImage.photoQueries = merged;
-        }
+      if (main && (zion.chatImage || main.strong)) {
+        zion.chatImage = zion.chatImage ?? {
+          photo: null, photos: [], diagram: null,
+          caption: main.subject, photoQueries: [],
+        };
+        zion.chatImage.photoQueries = ensureMainFirst(existing, main.subject);
+      }
+      if (zion.chatImage?.photoQueries?.length) {
+        zion.chatImage.photoQueries = filterPhotoQueries(
+          zion.chatImage.photoQueries, zion.reply, text, zion.topic || "");
       }
     }
     ensureFollowUp(zion, mode);

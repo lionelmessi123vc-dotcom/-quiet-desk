@@ -2032,7 +2032,7 @@ export function App() {
    talking about, inside the bubble in a liquid-glass frame — a
    small grid (never one giant image), each taped up like the
    whiteboard collage with its own caption + tiny Wikimedia
-   credit. Photo height capped ~140px mobile / ~180px desktop.
+   credit. Photos compact: ~96px mobile / ~124px desktop max.
    Photos that fail to load drop out; none left (or a concept with
    no photographable subjects) -> small hand-drawn illustration on
    warm white. Older messages with only image.photo still show
@@ -2045,13 +2045,13 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
   if (!photos.length && !image.diagram) return null;
   const tilts = [-1, 1.3, -1.6, 0.9];
   return (
-    <figure className="glass-lite qd-liquid mt-3 overflow-hidden rounded-[20px] p-2">
+    <figure className="glass-lite qd-liquid mt-2.5 overflow-hidden rounded-[18px] p-1.5">
       {photos.length ? (
         <div className={
-          photos.length === 1 ? "mx-auto max-w-[420px]"
-          : photos.length === 2 ? "grid grid-cols-2 gap-2.5"
-          : photos.length === 3 ? "grid grid-cols-2 gap-2.5 lg:grid-cols-3"
-          : "grid grid-cols-2 gap-2.5 lg:grid-cols-4"
+          photos.length === 1 ? "mx-auto max-w-[300px]"
+          : photos.length === 2 ? "grid grid-cols-2 gap-2"
+          : photos.length === 3 ? "grid grid-cols-3 gap-2"
+          : "grid grid-cols-2 gap-2 sm:grid-cols-4"
         }>
           {photos.map((photo, i) => {
             const main = i === 0;
@@ -2068,16 +2068,16 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
                   }}>
                   <img src={photo.url} alt={caption || image.caption || "Photo"} loading="lazy"
                     onError={() => setFailed((f) => [...f, photo.url])}
-                    className="block h-[128px] w-full rounded-[8px] object-cover object-top sm:h-[156px] lg:h-[180px]" style={{ objectPosition: "50% 0%" }} />
+                    className="block h-[96px] w-full rounded-[8px] object-cover object-top sm:h-[112px] lg:h-[124px]" style={{ objectPosition: "50% 0%" }} />
                   {/* tape corners */}
-                  <div aria-hidden="true" className="absolute -left-2.5 -top-2 h-4 w-12 rounded-[2px]"
+                  <div aria-hidden="true" className="absolute -left-2 -top-1.5 h-3.5 w-9 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(-38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
-                  <div aria-hidden="true" className="absolute -right-2.5 -top-2 h-4 w-12 rounded-[2px]"
+                  <div aria-hidden="true" className="absolute -right-2 -top-1.5 h-3.5 w-9 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
                 </div>
                 {caption && (
                   <figcaption className="px-1 pb-0.5 pt-1.5 text-center text-[13px] font-medium leading-snug text-[var(--text)]"
-                    style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: 16 }}>
+                    style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: 14.5 }}>
                     {caption}
                   </figcaption>
                 )}
@@ -2092,7 +2092,7 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
         </div>
       ) : (
         <>
-          <div className="mx-auto max-w-[248px] rounded-[14px] px-3 py-2 sm:max-w-[320px]"
+          <div className="mx-auto max-w-[200px] rounded-[14px] px-3 py-2 sm:max-w-[240px]"
             style={{ background: "linear-gradient(158deg,#ffffff 0%,#fdfdf7 55%,#f4f4ea 100%)", boxShadow: "inset 0 2px 14px rgba(30,42,58,.14)" }}>
             <ChatDrawing kind={image.diagram!} />
           </div>
