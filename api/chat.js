@@ -164,7 +164,7 @@ async function gemini({ system, parts, schema }) {
 
 function clampZion(z, mode) {
   const out = {
-    reply: String(z?.reply || "I'm here. Tell me a little more.").slice(0, 1600),
+    reply: String(z?.reply || "I'm here. Tell me a little more.").slice(0, 2600),
     board: null, checkQuestion: null, verifyHint: z?.verifyHint ? String(z.verifyHint).slice(0, 240) : null,
     topic: null, checkResult: null, flashcards: [],
   };
