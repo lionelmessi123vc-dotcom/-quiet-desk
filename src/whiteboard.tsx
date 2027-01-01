@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { ApiResponse } from "./api";
 import type { api } from "./api";
 
@@ -1255,6 +1255,53 @@ function PortraitRow({ board, baseDelay }: { board: Board; baseDelay: number }) 
   );
 }
 
+
+/* Real free photo (Wikipedia/Wikimedia Commons) for portrait boards:
+   large, centered, marker-framed with slight tilt + shadow, tiny
+   credit line underneath. Any load error -> drawing fallback. */
+function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }) {
+  const [failed, setFailed] = useState(false);
+  const photo = board.photo;
+  const steps = pickSteps(board).slice(0, 3);
+  if (!photo?.url || failed) return <PortraitRow board={board} baseDelay={baseDelay} />;
+  const caption = steps[0]?.caption;
+  return (
+    <figure className="qd-board-pop relative mx-auto flex flex-col items-center"
+      style={vars(baseDelay)}
+      aria-label={`Real photo of ${board.title || "this subject"} from Wikimedia Commons`}>
+      <div className="relative" style={{ transform: "rotate(-1.1deg)" }}>
+        {/* marker frame */}
+        <div className="rounded-[14px] p-[7px]"
+          style={{
+            background: "#ffffff",
+            border: `3.5px solid ${INK}`,
+            borderRadius: "16px 20px 15px 22px / 20px 15px 22px 16px",
+            boxShadow: "0 3px 6px rgba(30,42,58,.28), 0 18px 36px rgba(30,42,58,.30), inset 0 1px 0 rgba(255,255,255,.9)",
+          }}>
+          <img src={photo.url} alt={board.title || "Portrait"} loading="lazy"
+            onError={() => setFailed(true)}
+            className="block max-h-[min(46svh,430px)] w-auto max-w-[min(78vw,560px)] rounded-[9px] object-cover" />
+        </div>
+        {/* tape corners */}
+        <div aria-hidden="true" className="absolute -left-4 -top-3 h-6 w-20 rounded-[3px]"
+          style={{ background: "rgba(255,233,138,.75)", transform: "rotate(-38deg)", boxShadow: "0 2px 4px rgba(30,42,58,.18)" }} />
+        <div aria-hidden="true" className="absolute -right-4 -top-3 h-6 w-20 rounded-[3px]"
+          style={{ background: "rgba(255,233,138,.75)", transform: "rotate(38deg)", boxShadow: "0 2px 4px rgba(30,42,58,.18)" }} />
+      </div>
+      {caption && (
+        <figcaption className="mt-3 text-center leading-tight"
+          style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.5rem,4vw,2.1rem)", color: GREEN, transform: "rotate(-0.6deg)" }}>
+          {caption}
+        </figcaption>
+      )}
+      <div className="mt-1 max-w-[560px] text-center text-[11px] leading-snug" style={{ color: "#6b7a6d" }}>
+        Photo: {photo.credit} · {photo.license} ·{" "}
+        <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Wikimedia Commons</a>
+      </div>
+    </figure>
+  );
+}
+
 function BoardFrame({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <div
@@ -1321,7 +1368,7 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
         <div key={boardKey} className="relative flex flex-col items-center justify-center gap-1 py-2"
           style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
           {lines.length > 0 && <PortraitFacts lines={lines.slice(0, 4)} />}
-          <PortraitRow board={board} baseDelay={0.3 + lines.length * 0.4} />
+          <PortraitPhoto board={board} baseDelay={0.3 + lines.length * 0.4} />
         </div>
       </BoardFrame>
     );

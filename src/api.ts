@@ -18,6 +18,9 @@ export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "ar
    only) and absent on older stored boards, which still render.
    diagrams mirrors steps[].diagram for backward compat. */
 export type BoardStep = { diagram: DiagramKind; caption: string };
+/* Free real photo for portrait boards, from Wikipedia/Wikimedia Commons
+   (openly licensed). credit/license shown tiny under the photo. */
+export type BoardPhoto = { url: string; credit: string; license: string; sourceUrl: string };
 export type Board = {
   mode?: "steps" | "portrait";
   title: string;
@@ -27,6 +30,7 @@ export type Board = {
   center?: string[] | null;
   steps: BoardStep[];
   equation: string | null;
+  photo?: BoardPhoto | null;
 };
 export type Profile = { name: string; grade: string; subject: string; style: string; goal: string; onboarded: boolean };
 export type Settings = { theme: "auto" | "day" | "night"; focusMode: boolean; quietMode: boolean; showZion: boolean };
