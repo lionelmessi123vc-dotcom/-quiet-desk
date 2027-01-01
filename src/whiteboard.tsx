@@ -13,8 +13,10 @@ export type Board = NonNullable<
    outline, history timeline), written large in Caveat marker in the
    MIDDLE of the board, appearing in sequence, final line circled.
    board.mode "portrait" (who/what something looks like) instead shows
-   identifying facts + ONE large central appearance drawing with
-   feature captions, no arrows/numbers. In steps mode, step pictures
+   identifying facts + a collage of 2-4 taped real Wikimedia photos
+   of the subjects mentioned (main larger, others around it, each
+   with caption + tiny credit), falling back to appearance drawings
+   when no photo loads. No arrows/numbers. In steps mode, step pictures
    WITH short captions support below the centerpiece, smaller: 3-6
    hand-drawn marker pictures, arrows + tiny step numbers + <=6-word
    captions. Casual/game boards have no center and keep the big
@@ -1276,49 +1278,79 @@ function PortraitRow({ board, baseDelay }: { board: Board; baseDelay: number }) 
 }
 
 
-/* Real free photo (Wikipedia/Wikimedia Commons) for portrait boards:
-   large, centered, marker-framed with slight tilt + shadow, tiny
-   credit line underneath. Any load error -> drawing fallback. */
+/* Real free photos (Wikipedia/Wikimedia Commons) for portrait
+   boards: a collage of 2-4 taped photos showing what the
+   description talks about — main subject larger, the trophy /
+   place / object / context it mentions smaller around it. Each
+   keeps the loved design: white marker frame, slight tilt, tape
+   corners, Caveat caption, tiny credit. A photo that fails to load
+   drops out; if none load, the drawing fallback takes over. Older
+   boards with only board.photo still show their single photo. */
 function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }) {
-  const [failed, setFailed] = useState(false);
-  const photo = board.photo;
+  const [failed, setFailed] = useState<string[]>([]);
   const steps = pickSteps(board).slice(0, 3);
-  if (!photo?.url || failed) return <PortraitRow board={board} baseDelay={baseDelay} />;
-  const caption = steps[0]?.caption;
+  const stored = (board.photos ?? []).filter((ph) => ph?.url);
+  const all = stored.length ? stored : board.photo?.url ? [board.photo] : [];
+  const photos = all.filter((ph) => !failed.includes(ph.url)).slice(0, 4);
+  if (!photos.length) return <PortraitRow board={board} baseDelay={baseDelay} />;
+  const tilts = [-1.1, 1.4, -1.8, 1];
+  const captionColors = [GREEN, AMBER, BLUE, "#7a4fa3"];
   return (
-    <figure className="qd-board-pop relative mx-auto flex flex-col items-center"
-      style={vars(baseDelay)}
-      aria-label={`Real photo of ${board.title || "this subject"} from Wikimedia Commons`}>
-      <div className="relative" style={{ transform: "rotate(-1.1deg)" }}>
-        {/* marker frame */}
-        <div className="rounded-[14px] p-[7px]"
-          style={{
-            background: "#ffffff",
-            border: `3.5px solid ${INK}`,
-            borderRadius: "16px 20px 15px 22px / 20px 15px 22px 16px",
-            boxShadow: "0 3px 6px rgba(30,42,58,.28), 0 18px 36px rgba(30,42,58,.30), inset 0 1px 0 rgba(255,255,255,.9)",
-          }}>
-          <img src={photo.url} alt={board.title || "Portrait"} loading="lazy"
-            onError={() => setFailed(true)}
-            className="block max-h-[min(46svh,430px)] w-auto max-w-[min(78vw,560px)] rounded-[9px] object-cover" />
-        </div>
-        {/* tape corners */}
-        <div aria-hidden="true" className="absolute -left-4 -top-3 h-6 w-20 rounded-[3px]"
-          style={{ background: "rgba(255,233,138,.75)", transform: "rotate(-38deg)", boxShadow: "0 2px 4px rgba(30,42,58,.18)" }} />
-        <div aria-hidden="true" className="absolute -right-4 -top-3 h-6 w-20 rounded-[3px]"
-          style={{ background: "rgba(255,233,138,.75)", transform: "rotate(38deg)", boxShadow: "0 2px 4px rgba(30,42,58,.18)" }} />
-      </div>
-      {caption && (
-        <figcaption className="mt-3 text-center leading-tight"
-          style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.5rem,4vw,2.1rem)", color: GREEN, transform: "rotate(-0.6deg)" }}>
-          {caption}
-        </figcaption>
-      )}
-      <div className="mt-1 max-w-[560px] text-center text-[11px] leading-snug" style={{ color: "#6b7a6d" }}>
-        Photo: {photo.credit} · {photo.license} ·{" "}
-        <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Wikimedia Commons</a>
-      </div>
-    </figure>
+    <div className="relative mx-auto flex w-full max-w-[820px] flex-wrap items-end justify-center gap-x-4 gap-y-3 px-1"
+      role="img"
+      aria-label={`Real photos for ${board.title || "this subject"} from Wikimedia Commons: ${photos.map((ph, i) => ph.caption || steps[i]?.caption || board.title || "photo").join("; ")}`}>
+      {photos.map((photo, i) => {
+        const main = i === 0;
+        const caption = photo.caption || steps[i]?.caption || (main ? steps[0]?.caption : "");
+        return (
+          <figure key={photo.url}
+            className="qd-board-pop relative flex flex-col items-center"
+            style={{
+              ...vars(baseDelay + i * 0.28),
+              flex: main ? "1 1 290px" : "1 1 175px",
+              maxWidth: main ? 384 : 248,
+              minWidth: main ? 230 : 150,
+            }}>
+            <div className="relative w-full" style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
+              {/* marker frame */}
+              <div className="rounded-[14px] p-[7px]"
+                style={{
+                  background: "#ffffff",
+                  border: `3.5px solid ${INK}`,
+                  borderRadius: "16px 20px 15px 22px / 20px 15px 22px 16px",
+                  boxShadow: "0 3px 6px rgba(30,42,58,.28), 0 18px 36px rgba(30,42,58,.30), inset 0 1px 0 rgba(255,255,255,.9)",
+                }}>
+                <img src={photo.url} alt={caption || board.title || "Photo"} loading="lazy"
+                  onError={() => setFailed((f) => [...f, photo.url])}
+                  className="block w-full rounded-[9px] object-cover"
+                  style={{ height: main ? "min(40svh, 400px)" : "min(26svh, 242px)" }} />
+              </div>
+              {/* tape corners */}
+              <div aria-hidden="true" className="absolute -left-4 -top-3 h-6 w-20 rounded-[3px]"
+                style={{ background: "rgba(255,233,138,.75)", transform: "rotate(-38deg)", boxShadow: "0 2px 4px rgba(30,42,58,.18)" }} />
+              <div aria-hidden="true" className="absolute -right-4 -top-3 h-6 w-20 rounded-[3px]"
+                style={{ background: "rgba(255,233,138,.75)", transform: "rotate(38deg)", boxShadow: "0 2px 4px rgba(30,42,58,.18)" }} />
+            </div>
+            {caption && (
+              <figcaption className="mt-2.5 text-center leading-tight"
+                style={{
+                  fontFamily: "Caveat, cursive", fontWeight: 700,
+                  fontSize: main ? "clamp(1.5rem,4vw,2.1rem)" : "clamp(1.2rem,3.2vw,1.55rem)",
+                  color: captionColors[i % captionColors.length],
+                  transform: `rotate(${i % 2 === 0 ? -0.6 : 0.5}deg)`,
+                }}>
+                {caption}
+              </figcaption>
+            )}
+            <div className="mt-0.5 max-w-full truncate text-center text-[11px] leading-snug" style={{ color: "#6b7a6d" }}
+              title={`${photo.credit} · ${photo.license}`}>
+              Photo: {photo.credit} · {photo.license} ·{" "}
+              <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Wikimedia Commons</a>
+            </div>
+          </figure>
+        );
+      })}
+    </div>
   );
 }
 

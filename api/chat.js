@@ -6,13 +6,24 @@
 //           real numbers/terms in the middle of the board for school
 //           work; step pictures + <=6-word captions support below),
 //           checkQuestion, verifyHint, topic, checkResult, flashcards[],
-//           chatImage{photo|null,diagram|null,caption}|null } }
-// Chat Mode has no board, but when the topic has a clear visual
-// subject chatImage carries ONE representing image: a free Wikimedia
-// photo for a person/place/animal/object, else a hand-drawn diagram
-// kind for a concept. Null for small talk/feelings. Work Mode: null.
+//           chatImage{photo|null,photos[],diagram|null,caption}|null } }
+// Portrait boards and Chat Mode carry 2-4 free Wikimedia photos of
+// the subjects actually mentioned (main subject first, then the
+// trophy/place/object/concept in the description), each taped up
+// with its own caption + credit; board.photo / chatImage.photo stay
+// as the first photo for backward compat. Chat concepts with no
+// photographable subjects fall back to a hand-drawn diagram kind.
+// Null for small talk/feelings. Steps-mode boards: no photos.
 
 const DIAGRAM_KINDS = ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe", "person", "signal", "vessel", "vesselopen", "heartpump", "lung", "muscle", "bone", "bulb", "gear", "target", "stairs", "shield", "spark", "athlete", "scientist", "leader", "artist", "soldier", "landmark", "dog", "cat", "bird", "horse"];
+const photoQueriesSchema = {
+  type: "ARRAY",
+  items: {
+    type: "OBJECT",
+    properties: { query: { type: "STRING" }, caption: { type: "STRING" } },
+    required: ["query", "caption"],
+  },
+};
 const boardSchema = {
   type: "OBJECT",
   properties: {
@@ -34,9 +45,9 @@ const boardSchema = {
       },
     },
     equation: { type: "STRING", nullable: true },
-    photoQuery: { type: "STRING", nullable: true },
+    photoQueries: photoQueriesSchema,
   },
-  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "photoQuery"],
+  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "photoQueries"],
 };
 const cardSchema = {
   type: "OBJECT",
@@ -56,11 +67,11 @@ const zionSchema = {
     chatImage: {
       type: "OBJECT", nullable: true,
       properties: {
-        photoQuery: { type: "STRING", nullable: true },
+        photoQueries: photoQueriesSchema,
         diagram: { type: "STRING", enum: DIAGRAM_KINDS, nullable: true },
         caption: { type: "STRING" },
       },
-      required: ["photoQuery", "diagram", "caption"],
+      required: ["photoQueries", "diagram", "caption"],
     },
   },
   required: ["reply", "board", "checkQuestion", "verifyHint", "topic", "checkResult", "flashcards", "chatImage"],
@@ -100,11 +111,12 @@ CHAT MODE — JUST TALK
 - Friendly, curious, a little playful. No lesson structure, no quiz questions unless they ask.
 - If a study question comes up naturally, answer it simply and offer Work Mode if they want to go deeper.
 - board must be null. checkQuestion must be null. flashcards must be an empty list. topic must be null. checkResult must be null.
-- chatImage: ONE image representing what you're talking about, whenever the topic has a clear visual subject — even in Chat Mode, show don't just tell. Recognize what kind of ask it is:
-  * Asking about a specific person, place, animal, or object (who/what/where it is, what it looks like, tell me about X): chatImage.photoQuery = the EXACT name for a free real Wikimedia photo (e.g. "Marie Curie", "Eiffel Tower", "Red panda", no extra words), and chatImage.diagram = the closest matching drawing kind as a fallback if no photo is found ("scientist"/"athlete"/"leader"/"artist"/"soldier"/"person"/"landmark"/"dog"/"cat"/"bird"/"horse"/"fish" or the exact object kind).
-  * A concept, process, school problem, game, sport, or thing with no single real photo (photosynthesis, fractions, gravity, Clash Royale strategy, how blood flows): chatImage.photoQuery = null, chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard).
-  * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force a random/generic image onto a conversation that isn't about a thing.
-  * caption = one short line naming what's pictured (max 8 words, e.g. "Marie Curie in her laboratory", "A plant turning sunlight into food"). Never describe the image in your reply text; the caption does that.
+- chatImage: 2-4 images showing what you're talking about, whenever the topic has clear visual subjects — even in Chat Mode, show don't just tell. Recognize what kind of ask it is:
+  * Asking about a specific person, place, animal, object, event, or topic (who/what/where it is, what it looks like, tell me about X): chatImage.photoQueries = 2-4 EXACT subjects for free real Wikimedia photos, MAIN subject first, then the other real things your reply actually mentions — their trophy, team, stadium, city, tool, habitat, food, water, era, whatever the description talks about (e.g. Lamine Yamal -> [{query:"Lamine Yamal",caption:"Young left-footed winger in kit"},{query:"UEFA Euro 2024 trophy",caption:"Euro 2024 trophy he lifted"},{query:"Camp Nou",caption:"Barcelona's home stadium"}]; Marie Curie -> herself, her laboratory, radium, Paris). Each query is the exact searchable name with no extra words; each caption is max 6 words naming that picture. Never invent a subject your reply does not mention, never repeat a query, and if only one subject is genuinely mentioned, still add the closest real context your reply names rather than padding with random pictures. chatImage.diagram = the closest matching drawing kind as a fallback if no photo is found ("scientist"/"athlete"/"leader"/"artist"/"soldier"/"person"/"landmark"/"dog"/"cat"/"bird"/"horse"/"fish" or the exact object kind).
+  * A concept/process/school problem whose parts are real photographable things (photosynthesis -> leaf, sunlight, water; the water cycle -> ocean, clouds, rain): photoQueries for those 2-4 parts in the order you mention them, diagram = best drawing kind as fallback.
+  * A concept, game, sport, or strategy with no real photographable subjects (fractions, gravity as an idea, Clash Royale strategy, how blood flows inside the body): chatImage.photoQueries = [], chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard).
+  * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force random/generic images onto a conversation that isn't about a thing.
+  * caption = one short line naming the main picture (max 8 words). Never describe the images in your reply text; the captions do that.
 - Keep reply conversational and short: usually 100-180 words, full but warm, direct, no filler.`;
   }
   return `${base}
@@ -115,7 +127,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
 - reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Give FULL info: usually 180-300 words (3-4 short paragraphs) so the student actually learns it — direct answer first, then why/how it works, a concrete example, and one interesting/useful detail. For a person, place, event, or thing they ask about: who/what, when, why they matter, key facts/numbers, and what happened next. Never leave them needing to ask again for basic info. Shorter only for a quick check/practice answer or small talk. Use real numbers/names. For school work the board's middle shows the worked lines (numbers/terms) with step pictures below, so your reply carries the explanation of WHY each line follows, plus a concrete example; do not just read the board lines back. Never describe the board drawing. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
 - FIRST DECIDE board.mode — STEPS or PORTRAIT. This choice matters: draw what the student is actually asking to see.
-  * mode "portrait" when they ask WHO someone is, WHAT a person/place/animal/object looks like, or to describe/recognize a specific person, place, animal, or thing (e.g. "Who was Marie Curie?", "What does a red panda look like?", "Tell me about the Eiffel Tower"). The board SHOWS HOW IT LOOKS: one large central appearance drawing + feature captions, NOT a process sequence and NOT numbered steps. board.center = 2-4 short identifying fact lines centered (name; dates or role; known for; one key fact, each max 40 chars, e.g. ["Marie Curie", "1867-1934 - physicist", "Known for: radioactivity", "Two Nobel Prizes"]). steps = 1-3 appearance drawings ONLY: steps[0] is the main subject drawn large, drawn as the closest matching kind ("athlete" sportsperson in kit with ball, "scientist" lab coat/glasses/flask, "leader" suit/tie at podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "person" anyone else, "landmark" famous building/place, "dog"/"cat"/"bird"/"horse"/"fish" animals, or the exact object kind like "car"/"rocket"/"pyramid"). Optional steps[1-2] are a signature tool/object/place tied to them (e.g. scientist + "microscope", athlete + "soccer", leader + "landmark"). Each caption = a VISIBLE feature max 6 words (e.g. "Wild grey hair, round glasses", "White lab coat, holding flask", "Iron lattice tower, four legs") so the student can picture/recognize them. board.photoQuery = the EXACT name to look up a free real photo for (e.g. "Marie Curie", "Eiffel Tower", "Red panda") — the person/place/animal/object itself, no extra words. In steps mode photoQuery must be null. The board may show a real Wikimedia photo; describe their real distinguishing features in words too. Never invent appearance details you do not know.
+  * mode "portrait" when they ask WHO someone is, WHAT a person/place/animal/object looks like, or to describe/recognize a specific person, place, animal, or thing (e.g. "Who was Marie Curie?", "What does a red panda look like?", "Tell me about the Eiffel Tower"). The board SHOWS HOW IT LOOKS: one large central appearance drawing + feature captions, NOT a process sequence and NOT numbered steps. board.center = 2-4 short identifying fact lines centered (name; dates or role; known for; one key fact, each max 40 chars, e.g. ["Marie Curie", "1867-1934 - physicist", "Known for: radioactivity", "Two Nobel Prizes"]). steps = 1-3 appearance drawings ONLY: steps[0] is the main subject drawn large, drawn as the closest matching kind ("athlete" sportsperson in kit with ball, "scientist" lab coat/glasses/flask, "leader" suit/tie at podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "person" anyone else, "landmark" famous building/place, "dog"/"cat"/"bird"/"horse"/"fish" animals, or the exact object kind like "car"/"rocket"/"pyramid"). Optional steps[1-2] are a signature tool/object/place tied to them (e.g. scientist + "microscope", athlete + "soccer", leader + "landmark"). Each caption = a VISIBLE feature max 6 words (e.g. "Wild grey hair, round glasses", "White lab coat, holding flask", "Iron lattice tower, four legs") so the student can picture/recognize them. board.photoQueries = 2-4 EXACT subjects to look up free real photos for, MAIN subject first, then the other real things your description actually mentions — their trophy, team, stadium, city, tool, habitat, food, water, era, whatever you talk about (e.g. Lamine Yamal -> [{query:"Lamine Yamal",caption:"Young left-footed winger in kit"},{query:"UEFA Euro 2024 trophy",caption:"Euro 2024 trophy he lifted"},{query:"Camp Nou",caption:"Barcelona's home stadium"}]; "Marie Curie" -> herself, her laboratory, radium, Paris; "Red panda" -> the animal, bamboo forest, its habitat). Each query is the exact searchable name with no extra words; each caption is max 6 words naming that picture. Never invent a subject your reply does not mention and never repeat a query. In steps mode photoQueries must be []. The board shows these as a collage of taped real Wikimedia photos, main one larger; describe their real distinguishing features in words too. Never invent appearance details you do not know.
   * mode "steps" for everything else: how something works, a process, math, science working, essay structure, strategy, how to do something. Steps mode is exactly as described below (center = worked lines, steps = 3-6 stage pictures in order with arrows/numbers).
   * Mixed question (who X is AND how their work/process works): pick the mode matching the main ask; if they mainly ask who/what it looks like, portrait, and explain the process in the reply words.
 - board.center — IN STEPS MODE, THE MIDDLE OF THE BOARD, REQUIRED FOR ALL SCHOOL WORK (in portrait mode use the identifying-facts center described above instead): an array of 2-6 SHORT lines (max 40 characters each) written large and centered, carrying the actual numbers/terms from THIS question so a student can follow the working at a glance. Math: the equation solved line by line with real numbers, one move per line, final line = the answer (e.g. ["2x + 70 = 122", "2x = 122 - 70", "2x = 52", "x = 52 / 2", "x = 26"]). Science: the formula, then the numbers plugged in, then the result with units (e.g. ["F = m x a", "F = 5 kg x 3 m/s2", "F = 15 N"]). Essays/writing: the centered outline with a short phrase each (e.g. ["Thesis: phones distract in class", "Evidence: study / example", "Analysis: why it matters", "Conclusion: restate + so what"]). History/social studies: a timeline or key terms with dates (e.g. ["1776 - Declaration signed", "1783 - Treaty of Paris", "1787 - Constitution written"]). Language/reading: the pattern, conjugation, or main-idea chain, one piece per line. Use plain keyboard symbols (+ - x / = ->) and the student's own numbers/words, never generic placeholders. center is null ONLY for casual, game, sport, or life topics with no school working to show, and for pure small talk. Homework/practice problems: center shows the problem and the setup lines only, ending with a "Your turn: ..." line — never the final answer they are meant to find; worked examples and direct explanations go all the way to the answer.
@@ -269,6 +281,50 @@ async function portraitPhoto(query) {
   } finally { clearTimeout(timer); }
 }
 
+
+/* Normalize Gemini's photoQueries ([{query,caption}] preferred; a
+   bare string list or legacy single photoQuery also accepted):
+   trimmed, deduped case-insensitively, capped at 4. */
+function clampPhotoQueries(raw, legacyQuery, maxCaptionWords = 6) {
+  const items = Array.isArray(raw) ? raw : [];
+  const seen = new Set();
+  const out = [];
+  for (const item of items) {
+    const query = String(typeof item === "string" ? item : item?.query || "")
+      .replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!query || seen.has(query.toLowerCase())) continue;
+    seen.add(query.toLowerCase());
+    const caption = String(typeof item === "string" ? "" : item?.caption || "")
+      .replace(/\s+/g, " ").trim().replace(/\.+$/, "")
+      .split(" ").filter(Boolean).slice(0, maxCaptionWords).join(" ").slice(0, 60);
+    out.push({ query, caption });
+    if (out.length >= 4) break;
+  }
+  if (!out.length && legacyQuery) {
+    const query = String(legacyQuery).replace(/\s+/g, " ").trim().slice(0, 80);
+    if (query) out.push({ query, caption: "" });
+  }
+  return out;
+}
+
+/* Fetch 2-4 Wikimedia photos in parallel (each lookup keeps its own
+   6s timeout inside portraitPhoto). Failures drop out, duplicate
+   files dedupe by URL, order = query order (main subject first).
+   Each photo carries its own caption + credit/license. */
+async function resolvePhotos(queries) {
+  if (!queries?.length) return [];
+  const found = await Promise.all(queries.map(async ({ query, caption }) => {
+    const photo = await portraitPhoto(query);
+    return photo ? { ...photo, caption } : null;
+  }));
+  const seen = new Set();
+  return found.filter((photo) => {
+    if (!photo || seen.has(photo.url)) return false;
+    seen.add(photo.url);
+    return true;
+  }).slice(0, 4);
+}
+
 function clampZion(z, mode) {
   const out = {
     reply: String(z?.reply || "I'm here. Tell me a little more.").slice(0, 2600),
@@ -280,14 +336,14 @@ function clampZion(z, mode) {
     // fallback. Neither usable -> null, reply still stands.
     const ci = z?.chatImage;
     if (ci && typeof ci === "object") {
-      const photoQuery = String(ci.photoQuery || "").trim().slice(0, 80) || null;
+      const photoQueries = clampPhotoQueries(ci.photoQueries, ci.photoQuery, 6);
       const diagram = DIAGRAM_KINDS.includes(ci.diagram) ? ci.diagram : null;
-      if (photoQuery || diagram) {
+      if (photoQueries.length || diagram) {
         out.chatImage = {
-          photo: null, diagram,
+          photo: null, photos: [], diagram,
           caption: String(ci.caption || "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
             .split(" ").filter(Boolean).slice(0, 10).join(" ").slice(0, 80),
-          photoQuery, // internal: handler resolves + deletes
+          photoQueries, // internal: handler resolves + deletes
         };
       }
     }
@@ -321,7 +377,8 @@ function clampZion(z, mode) {
       diagram: steps[0]?.diagram || (DIAGRAM_KINDS.includes(z.board.diagram) ? z.board.diagram : "steps"),
       diagrams: steps.map((s) => s.diagram), // backward compat
       keyIdea: "", center: center.length ? center : null, steps, equation: null,
-      photo: null, photoQuery: boardMode === "portrait" ? String(z.board.photoQuery || "").trim().slice(0, 80) || null : null,
+      photo: null, photos: [],
+      photoQueries: boardMode === "portrait" ? clampPhotoQueries(z.board.photoQueries, z.board.photoQuery, 6) : [],
     };
   }
   out.checkQuestion = z?.checkQuestion ? String(z.checkQuestion).slice(0, 300) : null;
@@ -365,17 +422,19 @@ export default async function handler(req, res) {
     if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.dataBase64 } });
     const z = await gemini({ system: zionSystem(mode, body.profile ?? {}, !!image), parts, schema: zionSchema });
     const zion = clampZion(z, mode);
-    if (zion.board?.mode === "portrait" && zion.board.photoQuery) {
-      zion.board.photo = await portraitPhoto(zion.board.photoQuery);
+    if (zion.board?.mode === "portrait" && zion.board.photoQueries?.length) {
+      zion.board.photos = await resolvePhotos(zion.board.photoQueries);
+      zion.board.photo = zion.board.photos[0] ?? null; // single-photo compat
     }
-    if (zion.board) delete zion.board.photoQuery;
-    if (zion.chatImage?.photoQuery) {
-      zion.chatImage.photo = await portraitPhoto(zion.chatImage.photoQuery);
+    if (zion.board) delete zion.board.photoQueries;
+    if (zion.chatImage?.photoQueries?.length) {
+      zion.chatImage.photos = await resolvePhotos(zion.chatImage.photoQueries);
+      zion.chatImage.photo = zion.chatImage.photos[0] ?? null; // single-photo compat
     }
     if (zion.chatImage) {
-      delete zion.chatImage.photoQuery;
-      // No photo and no drawing to fall back on: drop the card.
-      if (!zion.chatImage.photo && !zion.chatImage.diagram) zion.chatImage = null;
+      delete zion.chatImage.photoQueries;
+      // No photos and no drawing to fall back on: drop the card.
+      if (!zion.chatImage.photos?.length && !zion.chatImage.diagram) zion.chatImage = null;
     }
     return res.status(200).json({ zion });
   } catch (err) {

@@ -2028,36 +2028,76 @@ export function App() {
   );
 }
 
-/* Chat Mode image card: the picture representing what Zion is
-   talking about, inside the bubble in a liquid-glass frame. Real
-   Wikimedia photo (with tiny credit) when there is one; photo load
-   error or no photo -> hand-drawn illustration on warm white. */
+/* Chat Mode image card: 2-4 pictures showing what Zion is talking
+   about, inside the bubble in a liquid-glass frame — main subject
+   larger, the trophy/place/object/context mentioned beside/below
+   it, each taped up like the whiteboard collage with its own
+   caption + tiny Wikimedia credit. Photos that fail to load drop
+   out; none left (or a concept with no photographable subjects)
+   -> hand-drawn illustration on warm white. Older messages with
+   only image.photo still show their single photo. */
 function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
-  const [photoFailed, setPhotoFailed] = useState(false);
-  const photo = image.photo?.url && !photoFailed ? image.photo : null;
-  if (!photo && !image.diagram) return null;
+  const [failed, setFailed] = useState<string[]>([]);
+  const stored = (image.photos ?? []).filter((ph) => ph?.url);
+  const all = stored.length ? stored : image.photo?.url ? [image.photo] : [];
+  const photos = all.filter((ph) => !failed.includes(ph.url)).slice(0, 4);
+  if (!photos.length && !image.diagram) return null;
+  const tilts = [-1, 1.3, -1.6, 0.9];
   return (
     <figure className="glass-lite qd-liquid mt-3 overflow-hidden rounded-[20px] p-2">
-      {photo ? (
-        <img src={photo.url} alt={image.caption || "Photo"} loading="lazy"
-          onError={() => setPhotoFailed(true)}
-          className="block max-h-72 w-full rounded-[14px] object-cover" />
+      {photos.length ? (
+        <div className={photos.length === 1 ? "" : "grid grid-cols-2 gap-2.5"}>
+          {photos.map((photo, i) => {
+            const main = i === 0;
+            const caption = photo.caption || (main ? image.caption : "");
+            return (
+              <div key={photo.url}
+                className={photos.length > 1 && main ? "col-span-2" : ""}
+                style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
+                <div className="relative rounded-[12px] p-[5px]"
+                  style={{
+                    background: "#ffffff",
+                    border: "2.5px solid #1e2a3a",
+                    borderRadius: "13px 16px 12px 17px / 16px 12px 17px 13px",
+                    boxShadow: "0 2px 5px rgba(30,42,58,.25), 0 10px 22px rgba(30,42,58,.28)",
+                  }}>
+                  <img src={photo.url} alt={caption || image.caption || "Photo"} loading="lazy"
+                    onError={() => setFailed((f) => [...f, photo.url])}
+                    className="block w-full rounded-[8px] object-cover"
+                    style={{ height: photos.length === 1 ? undefined : main ? 208 : 132, maxHeight: photos.length === 1 ? 288 : undefined }} />
+                  {/* tape corners */}
+                  <div aria-hidden="true" className="absolute -left-2.5 -top-2 h-4 w-12 rounded-[2px]"
+                    style={{ background: "rgba(255,233,138,.8)", transform: "rotate(-38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
+                  <div aria-hidden="true" className="absolute -right-2.5 -top-2 h-4 w-12 rounded-[2px]"
+                    style={{ background: "rgba(255,233,138,.8)", transform: "rotate(38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
+                </div>
+                {caption && (
+                  <figcaption className="px-1 pb-0.5 pt-1.5 text-center text-[13px] font-medium leading-snug text-[var(--text)]"
+                    style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: main ? 19 : 16 }}>
+                    {caption}
+                  </figcaption>
+                )}
+                <div className="truncate px-1 pb-0.5 text-center text-[10.5px] leading-snug opacity-70"
+                  title={`${photo.credit} · ${photo.license}`}>
+                  Photo: {photo.credit} · {photo.license} ·{" "}
+                  <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Wikimedia Commons</a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       ) : (
-        <div className="rounded-[14px] px-3 py-2"
-          style={{ background: "linear-gradient(158deg,#ffffff 0%,#fdfdf7 55%,#f4f4ea 100%)", boxShadow: "inset 0 2px 14px rgba(30,42,58,.14)" }}>
-          <ChatDrawing kind={image.diagram!} />
-        </div>
-      )}
-      {image.caption && (
-        <figcaption className="px-1.5 pb-0.5 pt-2 text-[13.5px] font-medium leading-snug text-[var(--text)]">
-          {image.caption}
-        </figcaption>
-      )}
-      {photo && (
-        <div className="px-1.5 pb-1 text-[11px] leading-snug opacity-70">
-          Photo: {photo.credit} · {photo.license} ·{" "}
-          <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Wikimedia Commons</a>
-        </div>
+        <>
+          <div className="rounded-[14px] px-3 py-2"
+            style={{ background: "linear-gradient(158deg,#ffffff 0%,#fdfdf7 55%,#f4f4ea 100%)", boxShadow: "inset 0 2px 14px rgba(30,42,58,.14)" }}>
+            <ChatDrawing kind={image.diagram!} />
+          </div>
+          {image.caption && (
+            <figcaption className="px-1.5 pb-0.5 pt-2 text-[13.5px] font-medium leading-snug text-[var(--text)]">
+              {image.caption}
+            </figcaption>
+          )}
+        </>
       )}
     </figure>
   );

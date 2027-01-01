@@ -18,9 +18,12 @@ export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "ar
    only) and absent on older stored boards, which still render.
    diagrams mirrors steps[].diagram for backward compat. */
 export type BoardStep = { diagram: DiagramKind; caption: string };
-/* Free real photo for portrait boards, from Wikipedia/Wikimedia Commons
-   (openly licensed). credit/license shown tiny under the photo. */
-export type BoardPhoto = { url: string; credit: string; license: string; sourceUrl: string };
+/* Free real photos for portrait boards / chat cards, from
+   Wikipedia/Wikimedia Commons (openly licensed): 2-4 subjects the
+   reply mentions (main first), each with its own caption and tiny
+   credit/license under it. photo = photos[0] for backward compat
+   with older stored boards/messages that only carry one. */
+export type BoardPhoto = { url: string; credit: string; license: string; sourceUrl: string; caption?: string };
 export type Board = {
   mode?: "steps" | "portrait";
   title: string;
@@ -31,12 +34,14 @@ export type Board = {
   steps: BoardStep[];
   equation: string | null;
   photo?: BoardPhoto | null;
+  photos?: BoardPhoto[];
 };
-/* Chat Mode image: ONE picture representing what Zion is talking
-   about — free Wikimedia photo for a person/place/animal/object,
-   else a hand-drawn diagram kind for a concept. Null/absent for
-   small talk, Work Mode, and older stored messages. */
-export type ChatImage = { photo: BoardPhoto | null; diagram: DiagramKind | null; caption: string };
+/* Chat Mode images: 2-4 pictures showing what Zion is talking
+   about — free Wikimedia photos of the subjects mentioned (main
+   first), else a hand-drawn diagram kind for a concept with no
+   photographable subjects. Null/absent for small talk, Work Mode,
+   and older stored messages (which may carry only photo). */
+export type ChatImage = { photo: BoardPhoto | null; photos?: BoardPhoto[]; diagram: DiagramKind | null; caption: string };
 export type Profile = { name: string; grade: string; subject: string; style: string; goal: string; onboarded: boolean };
 export type Settings = { theme: "auto" | "day" | "night"; focusMode: boolean; quietMode: boolean; showZion: boolean };
 export type Message = {
@@ -190,12 +195,20 @@ export const api = {
         topic: mode === "chat" ? null : (z.topic ?? board?.title ?? null),
         checkResult: mode === "chat" ? null : (z.checkResult ?? null),
         flashcardsSaved: 0, imageUrl: null, createdAt: new Date().toISOString(),
-        chatImage: mode === "chat" && z.chatImage && (z.chatImage.photo?.url || z.chatImage.diagram)
-          ? {
-              photo: z.chatImage.photo?.url ? z.chatImage.photo : null,
-              diagram: z.chatImage.diagram ?? null,
-              caption: String(z.chatImage.caption || ""),
-            }
+        chatImage: mode === "chat" && z.chatImage &&
+          ((Array.isArray(z.chatImage.photos) && z.chatImage.photos.some((ph: any) => ph?.url)) ||
+            z.chatImage.photo?.url || z.chatImage.diagram)
+          ? (() => {
+              const photos = (Array.isArray(z.chatImage.photos) ? z.chatImage.photos : [])
+                .filter((ph: any) => ph?.url).slice(0, 4);
+              if (!photos.length && z.chatImage.photo?.url) photos.push(z.chatImage.photo);
+              return {
+                photo: photos[0] ?? null,
+                photos,
+                diagram: z.chatImage.diagram ?? null,
+                caption: String(z.chatImage.caption || ""),
+              };
+            })()
           : null,
       };
       if (mode === "work" && Array.isArray(z.flashcards) && z.flashcards.length) {
