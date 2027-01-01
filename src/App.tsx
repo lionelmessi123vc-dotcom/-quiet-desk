@@ -3,6 +3,9 @@ import {
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fileToBase64, type ApiResponse } from "./api";
+import {
+  getAccountState, initAccounts, onAccountChange, signIn, signOut, signUp, type AccountState,
+} from "./supabase";
 import { Landscape } from "./landscape";
 import { Whiteboard, EmptyBoard, SketchingBoard, ChatDrawing, MathText, type Board } from "./whiteboard";
 
@@ -1261,8 +1264,83 @@ function Tutorial({ onPrepare, onClose }: { onPrepare: (id: TourStepId) => void;
 
 /* ---------------- main app ---------------- */
 
+/* Student account (Supabase): sign up/in, sign out, sync status.
+   Guest mode is untouched when env vars are missing — this just says
+   accounts are being set up. Liquid glass to match Desk settings. */
+function AccountSection() {
+  const [account, setAccount] = useState<AccountState>(getAccountState());
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => onAccountChange(setAccount), []);
+  const run = async (fn: () => Promise<string | null>) => {
+    setBusy(true); setNote(null);
+    const err = await fn();
+    setBusy(false);
+    if (err) setNote(err);
+    else setPassword("");
+  };
+  const inputCls = "glass-lite min-h-[48px] w-full rounded-2xl px-4 text-[15px] text-[var(--text)] outline-none placeholder:text-[var(--dim)]";
+  return (
+    <div className="mt-6">
+      <h3 className="text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Student account</h3>
+      {!account.configured ? (
+        <p className="glass-lite qd-liquid mt-2 rounded-2xl px-4 py-3 text-[13px] leading-relaxed text-[var(--dim)]">
+          Accounts are being set up — you're in guest mode, and everything
+          saves on this device. Once accounts turn on, signing in will sync
+          your desk across devices.
+        </p>
+      ) : account.user ? (
+        <div className="glass-lite qd-liquid mt-2 rounded-2xl px-4 py-3">
+          <p className="text-[15px] font-semibold text-[var(--text)]">{account.user.email}</p>
+          <p className="mt-0.5 text-[13px] text-[var(--dim)]" role="status">
+            {account.syncStatus === "synced" && "Synced — your desk follows you across devices."}
+            {account.syncStatus === "saving" && "Saving to your account…"}
+            {account.syncStatus === "loading" && "Loading your desk…"}
+            {account.syncStatus === "error" && `Sync hit a problem${account.syncError ? `: ${account.syncError}` : ""}. Your work is still saved on this device.`}
+            {account.syncStatus === "guest" && "Signed in."}
+          </p>
+          <button type="button" disabled={busy}
+            onClick={() => void run(async () => { await signOut(); return null; })}
+            className="glass-lite mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full text-sm font-semibold text-[var(--text)] transition active:scale-[.98] disabled:opacity-60">
+            Sign out
+          </button>
+        </div>
+      ) : (
+        <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void run(() => signIn(email, password)); }}>
+          <p className="text-[13px] leading-relaxed text-[var(--dim)]">
+            Sign in to sync your profile, chats, flashcards and progress across devices. Guest work on this device comes with you.
+          </p>
+          <input type="email" required autoComplete="email" placeholder="Email" value={email}
+            onChange={(e) => setEmail(e.target.value)} className={inputCls} aria-label="Email" />
+          <input type="password" required minLength={6} autoComplete="current-password" placeholder="Password (6+ characters)" value={password}
+            onChange={(e) => setPassword(e.target.value)} className={inputCls} aria-label="Password" />
+          {note && <p className="text-[13px] font-medium text-[var(--text)]" role="status">{note}</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <button type="submit" disabled={busy}
+              className="flex min-h-[52px] items-center justify-center rounded-full qd-primary text-[15px] font-semibold transition active:scale-[.98] disabled:opacity-60">
+              {busy ? "One sec…" : "Sign in"}
+            </button>
+            <button type="button" disabled={busy}
+              onClick={() => void run(() => signUp(email, password))}
+              className="glass-lite flex min-h-[52px] items-center justify-center rounded-full text-[15px] font-semibold text-[var(--text)] transition active:scale-[.98] disabled:opacity-60">
+              Create account
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 export function App() {
   const queryClient = useQueryClient();
+  useEffect(() => {
+    // No-op in guest mode (no Supabase env vars). On login, cloud data
+    // merges in and every query refreshes to the student's real desk.
+    initAccounts(() => { void queryClient.invalidateQueries(); });
+  }, [queryClient]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"home" | "chat" | "cards" | "progress">("home");
   const [mode, setMode] = useState<Mode>("work");
@@ -1992,6 +2070,8 @@ export function App() {
                 <Icon d={I.x} />
               </button>
             </div>
+
+            <AccountSection />
 
             <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Environment</h3>
             <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Environment">

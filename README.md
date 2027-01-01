@@ -4,9 +4,13 @@ The real Quiet Desk, ported faithfully from the Muse Space: same
 `App.tsx`, `landscape.tsx`, `whiteboard.tsx`, `theme.css` and self-hosted
 fonts. Only the data layer changed for the public web:
 
-- Guest v1: profile, settings, conversations, flashcards, progress and
-  streak persist in the student's browser (`localStorage`). No accounts yet
-  (Supabase accounts come next).
+- Guest mode: profile, settings, conversations, flashcards, progress and
+  streak persist in the student's browser (`localStorage`).
+- Student accounts (Supabase, optional): email + password sign-up/in in
+  Desk settings; the whole desk syncs to a per-student `user_data` row
+  (RLS: own row only) and merges guest work on first login. Activates
+  only when the two `VITE_SUPABASE_*` env vars below are set — without
+  them the app stays guest-only and says accounts are being set up.
 - Zion runs through `api/chat.js` (Vercel serverless) calling Google Gemini.
   The key never reaches the browser.
 
@@ -19,6 +23,30 @@ fonts. Only the data layer changed for the public web:
      products; move to a paid tier before a paid plan / sensitive data.
    - `GEMINI_MODEL` — optional, defaults to `gemini-2.5-flash`.
 3. Deploy. Every push to `main` redeploys automatically.
+
+## Turn on student accounts (Supabase, free tier)
+1. supabase.com → New project (free). Pick a strong database password
+   and save it somewhere safe; region closest to your students.
+2. In the project: **SQL Editor → New query**, paste all of
+   `supabase/schema.sql`, **Run**. (Creates `user_data` + RLS policies.)
+3. **Authentication → Providers → Email**: make sure Email is enabled.
+   Optional but easier for students: turn **Confirm email** OFF so
+   sign-up works instantly (leave ON if you prefer verified emails —
+   the app tells them to check their inbox).
+4. **Authentication → URL Configuration**: set Site URL to your live
+   site (e.g. `https://quiet-desk-app.vercel.app`) and add it under
+   Redirect URLs too.
+5. **Project Settings → API**: copy **Project URL** and the **anon /
+   public** key. Never copy `service_role` into the frontend/Vercel
+   `VITE_` vars.
+6. Vercel → project → **Settings → Environment Variables**, add:
+   - `VITE_SUPABASE_URL` = the Project URL
+   - `VITE_SUPABASE_ANON_KEY` = the anon/public key
+   Apply to Production (and Preview if you want), then **redeploy**
+   (Deployments → ⋯ → Redeploy) — Vite bakes `VITE_` vars in at build.
+7. Open the site → profile icon → Desk settings → Student account:
+   create an account, ask Zion something, then sign in on another
+   device/browser and confirm the desk follows you.
 
 ## Local
 `npm install && npm run build` (output in `dist/`).

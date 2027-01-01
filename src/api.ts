@@ -146,8 +146,51 @@ function load(): Store {
     return { ...emptyStore(), ...(JSON.parse(raw) as Store) };
   } catch { return emptyStore(); }
 }
-function save(s: Store) {
+let syncHandler: (() => void) | null = null;
+/* Registered by supabase.ts when a student is signed in; every local
+   save then schedules a debounced cloud upsert. Guest = no handler. */
+export function setSyncHandler(fn: (() => void) | null) { syncHandler = fn; }
+function save(s: Store, sync = true) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full: keep session usable */ }
+  if (sync) syncHandler?.();
+}
+
+/* ---- Supabase sync payload: the whole per-student store as one
+   jsonb row (profile/settings/conversations/flashcards; progress +
+   streak derive from those). ---- */
+export type UserData = Store;
+export function exportUserData(): UserData { return load(); }
+export function importUserData(remote: Partial<UserData> | null): UserData {
+  const guest = load();
+  if (!remote || typeof remote !== "object") return guest;
+  const r: Store = { ...emptyStore(), ...(remote as Store) };
+  const guestHasData = guest.conversations.length > 0 || guest.flashcards.length > 0 || guest.profile.onboarded;
+  const remoteHasData = r.conversations.length > 0 || r.flashcards.length > 0 || r.profile.onboarded;
+  if (!guestHasData) { save(r, false); return r; }
+  if (!remoteHasData) return guest; // first login: guest data becomes the account's
+  // Both sides have data: union, dedupe, re-id guest items that would
+  // collide with remote ids (ids are per-device counters).
+  let nextId = Math.max(r.nextId || 1, guest.nextId || 1);
+  const convKey = (c: Conversation) => `${c.title}|${c.messages[0]?.createdAt ?? c.updatedAt}`;
+  const seenConv = new Set(r.conversations.map(convKey));
+  const conversations = [...r.conversations];
+  for (const c of guest.conversations) {
+    if (seenConv.has(convKey(c))) continue;
+    conversations.push({ ...c, id: nextId++, messages: c.messages.map((m) => ({ ...m, id: nextId++ })) });
+  }
+  const seenCard = new Set(r.flashcards.map((c) => norm(c.front)));
+  const flashcards = [...r.flashcards];
+  for (const c of guest.flashcards) {
+    if (seenCard.has(norm(c.front))) continue;
+    flashcards.push({ ...c, id: nextId++ });
+  }
+  const merged: Store = {
+    profile: r.profile.onboarded ? r.profile : guest.profile,
+    settings: r.settings,
+    conversations, flashcards, nextId,
+  };
+  save(merged, false);
+  return merged;
 }
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 const cardOut = (c: Store["flashcards"][number]): Flashcard => {
