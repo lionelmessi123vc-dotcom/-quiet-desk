@@ -1045,9 +1045,9 @@ export function ChatDrawing({ kind }: { kind: string }) {
     ? (kind as IlloKind)
     : (CHAT_KIND_MAP[kind] ?? "bulb");
   const half = ILLO_HALF_WIDTH[illo] ?? 88;
-  const s = Math.min(1.45, 196 / half);
+  const s = Math.min(1.0, 132 / half);
   return (
-    <svg viewBox="-212 -152 424 304" className="block h-auto w-full" role="img"
+    <svg viewBox="-212 -152 424 304" className="mx-auto block h-auto max-h-[140px] w-full sm:max-h-[180px]" role="img"
       aria-label={`Hand-drawn illustration: ${kind}`}>
       <Illustration kind={illo} x={0} y={0} s={s} delay={0.15} />
     </svg>

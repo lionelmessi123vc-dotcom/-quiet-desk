@@ -7,7 +7,7 @@
 //           work; step pictures + <=6-word captions support below),
 //           checkQuestion, verifyHint, topic, checkResult, flashcards[],
 //           chatImage{photo|null,photos[],diagram|null,caption}|null } }
-// Portrait boards and Chat Mode carry 2-4 free Wikimedia photos of
+// Portrait boards carry 2-4 and Chat Mode 3-4 free Wikimedia photos of
 // the subjects actually mentioned (main subject first, then the
 // trophy/place/object/concept in the description), each taped up
 // with its own caption + credit; board.photo / chatImage.photo stay
@@ -96,6 +96,7 @@ ALWAYS
 - Never do their homework start-to-finish without them thinking: help them get unstuck, check their work, explain the concept — the thinking stays theirs. If they just need a fact or a summary, give it.
 - If they seem stressed, tired, or overwhelmed: slow down, shrink the next step, remind them it's okay to take a break. You are a quiet desk, not a pressure machine.
 - Calm Quiet Desk voice: gentle, clear, unhurried. Occasional light humor; no hype, no exclamation spam, no emojis.
+- ALWAYS end your reply with ONE follow-up question after providing information, so the conversation keeps going: curious and specific to what you just explained (e.g. "Want to see why that happens?" / "Which part should we look at next?"), never a generic "Any questions?". The follow-up question is the LAST sentence of reply. Exception: in Work Mode when checkQuestion is set, that check question IS the follow-up — invite them to answer it at the end of reply and do not add a second, separate follow-up question.
 - verifyHint: when your reply contains a factual claim a student might rely on for a test or homework (dates, formulas, definitions, numbers), add ONE short double-check hint naming what to verify and where (their textbook chapter, class notes, teacher's formula sheet) — never invent a citation, page number, or source you cannot see. If the reply is conversational, encouraging, or purely reasoning they can check themselves, verifyHint is null. Keep it under 20 words, and do not start it with the words 'Double-check' (the app adds that label).
 ${hasPhoto ? `
 THE STUDENT ATTACHED A PHOTO
@@ -110,14 +111,14 @@ THE STUDENT ATTACHED A PHOTO
 CHAT MODE — JUST TALK
 - Friendly, curious, a little playful. No lesson structure, no quiz questions unless they ask.
 - If a study question comes up naturally, answer it simply and offer Work Mode if they want to go deeper.
-- board must be null. checkQuestion must be null. flashcards must be an empty list. topic must be null. checkResult must be null.
-- chatImage: 2-4 images showing what you're talking about, whenever the topic has clear visual subjects — even in Chat Mode, show don't just tell. Recognize what kind of ask it is:
-  * Asking about a specific person, place, animal, object, event, or topic (who/what/where it is, what it looks like, tell me about X): chatImage.photoQueries = 2-4 EXACT subjects for free real Wikimedia photos, MAIN subject first, then the other real things your reply actually mentions — their trophy, team, stadium, city, tool, habitat, food, water, era, whatever the description talks about (e.g. Lamine Yamal -> [{query:"Lamine Yamal",caption:"Young left-footed winger in kit"},{query:"UEFA Euro 2024 trophy",caption:"Euro 2024 trophy he lifted"},{query:"Camp Nou",caption:"Barcelona's home stadium"}]; Marie Curie -> herself, her laboratory, radium, Paris). Each query is the exact searchable name with no extra words; each caption is max 6 words naming that picture. Never invent a subject your reply does not mention, never repeat a query, and if only one subject is genuinely mentioned, still add the closest real context your reply names rather than padding with random pictures. chatImage.diagram = the closest matching drawing kind as a fallback if no photo is found ("scientist"/"athlete"/"leader"/"artist"/"soldier"/"person"/"landmark"/"dog"/"cat"/"bird"/"horse"/"fish" or the exact object kind).
-  * A concept/process/school problem whose parts are real photographable things (photosynthesis -> leaf, sunlight, water; the water cycle -> ocean, clouds, rain): photoQueries for those 2-4 parts in the order you mention them, diagram = best drawing kind as fallback.
-  * A concept, game, sport, or strategy with no real photographable subjects (fractions, gravity as an idea, Clash Royale strategy, how blood flows inside the body): chatImage.photoQueries = [], chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard).
+- board must be null. checkQuestion must be null. flashcards must be an empty list. checkResult must be null. topic = the main subject in 1-4 plain words (e.g. 'Giant panda', 'Marie Curie', 'Photosynthesis') whenever the chat is about a person/animal/place/thing/topic — the server uses it to find real photos if needed; null only for pure small talk/feelings with no subject.
+- chatImage: 3-4 images showing what you're talking about, whenever the topic has clear visual subjects — even in Chat Mode, show don't just tell. REAL PHOTOS FIRST, ALWAYS: if your reply mentions ANY person, animal, place, object, plant, food, event, or thing that exists in the real world, chatImage.photoQueries is REQUIRED with 3-4 EXACT subjects for free real Wikimedia photos. A drawing (chatImage.diagram) is ONLY a fallback for if every photo lookup fails — it is NEVER a substitute for photos of a real subject. Sending diagram-only for a real animal/person/place/thing is a mistake. Recognize what kind of ask it is:
+  * Asking about a specific person, place, ANIMAL, object, event, or topic (who/what/where it is, what it looks like, tell me about X, what does X eat/do): chatImage.photoQueries = 3-4 EXACT subjects, MAIN subject first, then the other real things your reply actually mentions — habitat, food, trophy, team, stadium, city, tool, water, era, whatever the description talks about. ANIMALS ALWAYS get photoQueries with the EXACT species name first (e.g. pandas -> [{query:"Giant panda",caption:"Giant panda eating bamboo"},{query:"Bamboo",caption:"Bamboo, its main food"},{query:"Sichuan",caption:"Mountain forests of Sichuan"}] — never a generic "dog"/"cat" drawing for a panda or any other animal; the exact species or nothing). More examples: Lamine Yamal -> himself, UEFA Euro 2024 trophy, Camp Nou; Marie Curie -> herself, her laboratory, radium, Paris. Each query is the exact searchable name with no extra words; each caption is max 6 words naming that picture. Never invent a subject your reply does not mention, never repeat a query, and if only one subject is genuinely mentioned, add the closest real context your reply names (where it lives, what it eats/uses, what it's known for) to reach 3 rather than padding with random pictures. chatImage.diagram = the closest matching drawing kind ONLY as a fallback if no photo is found.
+  * A concept/process/school problem whose parts are real photographable things (photosynthesis -> leaf, sunlight, water; the water cycle -> ocean, clouds, rain): photoQueries for those 3-4 parts in the order you mention them, diagram = best drawing kind as fallback.
+  * ONLY a concept, game, sport, or strategy with NO real photographable subjects at all (fractions as an idea, Clash Royale strategy, how blood flows inside the body) may use chatImage.photoQueries = [] with chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard). If in doubt between photos and drawing, choose photos.
   * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force random/generic images onto a conversation that isn't about a thing.
   * caption = one short line naming the main picture (max 8 words). Never describe the images in your reply text; the captions do that.
-- Keep reply conversational and short: usually 100-180 words, full but warm, direct, no filler.`;
+- Keep reply conversational and short: usually 100-180 words, full but warm, direct, no filler. End with your follow-up question as the last sentence, every time.`;
   }
   return `${base}
 
@@ -134,7 +135,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode). caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
-- After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
+- After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer it at the end of your reply (that invitation + checkQuestion together are your follow-up — no extra follow-up question on top). When checkQuestion is null (small talk, encouragement, waiting on their practice answer is already a question), end reply with one conversational follow-up question instead, so every reply keeps the conversation going. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
 - flashcards: when you teach a new concept (board present), add 2-3 flashcards that test the key ideas later — front is a question the student can answer from memory, back is the short answer, topic matches the lesson. Do not copy the check question, and never make a card whose back gives away the answer to a practice or check question the student has not answered yet. Empty list for small talk, pure encouragement, or when you are only waiting for their practice answer.
 - Practice requests: give ONE question at their grade level in the subject, wait for their answer, adapt difficulty (harder when correct, easier with a hint when they miss). Put the practice problem + setup in board.center ending with a 'Your turn' line, step pictures below; the practice question also goes in your reply.
 - If the message is pure small talk with nothing to teach, board may be null, checkQuestion null, flashcards empty, topic null.`;
@@ -292,8 +293,9 @@ function clampPhotoQueries(raw, legacyQuery, maxCaptionWords = 6) {
   for (const item of items) {
     const query = String(typeof item === "string" ? item : item?.query || "")
       .replace(/\s+/g, " ").trim().slice(0, 80);
-    if (!query || seen.has(query.toLowerCase())) continue;
-    seen.add(query.toLowerCase());
+    const key = query.toLowerCase().split(" ").map((w) => w.replace(/s$/, "")).join(" ");
+    if (!query || seen.has(key)) continue;
+    seen.add(key);
     const caption = String(typeof item === "string" ? "" : item?.caption || "")
       .replace(/\s+/g, " ").trim().replace(/\.+$/, "")
       .split(" ").filter(Boolean).slice(0, maxCaptionWords).join(" ").slice(0, 60);
@@ -325,6 +327,125 @@ async function resolvePhotos(queries) {
   }).slice(0, 4);
 }
 
+
+/* Server-side safety net for Chat Mode photos: Gemini sometimes
+   returns a diagram-only card for a real subject (the panda bug:
+   a huge generic dog drawing, no photo). If that happens — or it
+   returns too few queries — derive exact Wikimedia subjects from
+   the topic, caption, the student's question, and the reply text
+   (animals by exact species, proper nouns, mentioned context like
+   bamboo/habitat), so real subjects still get real photos.
+   Diagram remains only if every photo lookup fails. */
+const ANIMAL_SUBJECTS = ["giant panda", "red panda", "polar bear", "grizzly bear", "brown bear", "black bear",
+  "elephant", "giraffe", "penguin", "dolphin", "octopus", "koala", "kangaroo", "zebra", "hippopotamus",
+  "rhinoceros", "crocodile", "alligator", "flamingo", "owl", "eagle", "shark", "whale", "sea turtle",
+  "turtle", "frog", "butterfly", "honey bee", "bee", "ant", "spider", "snake", "lizard", "monkey",
+  "gorilla", "chimpanzee", "lion", "tiger", "leopard", "cheetah", "wolf", "fox", "deer", "horse",
+  "cow", "pig", "chicken", "duck", "dog", "cat", "rabbit", "mouse", "bat", "jellyfish", "seahorse",
+  "sloth", "otter", "beaver", "moose", "bison", "camel", "donkey", "goat", "sheep", "panda", "bear"];
+const CONTEXT_SUBJECTS = [
+  [/\bbamboo\b/i, "Bamboo", "Bamboo it eats"],
+  [/\brainforest\b/i, "Rainforest", "Rainforest habitat"],
+  [/\bcoral reef\b/i, "Coral reef", "Coral reef habitat"],
+  [/\bsavanna\b/i, "Savanna", "Savanna habitat"],
+  [/\bdesert\b/i, "Desert", "Desert habitat"],
+  [/\bwetlands?\b/i, "Wetland", "Wetland habitat"],
+  [/\bglacier\b/i, "Glacier", "Glacier ice"],
+  [/\bvolcano\b/i, "Volcano", "Volcano"],
+  [/\bwaterfall\b/i, "Waterfall", "Waterfall"],
+  [/\btroph(?:y|ies)\b/i, "Trophy", "The trophy"],
+  [/\bstadium\b/i, "Stadium", "The stadium"],
+  [/\blaborator(?:y|ies)\b/i, "Laboratory", "The laboratory"],
+  [/\bmuseum\b/i, "Museum", "The museum"],
+  [/\bcastle\b/i, "Castle", "The castle"],
+  [/\bocean\b/i, "Ocean", "The ocean"],
+  [/\bforest\b/i, "Forest", "Forest habitat"],
+  [/\briver\b/i, "River", "The river"],
+  [/\bmountains?\b/i, "Mountain", "Mountain habitat"],
+];
+const GENERIC_SUBJECTS = new Set(["it", "this", "that", "they", "them", "he", "she", "we", "you",
+  "the process", "the topic", "a thing", "something", "anything", "stuff", "one", "ones"]);
+function cleanSubject(s) {
+  return String(s ?? "").replace(/\s+/g, " ").replace(/^(the|a|an)\s+/i, "")
+    .replace(/[.!?,;:]+$/, "").trim().slice(0, 80);
+}
+function deriveChatPhotoQueries({ topic, caption, reply, userText }) {
+  const out = [];
+  const seen = new Set();
+  let strong = false;
+  const push = (query, cap) => {
+    const q = cleanSubject(query);
+    if (!q || q.split(" ").length > 5 || GENERIC_SUBJECTS.has(q.toLowerCase())) return;
+    const key = q.toLowerCase().split(" ").map((w) => w.replace(/s$/, "")).join(" ");
+    // Skip near-duplicates: "Giant pandas" / "pandas" after "Giant Panda".
+    for (const prev of seen) {
+      const a = new Set(prev.split(" ")), b = new Set(key.split(" "));
+      if ([...b].every((w) => a.has(w)) || [...a].every((w) => b.has(w))) return;
+    }
+    if (out.length >= 4) return;
+    seen.add(key);
+    out.push({ query: q, caption: String(cap || q).slice(0, 60) });
+  };
+  const haystack = `${userText || ""}\n${reply || ""}`;
+  // Exact animal species mentioned anywhere wins the main slot.
+  for (const animal of ANIMAL_SUBJECTS) {
+    if (new RegExp(`\\b${animal.replace(/ /g, "\\s+")}(?:e?s)?\\b`, "i").test(haystack)) {
+      push(animal.replace(/\b\w/g, (c) => c.toUpperCase()), animal.replace(/\b\w/g, (c) => c.toUpperCase()));
+      strong = true;
+      break;
+    }
+  }
+  if (topic) { push(topic, topic); strong = true; }
+  // Caption like "Giant panda eating bamboo" -> subject + context.
+  const cap = cleanSubject(caption);
+  if (cap) {
+    const split = cap.match(/^(.+?)\s+(?:eating|drinking|in|on|at|with|near|holding|wearing)\s+(?:the\s+|a\s+|an\s+)?(.+)$/i);
+    if (split) { push(split[1], cap); push(split[2], cleanSubject(split[2])); }
+    else if (cap.split(" ").length <= 4) push(cap, cap);
+  }
+  // "tell me about X" / "what does X look like" from the student.
+  const asked = String(userText || "").match(
+    /(?:tell me about|about|who (?:is|was)|what (?:is|was|does)|where (?:is|was))\s+(?:the\s+|a\s+|an\s+)?([A-Za-z][A-Za-z' -]{1,40}?)(?:\?|\.|,| look like| eat| do|$)/i);
+  if (asked) { push(asked[1], cleanSubject(asked[1])); strong = true; }
+  // Reply's leading subject: "Giant pandas are famous for..."
+  const lead = String(reply || "").match(/^([A-Z][A-Za-z' -]{1,40}?)\s+(?:is|are|was|were)\b/);
+  if (lead && lead[1].split(" ").length <= 4) push(lead[1].replace(/s$/, ""), cleanSubject(lead[1]));
+  // Proper nouns in the reply (places, teams, people): Sichuan, Paris...
+  for (const sentence of String(reply || "").split(/(?<=[.!?])\s+/)) {
+    const rest = sentence.replace(/^\S+\s+/, ""); // drop sentence opener
+    for (const m of rest.matchAll(/\b([A-Z][a-z]+(?:\s+(?:[A-Z][a-z]+)){0,2})\b/g)) {
+      if (!/^(I|Zion)$/.test(m[1])) push(m[1], m[1]);
+      if (out.length >= 4) break;
+    }
+    if (out.length >= 4) break;
+  }
+  // Mentioned context: food, habitat, trophy, place...
+  for (const [re, query, capText] of CONTEXT_SUBJECTS) {
+    if (out.length >= 4) break;
+    if (re.test(reply || "")) push(query, capText);
+  }
+  return { queries: out, strong };
+}
+
+/* Zion always ends with a follow-up question so the conversation
+   keeps going. Prompt asks for it; this enforces it if Gemini
+   forgets. Work Mode checkQuestion counts as the follow-up. */
+function ensureFollowUp(zion, mode) {
+  if (zion.checkQuestion) return;
+  const reply = String(zion.reply || "").trim();
+  if (!reply || /\?\s*["')\]]?\s*$/.test(reply)) return;
+  const subject = cleanSubject(
+    zion.chatImage?.photoQueries?.[0]?.query || zion.topic ||
+    zion.board?.title || zion.chatImage?.caption || "");
+  const usable = subject && subject.split(" ").length <= 5 && !GENERIC_SUBJECTS.has(subject.toLowerCase());
+  const question = mode === "chat"
+    ? (usable ? `What part of ${subject} are you most curious about?`
+              : "What would you like to explore next?")
+    : (usable ? `Want to try one together, or look at another part of ${subject} first?`
+              : "Want to try one together, or shall we look at the next part?");
+  zion.reply = `${reply}\n\n${question}`.slice(0, 2600);
+}
+
 function clampZion(z, mode) {
   const out = {
     reply: String(z?.reply || "I'm here. Tell me a little more.").slice(0, 2600),
@@ -332,6 +453,7 @@ function clampZion(z, mode) {
     topic: null, checkResult: null, flashcards: [], chatImage: null,
   };
   if (mode !== "work") {
+    out.topic = z?.topic ? String(z.topic).slice(0, 80) : null; // photo-fallback subject; client ignores it in Chat
     // Chat Mode image: photo (looked up in handler) and/or diagram
     // fallback. Neither usable -> null, reply still stands.
     const ci = z?.chatImage;
@@ -427,6 +549,27 @@ export default async function handler(req, res) {
       zion.board.photo = zion.board.photos[0] ?? null; // single-photo compat
     }
     if (zion.board) delete zion.board.photoQueries;
+    if (mode === "chat") {
+      // Real subjects MUST get real photos: supplement/replace a
+      // diagram-only (or too-few-queries) card with subjects derived
+      // from topic/caption/question/reply, aiming for 3-4 photos.
+      const existing = zion.chatImage?.photoQueries ?? [];
+      if (existing.length < 3) {
+        const derived = deriveChatPhotoQueries({
+          topic: zion.topic, caption: zion.chatImage?.caption,
+          reply: zion.reply, userText: text,
+        });
+        const merged = clampPhotoQueries([...existing, ...derived.queries], null, 6);
+        if (merged.length && (zion.chatImage || derived.strong)) {
+          zion.chatImage = zion.chatImage ?? {
+            photo: null, photos: [], diagram: null,
+            caption: merged[0].caption || merged[0].query, photoQueries: [],
+          };
+          zion.chatImage.photoQueries = merged;
+        }
+      }
+    }
+    ensureFollowUp(zion, mode);
     if (zion.chatImage?.photoQueries?.length) {
       zion.chatImage.photos = await resolvePhotos(zion.chatImage.photoQueries);
       zion.chatImage.photo = zion.chatImage.photos[0] ?? null; // single-photo compat

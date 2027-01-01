@@ -2028,14 +2028,15 @@ export function App() {
   );
 }
 
-/* Chat Mode image card: 2-4 pictures showing what Zion is talking
-   about, inside the bubble in a liquid-glass frame — main subject
-   larger, the trophy/place/object/context mentioned beside/below
-   it, each taped up like the whiteboard collage with its own
-   caption + tiny Wikimedia credit. Photos that fail to load drop
-   out; none left (or a concept with no photographable subjects)
-   -> hand-drawn illustration on warm white. Older messages with
-   only image.photo still show their single photo. */
+/* Chat Mode image card: 3-4 COMPACT pictures showing what Zion is
+   talking about, inside the bubble in a liquid-glass frame — a
+   small grid (never one giant image), each taped up like the
+   whiteboard collage with its own caption + tiny Wikimedia
+   credit. Photo height capped ~140px mobile / ~180px desktop.
+   Photos that fail to load drop out; none left (or a concept with
+   no photographable subjects) -> small hand-drawn illustration on
+   warm white. Older messages with only image.photo still show
+   their single (compact) photo. */
 function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
   const [failed, setFailed] = useState<string[]>([]);
   const stored = (image.photos ?? []).filter((ph) => ph?.url);
@@ -2046,13 +2047,17 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
   return (
     <figure className="glass-lite qd-liquid mt-3 overflow-hidden rounded-[20px] p-2">
       {photos.length ? (
-        <div className={photos.length === 1 ? "" : "grid grid-cols-2 gap-2.5"}>
+        <div className={
+          photos.length === 1 ? "mx-auto max-w-[420px]"
+          : photos.length === 2 ? "grid grid-cols-2 gap-2.5"
+          : photos.length === 3 ? "grid grid-cols-2 gap-2.5 lg:grid-cols-3"
+          : "grid grid-cols-2 gap-2.5 lg:grid-cols-4"
+        }>
           {photos.map((photo, i) => {
             const main = i === 0;
             const caption = photo.caption || (main ? image.caption : "");
             return (
               <div key={photo.url}
-                className={photos.length > 1 && main ? "col-span-2" : ""}
                 style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
                 <div className="relative rounded-[12px] p-[5px]"
                   style={{
@@ -2063,8 +2068,7 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
                   }}>
                   <img src={photo.url} alt={caption || image.caption || "Photo"} loading="lazy"
                     onError={() => setFailed((f) => [...f, photo.url])}
-                    className="block w-full rounded-[8px] object-cover"
-                    style={{ height: photos.length === 1 ? undefined : main ? 208 : 132, maxHeight: photos.length === 1 ? 288 : undefined }} />
+                    className="block h-[128px] w-full rounded-[8px] object-cover sm:h-[156px] lg:h-[180px]" />
                   {/* tape corners */}
                   <div aria-hidden="true" className="absolute -left-2.5 -top-2 h-4 w-12 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(-38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
@@ -2073,7 +2077,7 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
                 </div>
                 {caption && (
                   <figcaption className="px-1 pb-0.5 pt-1.5 text-center text-[13px] font-medium leading-snug text-[var(--text)]"
-                    style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: main ? 19 : 16 }}>
+                    style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: 16 }}>
                     {caption}
                   </figcaption>
                 )}
@@ -2088,7 +2092,7 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
         </div>
       ) : (
         <>
-          <div className="rounded-[14px] px-3 py-2"
+          <div className="mx-auto max-w-[248px] rounded-[14px] px-3 py-2 sm:max-w-[320px]"
             style={{ background: "linear-gradient(158deg,#ffffff 0%,#fdfdf7 55%,#f4f4ea 100%)", boxShadow: "inset 0 2px 14px rgba(30,42,58,.14)" }}>
             <ChatDrawing kind={image.diagram!} />
           </div>
