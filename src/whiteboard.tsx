@@ -19,8 +19,12 @@ export type Board = NonNullable<
    when no photo loads. No arrows/numbers. In steps mode, step pictures
    WITH short captions support below the centerpiece, smaller: 3-6
    hand-drawn marker pictures, arrows + tiny step numbers + <=6-word
-   captions. Casual/game boards have no center and keep the big
-   picture row. No emojis, ever. */
+   captions. English writing boards (board.essayMarkup) show the
+   student's sentences with wrong phrases marker-highlighted, an
+   arrow to a better version of each, why it works, a category chip,
+   and a thesis/evidence/analysis outline when structure is weak —
+   scrollable inside the board. Casual/game boards have no center
+   and keep the big picture row. No emojis, ever. */
 
 const INK = "#1e2a3a";
 const GREEN = "#2e7d4f";
@@ -1866,6 +1870,172 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
   );
 }
 
+/* English writing markup: the student's own sentences on the board,
+   wrong phrases swiped with marker highlight, an arrow down to a
+   better version of the same sentence, and why it works. Category
+   chip per markup (grammar / word choice / flow / thesis / ...).
+   A thesis-evidence-analysis outline sits on top when the essay's
+   structure is weak. Long markup scrolls inside the board. */
+type EssayMarkupView = NonNullable<Board["essayMarkup"]>[number];
+
+const ESSAY_CATEGORY_META: Record<string, { label: string; ink: string; chip: string; mark: string }> = {
+  grammar: { label: "Grammar", ink: RED, chip: "rgba(192,57,43,.12)", mark: "linear-gradient(100deg, rgba(255,120,110,.0), rgba(255,120,110,.45) 8%, rgba(255,120,110,.45) 92%, rgba(255,120,110,.0))" },
+  punctuation: { label: "Punctuation", ink: RED, chip: "rgba(192,57,43,.12)", mark: "linear-gradient(100deg, rgba(255,120,110,.0), rgba(255,120,110,.45) 8%, rgba(255,120,110,.45) 92%, rgba(255,120,110,.0))" },
+  "word choice": { label: "Word choice", ink: AMBER, chip: "rgba(196,123,18,.14)", mark: "linear-gradient(100deg, rgba(255,217,77,.0), rgba(255,217,77,.65) 8%, rgba(255,217,77,.65) 92%, rgba(255,217,77,.0))" },
+  flow: { label: "Flow", ink: BLUE, chip: "rgba(43,94,167,.12)", mark: "linear-gradient(100deg, rgba(126,195,238,.0), rgba(126,195,238,.5) 8%, rgba(126,195,238,.5) 92%, rgba(126,195,238,.0))" },
+  clarity: { label: "Clarity", ink: AMBER, chip: "rgba(196,123,18,.14)", mark: "linear-gradient(100deg, rgba(255,217,77,.0), rgba(255,217,77,.65) 8%, rgba(255,217,77,.65) 92%, rgba(255,217,77,.0))" },
+  thesis: { label: "Thesis", ink: PURPLE, chip: "rgba(122,79,163,.13)", mark: "linear-gradient(100deg, rgba(201,168,232,.0), rgba(201,168,232,.55) 8%, rgba(201,168,232,.55) 92%, rgba(201,168,232,.0))" },
+  evidence: { label: "Evidence", ink: BLUE, chip: "rgba(43,94,167,.12)", mark: "linear-gradient(100deg, rgba(126,195,238,.0), rgba(126,195,238,.5) 8%, rgba(126,195,238,.5) 92%, rgba(126,195,238,.0))" },
+  analysis: { label: "Analysis", ink: GREEN, chip: "rgba(46,125,79,.13)", mark: "linear-gradient(100deg, rgba(127,201,138,.0), rgba(127,201,138,.55) 8%, rgba(127,201,138,.55) 92%, rgba(127,201,138,.0))" },
+};
+
+function cleanEssayMarkup(board: Board): EssayMarkupView[] {
+  return (board.essayMarkup ?? [])
+    .filter((m) => m && String(m.original ?? "").trim() && String(m.suggestion ?? "").trim())
+    .map((m) => ({
+      original: String(m.original).replace(/\s+/g, " ").trim().slice(0, 360),
+      highlight: (Array.isArray(m.highlight) ? m.highlight : [])
+        .map((h) => String(h ?? "").replace(/\s+/g, " ").trim())
+        .filter(Boolean)
+        .slice(0, 4),
+      suggestion: String(m.suggestion).replace(/\s+/g, " ").trim().slice(0, 360),
+      why: String(m.why ?? "").replace(/\s+/g, " ").trim().slice(0, 180),
+      category: (ESSAY_CATEGORY_META[String(m.category)] ? m.category : "grammar") as EssayMarkupView["category"],
+    }))
+    .slice(0, 6);
+}
+
+/* Split the original sentence around the highlighted phrases
+   (exact substrings, case-insensitive, first match each). */
+function HighlightedOriginal({ markup }: { markup: EssayMarkupView }) {
+  const meta = ESSAY_CATEGORY_META[markup.category] ?? ESSAY_CATEGORY_META.grammar!;
+  const lower = markup.original.toLowerCase();
+  const intervals: { start: number; end: number }[] = [];
+  for (const phrase of markup.highlight) {
+    const start = lower.indexOf(phrase.toLowerCase());
+    if (start < 0) continue;
+    const end = start + phrase.length;
+    if (intervals.some((iv) => start < iv.end && end > iv.start)) continue;
+    intervals.push({ start, end });
+  }
+  intervals.sort((a, b) => a.start - b.start);
+  const parts: { text: string; hot: boolean }[] = [];
+  let cursor = 0;
+  for (const iv of intervals) {
+    if (iv.start > cursor) parts.push({ text: markup.original.slice(cursor, iv.start), hot: false });
+    parts.push({ text: markup.original.slice(iv.start, iv.end), hot: true });
+    cursor = iv.end;
+  }
+  if (cursor < markup.original.length) parts.push({ text: markup.original.slice(cursor), hot: false });
+  if (!parts.length) parts.push({ text: markup.original, hot: false });
+  return (
+    <p className="leading-[1.45]" style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(1.02rem, 2.7vw, 1.22rem)", color: INK }}>
+      {parts.map((part, i) => part.hot ? (
+        <mark key={i} className="rounded-[4px] px-[3px] py-[1px]"
+          style={{
+            background: meta.mark, color: "inherit",
+            textDecoration: `underline wavy ${meta.ink} 1.6px`,
+            textUnderlineOffset: "4px",
+            boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone",
+          }}>
+          {part.text}
+        </mark>
+      ) : <span key={i}>{part.text}</span>)}
+    </p>
+  );
+}
+
+function EssayMarkupBoard({ board }: { board: Board }) {
+  const markups = cleanEssayMarkup(board);
+  const outline = (board.essayOutline?.length ? board.essayOutline : centerLines(board))
+    .map((line) => String(line ?? "").replace(/\s+/g, " ").trim().slice(0, 140))
+    .filter(Boolean)
+    .slice(0, 5);
+  return (
+    <div
+      tabIndex={0}
+      aria-label={`Essay markup: ${markups.length} highlighted sentence${markups.length === 1 ? "" : "s"} with better versions${outline.length ? ", plus a stronger structure outline" : ""}. Scroll for more.`}
+      className="relative z-[1] w-full overflow-y-auto overscroll-contain px-1 pr-2 text-left outline-none sm:px-3 sm:pr-4"
+      style={{ minHeight: "clamp(300px, 52svh, 540px)", maxHeight: "min(72svh, 760px)", scrollbarWidth: "thin" }}
+    >
+      <div className="mx-auto w-full max-w-[780px] pb-4 pt-2">
+        <div className="qd-board-item flex flex-wrap items-end justify-between gap-x-4 gap-y-1" style={vars(0.1)}>
+          <h3 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.9rem, 5vw, 2.6rem)", color: INK, transform: "rotate(-0.7deg)" }}>
+            Essay markup
+          </h3>
+          <span className="pb-1 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.05rem, 2.8vw, 1.3rem)", color: RED }}>
+            highlighted = fix this part
+          </span>
+        </div>
+        {outline.length > 0 && (
+          <section aria-label="Stronger structure outline"
+            className="qd-board-item mt-3 rounded-[14px] px-4 py-3 sm:px-5"
+            style={{ border: `2.5px dashed rgba(46,125,79,.55)`, background: "rgba(46,125,79,.06)", ...vars(0.3) }}>
+            <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: GREEN }}>
+              Stronger structure
+            </h4>
+            <ol className="mt-2 space-y-1.5">
+              {outline.map((line, i) => (
+                <li key={i} className="flex items-baseline gap-2.5 leading-snug"
+                  style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.98rem, 2.6vw, 1.13rem)", color: INK }}>
+                  <span aria-hidden="true" className="shrink-0 leading-none"
+                    style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "1.35rem", color: [PURPLE, BLUE, GREEN, AMBER, RED][i % 5] }}>
+                    {i + 1}.
+                  </span>
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        <div>
+          {markups.map((markup, i) => {
+            const meta = ESSAY_CATEGORY_META[markup.category] ?? ESSAY_CATEGORY_META.grammar!;
+            const delay = 0.45 + i * 0.4;
+            return (
+              <article key={i}
+                aria-label={`${meta.label}: you wrote "${markup.original}" Better: "${markup.suggestion}"${markup.why ? ` Why: ${markup.why}` : ""}`}
+                className="qd-board-item py-4"
+                style={{ borderBottom: i < markups.length - 1 ? "2px dashed rgba(30,42,58,.16)" : "none", ...vars(delay) }}>
+                <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.25rem, 3.4vw, 1.55rem)", color: RED, transform: "rotate(-0.6deg)" }}>
+                    You wrote
+                  </span>
+                  <span className="rounded-full px-2.5 py-[3px] text-[11px] font-bold uppercase tracking-[0.08em]"
+                    style={{ background: meta.chip, color: meta.ink, border: `1.5px solid ${meta.ink}55` }}>
+                    {meta.label}
+                  </span>
+                </div>
+                <HighlightedOriginal markup={markup} />
+                <div className="mt-2 flex items-start gap-2.5 pl-1 sm:pl-4">
+                  <svg aria-hidden="true" viewBox="0 0 44 34" className="mt-1 w-9 shrink-0 sm:w-11">
+                    <SketchPath d="M 6 3 Q 8 24, 30 26" delay={delay + 0.25} stroke={GREEN} width={3.6} len={60} dur={0.45} />
+                    <SketchPath d="M 21 18 L 31 26 L 20 31" delay={delay + 0.6} stroke={GREEN} width={3.6} len={34} dur={0.3} />
+                  </svg>
+                  <div className="min-w-0">
+                    <span className="mr-2 leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.3rem, 3.6vw, 1.65rem)", color: GREEN }}>
+                      Better:
+                    </span>
+                    <span className="leading-[1.45]"
+                      style={{ fontFamily: "Newsreader, Georgia, serif", fontWeight: 600, fontSize: "clamp(1.02rem, 2.7vw, 1.22rem)", color: "#1d5736" }}>
+                      {markup.suggestion}
+                    </span>
+                    {markup.why && (
+                      <p className="mt-1 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.12rem, 3vw, 1.38rem)", color: BLUE }}>
+                        Why: {markup.why}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function BoardFrame({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <div
@@ -1926,6 +2096,18 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
   const firstKind = (board.steps?.[0] as any)?.diagram ?? board.diagrams?.[0] ?? board.diagram;
   const isPortrait = board.mode === "portrait" ||
     (board.mode === undefined && (PORTRAIT_KINDS as string[]).includes(firstKind));
+  // English writing board: highlighted essay markup + better
+  // sentences + structure outline, scrollable inside the board.
+  // No generic step drawings, no graph/portrait mixing.
+  if (cleanEssayMarkup(board).length) {
+    return (
+      <BoardFrame>
+        <div key={boardKey} className="relative">
+          <EssayMarkupBoard board={board} />
+        </div>
+      </BoardFrame>
+    );
+  }
   // Graphing board: large accurate plotted graph, compact key lines
   // above, NO generic step drawings underneath.
   if (!isPortrait && board.graph && board.graph.xMax > board.graph.xMin && board.graph.yMax > board.graph.yMin) {

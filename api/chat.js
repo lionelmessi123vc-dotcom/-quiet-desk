@@ -8,6 +8,9 @@
 //           checkQuestion, verifyHint, topic, checkResult, flashcards[],
 //           graph{type,a,b,c,d,h,k,points[{x,y,label}],xMin,xMax,
 //           yMin,yMax}|null (graphing questions: real plotted curve),
+//           essayMarkup[{original,highlight[],suggestion,why,category}]
+//           + essayOutline[] (English writing: highlighted weak
+//           sentences with better versions on the whiteboard),
 //           chatImage{photo|null,photos[],diagram|null,caption}|null } }
 // Portrait boards and Chat Mode carry 1-4 free Wikimedia photos of
 // ONLY the subjects explicitly named/described (main subject first
@@ -76,8 +79,23 @@ const boardSchema = {
       },
       required: ["type", "a", "b", "c", "d", "h", "k", "points", "xMin", "xMax", "yMin", "yMax"],
     },
+    essayMarkup: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          original: { type: "STRING" },
+          highlight: { type: "ARRAY", items: { type: "STRING" } },
+          suggestion: { type: "STRING" },
+          why: { type: "STRING" },
+          category: { type: "STRING", enum: ["grammar", "punctuation", "word choice", "flow", "clarity", "thesis", "evidence", "analysis"] },
+        },
+        required: ["original", "highlight", "suggestion", "why", "category"],
+      },
+    },
+    essayOutline: { type: "ARRAY", items: { type: "STRING" }, nullable: true },
   },
-  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "plugs", "photoQueries", "graph"],
+  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "plugs", "photoQueries", "graph", "essayMarkup", "essayOutline"],
 };
 const cardSchema = {
   type: "OBJECT",
@@ -154,6 +172,7 @@ CHAT MODE — JUST TALK
   * ONLY a concept, game, sport, or strategy with NO real photographable subjects at all (fractions as an idea, Clash Royale strategy, how blood flows inside the body) may use chatImage.photoQueries = [] with chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard). If in doubt between photos and drawing, choose photos.
   * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force random/generic images onto a conversation that isn't about a thing.
   * caption = one short line naming the main picture (max 8 words). Never describe the images in your reply text; the captions do that.
+- If they paste their own writing/essay in Chat Mode asking what is wrong or to fix grammar: fix the grammar immediately in reply, name the main pattern, improve the weakest sentence or two — never rewrite the whole essay for them — and tell them Work Mode puts the full highlighted markup on the whiteboard.
 - Keep reply conversational and short: usually 100-180 words, full but warm, direct, no filler. End with your follow-up question as the last sentence, every time.`;
   }
   return `${base}
@@ -171,7 +190,13 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - MATH/SCIENCE EXPLANATION — MAKE IT REALLY GOOD, NOT LONGER: for any math or science working, reply in this shape, one idea per sentence, plain words first: (1) name what we are finding and the move we will use ("We need the x values that make this zero, so we use the quadratic formula"); (2) for each board line, say WHY that move is allowed/needed, not just what you did ("b is -5, so -b flips to +5 — that sign flip is where most people slip"); (3) one common-mistake warning for THIS problem type, specific ("Watch out: b² means (-5)² = 25, not -25"); (4) what the final answer MEANS ("x = 3 and x = 2 are the two places the curve crosses zero"). Name every move (factor, substitute, isolate, divide both sides). Numbers in words match board numbers exactly. Cut any sentence that repeats a board line without adding why. This replaces generic detail for math — same total length, every sentence earns its place.
 - board.plugs — PLUG-IN ARROWS, SIMPLE, NO DUPLICATION: when center substitutes into a formula/rule, plugs = 2-3 short arrows showing where each piece goes, [{from, into}], ONE short assignment per plug — never combine two assignments into one plug, never a long label. E.g. quadratic [{"from":"a = 1","into":"2a"},{"from":"b = -5","into":"-b, b²"},{"from":"c = 6","into":"4ac"}]; product rule [{"from":"u = x³","into":"u·v'"},{"from":"v = sin(x)","into":"u'·v"}]; science F = ma [{"from":"m = 5","into":"m"},{"from":"a = 3","into":"a"}]. CRITICAL: the plug row already shows the assignments, so center must NOT also contain an assignments line repeating them (no "a = 1, b = -5, c = 6" or "u = x³, v = sin(x)" center line when plugs show them — showing the same assignments twice, once in the plug row and once as the next line, is a mistake). Center goes problem -> formula/rule -> substituted line -> ... -> answer (quadratic: ["x² - 5x + 6 = 0", "x = (-b ± √(b² - 4ac))/2a", "x = (5 ± √(25 - 24))/2", "x = (5 ± 1)/2", "x = 3 and x = 2"]). Keep it simple: fewer, cleaner arrows beat more. plugs is [] for everything else (essays, history, portrait, no substitution) — never invent arrows, never more than 3, from/into each max 3 words.
 - board.graph — REAL PLOTTED GRAPH, REQUIRED FOR GRAPHING: whenever the student asks to graph/plot/sketch a function or equation, or asks about a parabola/line/curve's shape, vertex, intercepts, asymptotes, domain/range from its graph, board.graph MUST be set and the app draws a large accurate plotted curve (axes, grid, ticks) from your params. A graphing answer with no graph, or with generic step pictures (scale, triangle, stairs...), is WRONG. Set steps = [], diagrams = ["graph"], diagram = "graph", plugs = [], photoQueries = [], and center = 2-4 SHORT lines only (the equation, then key points, e.g. ["f(x) = x² - 4x + 3", "vertex (2, -1)", "x-intercepts (1, 0), (3, 0)"]) — the graph is the main event, center supports above it. Params by type (unused numbers = 0): "linear" y = ax + b; "quadratic" y = ax² + bx + c; "cubic" y = ax³ + bx² + cx + d; "abs" y = a|x - h| + k; "sqrt" y = a√(x - h) + k; "exp" y = a·bˣ + k (b = base, e.g. 2); "log" y = a·log_b(x - h) + k (b = base, e.g. 10 or 2.718); "sin"/"cos"/"tan" y = a·f(b(x - h)) + k (b = frequency, angles in radians); "reciprocal" y = a/(x - h) + k; "points" = labeled points only (scatter/data), a=b=c=d=h=k=0. points = the EXACT key points to dot and label on the curve: vertex, x-intercepts, y-intercept, endpoints, asymptotes' key point, max/min — each {x, y, label} with label like "vertex (2, -1)" (max 6 points, coordinates exact decimals, never guessed). xMin/xMax/yMin/yMax = a window that shows the vertex/intercepts and the shape with a little margin (quadratic x²-4x+3: xMin -1, xMax 5, yMin -2, yMax 6). board.graph is null for every non-graphing board. Homework graphing: still plot the setup points they should find? No — if they must produce the graph themselves, plot only the given points/axes help and end center with "Your turn: plot it"; worked examples and direct "graph this" requests get the full curve with labeled key points.
-- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
+- ENGLISH WRITING / ESSAY MARKUP — FIX IT ON THE WHITEBOARD, TEACH DON'T GHOSTWRITE: whenever the student pastes or photographs their own essay, paragraph, sentences, or draft and asks what's wrong, to fix/check grammar, improve writing, or make it better, this rule takes over the board. Fix grammar immediately and directly — name the actual errors and patterns, do not make them hunt for them — but do NOT rewrite the whole essay for them to copy. Teach the pattern, improve the weakest sentences, and leave the student's voice and ideas theirs. If they ask you to write the whole essay for them, give a thesis/evidence/analysis outline, one model sentence or paragraph starter, and coach them through writing the rest themselves.
+  * board.mode = "steps", board.graph = null, board.plugs = [], board.photoQueries = [], board.steps = [], board.diagram = "book", board.diagrams = ["book"]. No generic step drawings on a writing board — the markup IS the board. board.center = the essayOutline lines when structure is weak (below), otherwise null.
+  * board.essayMarkup = 1-6 markups (a single pasted sentence gets 1; a full essay gets the 4-6 weakest/most instructive sentences, not every tiny typo). Each markup: original = the student's EXACT sentence copied word-for-word (from the photo, transcribe only what is clearly readable — never invent their words); highlight = 1-4 EXACT phrases copied character-for-character from that original sentence naming the wrong/weak part (the app highlights them in marker, so a highlight that is not an exact substring of original will not show); suggestion = ONE better version of that same sentence, same meaning and voice, grammar fixed and wording stronger — an improved sentence, never a whole rewritten essay; why = one short plain-language reason/rule (max ~18 words, e.g. "Two complete thoughts need a period or a joining word"); category = exactly one of "grammar" (verb tense, subject-verb agreement, fragments, run-ons, pronouns), "punctuation", "word choice" (vague/repeated/wrong word), "flow" (choppy, transition, sentence order), "clarity", "thesis" (claim too vague/broad/no stance), "evidence" (claim with no support, dropped quote, summary instead of proof), "analysis" (evidence present but not explained — the missing "so what").
+  * Choose markups that teach patterns: if the same grammar error repeats, mark it once well and name the pattern in reply ("You keep switching past and present tense — pick one and stay there") instead of marking all six instances. Mix categories when the essay has them: do not send six grammar markups if the thesis and evidence are also weak. Order markups as the sentences appear in the essay.
+  * board.essayOutline: when thesis/evidence/analysis structure is weak or missing, 3-5 short lines with the student's own topic filled in, e.g. ["Thesis: claim + 2-3 reasons", "Evidence: strongest example/quote", "Analysis: this shows... because...", "Conclusion: restate + so what"], each line naming the specific gap or next move for THIS essay. Never invent quotes, statistics, or evidence for them — name the KIND of evidence to find and what it must prove. If structure is already strong, essayOutline = [] and say so in reply.
+  * reply shape for writing: (1) one honest strength first, specific ("Your example about the game is your strongest evidence"); (2) the main issues in priority order — thesis, evidence, flow, then the grammar pattern — plain words, with the corrected form shown immediately; (3) what to fix first. Do not paste a full corrected essay in reply; the board carries the sentence-level fixes. checkQuestion = ask them to revise ONE more sentence themselves using the pattern (that is the follow-up), or null with a follow-up question if they only wanted a quick grammar fix. verifyHint = one concrete self-check for THIS draft (e.g. "Read each verb aloud — are they all past tense?") or null.
+- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely, and English writing boards (board.essayMarkup set), where steps = [] and the highlighted markup replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
 - After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer it at the end of your reply (that invitation + checkQuestion together are your follow-up — no extra follow-up question on top). When checkQuestion is null (small talk, encouragement, waiting on their practice answer is already a question), end reply with one conversational follow-up question instead, so every reply keeps the conversation going. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
@@ -665,6 +690,59 @@ function deriveGraph(userText, center, steps) {
   return null;
 }
 
+
+/* English writing markup: student's weak sentences with the wrong
+   phrases highlighted and a better version of each. Validate hard:
+   highlights must be exact substrings of the original sentence or
+   they cannot render, categories from a fixed set, max 6 markups. */
+const ESSAY_CATEGORIES = ["grammar", "punctuation", "word choice", "flow", "clarity", "thesis", "evidence", "analysis"];
+function clampEssayMarkup(raw) {
+  if (!Array.isArray(raw)) return [];
+  const clean = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const original = clean(item.original, 360);
+    const suggestion = clean(item.suggestion, 360);
+    const why = clean(item.why, 180);
+    if (!original || !suggestion) continue;
+    const key = `${original.toLowerCase()}→${suggestion.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const lowerOriginal = original.toLowerCase();
+    const highlightSeen = new Set();
+    const highlight = (Array.isArray(item.highlight) ? item.highlight : [item.highlight])
+      .map((h) => clean(h, 120))
+      .filter((h) => {
+        if (!h || highlightSeen.has(h.toLowerCase())) return false;
+        // Exact substring only (case-insensitive): the whiteboard
+        // highlights by searching the original sentence.
+        if (!lowerOriginal.includes(h.toLowerCase())) return false;
+        highlightSeen.add(h.toLowerCase());
+        return true;
+      })
+      .slice(0, 4);
+    let category = String(item.category ?? "").toLowerCase().replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+    if (category === "wordchoice" || category === "vocabulary" || category === "diction") category = "word choice";
+    if (category === "structure" || category === "organization" || category === "transition" || category === "transitions") category = "flow";
+    if (category === "claim") category = "thesis";
+    if (category === "support") category = "evidence";
+    if (category === "explanation" || category === "reasoning") category = "analysis";
+    if (!ESSAY_CATEGORIES.includes(category)) category = "grammar";
+    out.push({ original, highlight, suggestion, why, category });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+function clampEssayOutline(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((line) => String(line ?? "").replace(/\s+/g, " ").trim().slice(0, 140))
+    .filter(Boolean)
+    .slice(0, 5);
+}
+
 function clampZion(z, mode, userText = "") {
   const out = {
     reply: normalizeMath(String(z?.reply || "I'm here. Tell me a little more.")).slice(0, 2600),
@@ -692,10 +770,12 @@ function clampZion(z, mode, userText = "") {
     }
     return out;
   }
-  if (z?.board && (z.board.diagram || z.board.graph || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length) || (Array.isArray(z.board.center) && z.board.center.length) || z.board.equation)) {
+  if (z?.board && (z.board.diagram || z.board.graph || (Array.isArray(z.board.essayMarkup) && z.board.essayMarkup.length) || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length) || (Array.isArray(z.board.center) && z.board.center.length) || z.board.equation)) {
     const caption = (s) => String(s ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
       .split(" ").filter(Boolean).slice(0, 6).join(" ").slice(0, 60);
-    const boardMode = z.board.mode === "portrait" ? "portrait" : "steps";
+    const essayMarkup = clampEssayMarkup(z.board.essayMarkup);
+    const essayOutline = essayMarkup.length ? clampEssayOutline(z.board.essayOutline) : [];
+    const boardMode = essayMarkup.length ? "steps" : z.board.mode === "portrait" ? "portrait" : "steps";
     const maxSteps = boardMode === "portrait" ? 3 : 6;
     // Preferred: steps[{diagram,caption}] (3-6 steps mode, 1-3 portrait). Fallback: diagrams[] /
     // diagram from older model output, captioned from any step text given.
@@ -749,8 +829,15 @@ function clampZion(z, mode, userText = "") {
       });
       if (dupIdx >= 0) center = center.filter((_, i) => i !== dupIdx);
     }
+    // English writing: highlighted markup replaces generic step
+    // drawings; center carries the structure outline when weak.
+    if (essayMarkup.length) {
+      steps = [];
+      plugs = [];
+      center = essayOutline.length ? essayOutline : [];
+    }
     // Graphing: real plotted curve replaces generic step drawings.
-    const graph = boardMode === "steps"
+    const graph = boardMode === "steps" && !essayMarkup.length
       ? clampGraph(z.board.graph) || deriveGraph(userText, center, steps)
       : null;
     if (graph) {
@@ -758,13 +845,15 @@ function clampZion(z, mode, userText = "") {
       plugs = [];
       center = center.slice(0, 4);
     }
-    if (steps.length || center.length || graph) out.board = {
+    if (steps.length || center.length || graph || essayMarkup.length) out.board = {
       mode: boardMode,
       title: String(z.board.title || z.topic || steps[0]?.diagram || "Worked example").slice(0, 80),
-      diagram: graph ? "graph" : steps[0]?.diagram || (DIAGRAM_KINDS.includes(z.board.diagram) ? z.board.diagram : "steps"),
-      diagrams: graph ? ["graph"] : steps.map((s) => s.diagram), // backward compat
+      diagram: essayMarkup.length ? "book" : graph ? "graph" : steps[0]?.diagram || (DIAGRAM_KINDS.includes(z.board.diagram) ? z.board.diagram : "steps"),
+      diagrams: essayMarkup.length ? ["book"] : graph ? ["graph"] : steps.map((s) => s.diagram), // backward compat
       keyIdea: "", center: center.length ? center : null, steps, equation: null,
       plugs, graph,
+      essayMarkup: essayMarkup.length ? essayMarkup : null,
+      essayOutline: essayOutline.length ? essayOutline : null,
       photo: null, photos: [],
       photoQueries: boardMode === "portrait" ? clampPhotoQueries(z.board.photoQueries, z.board.photoQuery, 6) : [],
     };
@@ -779,6 +868,7 @@ function clampZion(z, mode, userText = "") {
         diagram: "graph", diagrams: ["graph"], keyIdea: "",
         center: eq ? [normalizeMath(eq).slice(0, 110)] : null,
         steps: [], equation: null, plugs: [], graph,
+        essayMarkup: null, essayOutline: null,
         photo: null, photos: [], photoQueries: [],
       };
     }

@@ -43,10 +43,25 @@ export type BoardGraph = {
   points: BoardGraphPoint[];
   xMin: number; xMax: number; yMin: number; yMax: number;
 };
+/* English writing markup: the student's own weak sentences on the
+   whiteboard, wrong phrases highlighted, a better version of each
+   sentence under an arrow, and why it works. Max ~6. essayOutline
+   carries a thesis/evidence/analysis/conclusion structure when the
+   essay's shape is weak. Absent/null on non-writing boards. */
+export type EssayMarkupCategory = "grammar" | "punctuation" | "word choice" | "flow" | "clarity" | "thesis" | "evidence" | "analysis";
+export type BoardEssayMarkup = {
+  original: string;
+  highlight: string[];
+  suggestion: string;
+  why: string;
+  category: EssayMarkupCategory;
+};
 export type Board = {
   mode?: "steps" | "portrait";
   plugs?: BoardPlug[] | null;
   graph?: BoardGraph | null;
+  essayMarkup?: BoardEssayMarkup[] | null;
+  essayOutline?: string[] | null;
   title: string;
   diagram: DiagramKind;
   diagrams?: DiagramKind[];
