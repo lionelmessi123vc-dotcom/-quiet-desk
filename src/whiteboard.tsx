@@ -7,12 +7,15 @@ export type Board = NonNullable<
 >;
 
 /* The teacher's whiteboard: always warm white, aluminum frame, marker
-   tray, gloss, soft black shadow. Step pictures WITH short captions:
-   3-6 big topic-related hand-drawn marker pictures sketching in
-   sequence, arrows + tiny step numbers, and a <=6-word Caveat marker
-   description under each picture. 5-6 steps wrap into 2 rows with
-   smaller pictures. No title/equation text — Zion's reply carries the
-   full explanation. No emojis, ever. */
+   tray, gloss, soft black shadow. For school work the CENTERPIECE is
+   board.center: 2-6 worked lines with the real numbers/terms (math
+   solved line by line, science formula with numbers plugged in, essay
+   outline, history timeline), written large in Caveat marker in the
+   MIDDLE of the board, appearing in sequence, final line circled.
+   Step pictures WITH short captions support below it, smaller: 3-6
+   hand-drawn marker pictures, arrows + tiny step numbers + <=6-word
+   captions. Casual/game boards have no center and keep the big
+   picture row. No emojis, ever. */
 
 const INK = "#1e2a3a";
 const GREEN = "#2e7d4f";
@@ -848,18 +851,22 @@ function captionLines(caption: string, maxChars: number): string[] {
   return [words.slice(0, best).join(" "), words.slice(best).join(" ")];
 }
 
-function IllustrationRow({ board, baseDelay }: { board: Board; baseDelay: number }) {
+function IllustrationRow({ board, baseDelay, compact = false }: { board: Board; baseDelay: number; compact?: boolean }) {
   const steps = pickSteps(board);
   const n = steps.length;
   const W = 800;
-  const twoRows = n >= 5;
-  const H = twoRows ? 590 : 460;
+  // Compact = supporting row under the centerpiece: one smaller row,
+  // even for 5-6 steps, so the worked lines stay the main event.
+  const twoRows = !compact && n >= 5;
+  const H = compact ? 348 : twoRows ? 590 : 460;
   const cols = twoRows ? 3 : Math.max(n, 1);
   const cellW = W / cols;
-  const baseScale = n === 1 ? 1.55 : n === 2 ? 1.3 : n === 3 ? 1.05 : n === 4 ? 0.88 : 0.75;
-  const fontSize = n <= 3 ? 31 : n === 4 ? 28 : 27;
-  const stepDelay = twoRows ? 0.72 : 0.9;
-  const rowY = twoRows ? [140, 425] : [202];
+  const baseScale = compact
+    ? (n === 1 ? 1.0 : n === 2 ? 0.85 : n === 3 ? 0.72 : n === 4 ? 0.62 : n === 5 ? 0.55 : 0.5)
+    : (n === 1 ? 1.55 : n === 2 ? 1.3 : n === 3 ? 1.05 : n === 4 ? 0.88 : 0.75);
+  const fontSize = compact ? (n <= 3 ? 29 : n === 4 ? 27 : 24) : n <= 3 ? 31 : n === 4 ? 28 : 27;
+  const stepDelay = compact ? 0.55 : twoRows ? 0.72 : 0.9;
+  const rowY = compact ? [152] : twoRows ? [140, 425] : [202];
 
   const placed = steps.map((step, i) => {
     const row = twoRows && i >= 3 ? 1 : 0;
@@ -874,7 +881,7 @@ function IllustrationRow({ board, baseDelay }: { board: Board; baseDelay: number
   });
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-[820px]" role="img"
+    <svg viewBox={`0 0 ${W} ${H}`} className={`mx-auto w-full ${compact ? "max-w-[720px]" : "max-w-[820px]"}`} role="img"
       aria-label={`Step-by-step drawn pictures for ${board.title || "this topic"}: ${steps.map((s, i) => `${i + 1}. ${s.caption || s.kind}`).join("; ")}`}>
       {/* arrows between consecutive steps */}
       {placed.slice(0, -1).map((a, i) => {
@@ -893,8 +900,8 @@ function IllustrationRow({ board, baseDelay }: { board: Board; baseDelay: number
           delay={delay} color={color} bend={dir * 26} />;
       })}
       {board.diagram === "cycle" && n > 1 && !twoRows && (
-        <Arrow x1={(placed[n - 1]?.x ?? W / 2) + 36} y1={rowY[0]! + 150}
-          x2={(placed[0]?.x ?? W / 2) - 36} y2={rowY[0]! + 150}
+        <Arrow x1={(placed[n - 1]?.x ?? W / 2) + 36} y1={rowY[0]! + (compact ? 118 : 150)}
+          x2={(placed[0]?.x ?? W / 2) - 36} y2={rowY[0]! + (compact ? 118 : 150)}
           delay={baseDelay + n * stepDelay + 0.4} color={BLUE} bend={-40} />
       )}
       {placed.map(({ kind, caption, i, x, y, s, extent }) => {
@@ -923,6 +930,76 @@ function IllustrationRow({ board, baseDelay }: { board: Board; baseDelay: number
         );
       })}
     </svg>
+  );
+}
+
+
+/* The centerpiece: worked lines in the MIDDLE of the board, large
+   Caveat marker, centered, appearing one by one like a teacher
+   writing. Final line is bigger and circled in red marker. */
+const CENTER_COLORS = [INK, BLUE, INK, PURPLE, INK, BLUE];
+
+function centerLines(board: Board): string[] {
+  const lines = (board.center ?? [])
+    .map((line) => String(line ?? "").replace(/\s+/g, " ").trim().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, 6);
+  if (lines.length) return lines;
+  // Legacy boards that only stored an equation still get it centered.
+  return board.equation ? [String(board.equation).trim().slice(0, 40)].filter(Boolean) : [];
+}
+
+function Centerpiece({ lines }: { lines: string[] }) {
+  const longest = Math.max(...lines.map((l) => l.length), 1);
+  // Shrink for many/long lines so everything stays centered and readable.
+  const size = lines.length <= 3 && longest <= 22
+    ? "clamp(2.3rem, 6.2vw, 3.6rem)"
+    : lines.length <= 4 && longest <= 30
+      ? "clamp(1.95rem, 5.2vw, 3rem)"
+      : "clamp(1.6rem, 4.4vw, 2.45rem)";
+  return (
+    <div className="relative mx-auto flex w-full max-w-[680px] flex-col items-center text-center"
+      role="img" aria-label={`Worked lines: ${lines.join("; ")}`}>
+      {lines.map((line, i) => {
+        const last = i === lines.length - 1 && lines.length > 1;
+        const delay = 0.15 + i * 0.55;
+        return (
+          <div key={i} className="flex flex-col items-center">
+            {i > 0 && (
+              <div aria-hidden="true" className="qd-board-pop -my-1 leading-none"
+                style={{ color: AMBER, fontSize: "1.15rem", fontFamily: "Caveat, cursive", fontWeight: 700, ...vars(delay - 0.18) }}>
+                ↓
+              </div>
+            )}
+            <div className="qd-board-item leading-[1.12]"
+              style={{
+                fontFamily: "Caveat, cursive", fontWeight: 700,
+                fontSize: last ? `calc(${size} * 1.14)` : size,
+                color: last ? GREEN : CENTER_COLORS[i % CENTER_COLORS.length],
+                ...vars(delay),
+              }}>
+              <span className="inline-block" style={{ transform: `rotate(${last ? -1.1 : i % 2 === 0 ? -0.4 : 0.35}deg)` }}>
+                {last ? (
+                  <span className="qd-board-pop inline-block px-5 py-0.5"
+                    style={{
+                      border: `3.5px solid ${RED}`,
+                      borderRadius: "48% 52% 55% 45% / 62% 48% 52% 38%",
+                      ...vars(delay + 0.45),
+                    }}>
+                    {line}
+                  </span>
+                ) : line}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+      {/* hand-drawn underline flourish under the working */}
+      <svg viewBox="0 0 320 14" className="mt-2 w-[min(52%,320px)]" aria-hidden="true">
+        <SketchPath d="M 6 8 Q 80 2, 160 8 Q 240 13, 314 5" delay={0.15 + lines.length * 0.55}
+          stroke={AMBER} width={3.6} len={330} dur={0.6} />
+      </svg>
+    </div>
   );
 }
 
@@ -980,11 +1057,27 @@ function BoardFrame({ children, label }: { children: ReactNode; label?: string }
 
 
 export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number }) {
+  const lines = centerLines(board);
+  const hasSteps = (board.steps ?? []).length > 0 || (board.diagrams ?? []).length > 0 ||
+    (DIAGRAM_KINDS as string[]).includes(board.diagram);
+  if (!lines.length) {
+    return (
+      <BoardFrame>
+        <div key={boardKey} className="relative flex items-center justify-center"
+          style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
+          <IllustrationRow board={board} baseDelay={0.1} />
+        </div>
+      </BoardFrame>
+    );
+  }
   return (
     <BoardFrame>
-      <div key={boardKey} className="relative flex items-center justify-center"
+      <div key={boardKey} className="relative flex flex-col items-center justify-center gap-1 py-2"
         style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
-        <IllustrationRow board={board} baseDelay={0.1} />
+        <Centerpiece lines={lines} />
+        {hasSteps && (
+          <IllustrationRow board={board} compact baseDelay={0.35 + lines.length * 0.55} />
+        )}
       </div>
     </BoardFrame>
   );

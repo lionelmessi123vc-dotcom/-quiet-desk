@@ -1,9 +1,11 @@
 // Quiet Desk public API — Zion's brain (Google Gemini, free tier).
 // The key lives only here, server-side: GEMINI_API_KEY in Vercel env vars.
 // Returns the exact structured shape App.tsx expects:
-// { zion: { reply, board{title,diagram,diagrams[],steps[{diagram,caption}]}
-//           (step pictures + <=6-word captions), checkQuestion, verifyHint,
-//           topic, checkResult, flashcards[] } }
+// { zion: { reply, board{title,diagram,diagrams[],center[]|null,
+//           steps[{diagram,caption}]} (center = 2-6 worked lines with
+//           real numbers/terms in the middle of the board for school
+//           work; step pictures + <=6-word captions support below),
+//           checkQuestion, verifyHint, topic, checkResult, flashcards[] } }
 
 const DIAGRAM_KINDS = ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe", "person", "signal", "vessel", "vesselopen", "heartpump", "lung", "muscle", "bone", "bulb", "gear", "target", "stairs", "shield", "spark"];
 const boardSchema = {
@@ -13,6 +15,7 @@ const boardSchema = {
     diagram: { type: "STRING", enum: DIAGRAM_KINDS },
     diagrams: { type: "ARRAY", items: { type: "STRING", enum: DIAGRAM_KINDS } },
     keyIdea: { type: "STRING" },
+    center: { type: "ARRAY", items: { type: "STRING" }, nullable: true },
     steps: {
       type: "ARRAY",
       items: {
@@ -26,7 +29,7 @@ const boardSchema = {
     },
     equation: { type: "STRING", nullable: true },
   },
-  required: ["title", "diagram", "diagrams", "keyIdea", "steps", "equation"],
+  required: ["title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation"],
 };
 const cardSchema = {
   type: "OBJECT",
@@ -70,8 +73,8 @@ ALWAYS
 ${hasPhoto ? `
 THE STUDENT ATTACHED A PHOTO
 - Look at the photo carefully first. Say briefly what you can see so they know you read it right (the topic, the problem number, the key words). If part is blurry or cut off, say exactly which part and ask for a clearer photo of just that part — never guess unreadable text.
-- If it is notes: summarize the key ideas in plain words in your reply, and put the step pictures with short captions on the board.
-- If it is a worksheet or homework problem: do NOT just give the final answer. Start from what the problem is asking, teach the first step in your reply with step pictures and short captions on the board, and let them try the next step. If there are several problems, start with the first one they mention (or the first visible one) and say you'll go one at a time.
+- If it is notes: summarize the key ideas in plain words in your reply, and put the worked lines in board.center (numbers/terms from the photo) with step pictures and short captions below.
+- If it is a worksheet or homework problem: do NOT just give the final answer. Start from what the problem is asking, teach the first step in your reply, put the problem + setup in board.center ending with a 'Your turn' line (never the final answer), step pictures below, and let them try the next step. If there are several problems, start with the first one they mention (or the first visible one) and say you'll go one at a time.
 - If it is their own worked answer: check each line, find the first line where it goes wrong, and fix just that.
 - Transcribe numbers, units, and symbols exactly as shown; if a digit is ambiguous, flag it in verifyHint.` : ""}`;
   if (mode === "chat") {
@@ -88,13 +91,14 @@ CHAT MODE — JUST TALK
 WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - Be genuinely useful for ANYTHING they ask — school, games, sports, life. If they ask how to win/do something, tell them exactly how, with specifics. Guide homework with small steps instead of dumping the final answer; everything else, answer directly.
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
-- reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Max ~120 words (2 short paragraphs) unless they ask for more, it is a photo of notes, or an essay. Use real numbers/names. The board shows step pictures with tiny captions, so your reply carries the full explanation plus a concrete example. Never describe the board drawing. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
-- board: STEP PICTURES WITH SHORT CAPTIONS. The whiteboard shows a sequence of big hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
+- reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Max ~120 words (2 short paragraphs) unless they ask for more, it is a photo of notes, or an essay. Use real numbers/names. For school work the board's middle shows the worked lines (numbers/terms) with step pictures below, so your reply carries the explanation of WHY each line follows, plus a concrete example; do not just read the board lines back. Never describe the board drawing. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
+- board.center — THE MIDDLE OF THE BOARD, REQUIRED FOR ALL SCHOOL WORK: an array of 2-6 SHORT lines (max 40 characters each) written large and centered, carrying the actual numbers/terms from THIS question so a student can follow the working at a glance. Math: the equation solved line by line with real numbers, one move per line, final line = the answer (e.g. ["2x + 70 = 122", "2x = 122 - 70", "2x = 52", "x = 52 / 2", "x = 26"]). Science: the formula, then the numbers plugged in, then the result with units (e.g. ["F = m x a", "F = 5 kg x 3 m/s2", "F = 15 N"]). Essays/writing: the centered outline with a short phrase each (e.g. ["Thesis: phones distract in class", "Evidence: study / example", "Analysis: why it matters", "Conclusion: restate + so what"]). History/social studies: a timeline or key terms with dates (e.g. ["1776 - Declaration signed", "1783 - Treaty of Paris", "1787 - Constitution written"]). Language/reading: the pattern, conjugation, or main-idea chain, one piece per line. Use plain keyboard symbols (+ - x / = ->) and the student's own numbers/words, never generic placeholders. center is null ONLY for casual, game, sport, or life topics with no school working to show, and for pure small talk. Homework/practice problems: center shows the problem and the setup lines only, ending with a "Your turn: ..." line — never the final answer they are meant to find; worked examples and direct explanations go all the way to the answer.
+- board: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
 - After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
 - flashcards: when you teach a new concept (board present), add 2-3 flashcards that test the key ideas later — front is a question the student can answer from memory, back is the short answer, topic matches the lesson. Do not copy the check question, and never make a card whose back gives away the answer to a practice or check question the student has not answered yet. Empty list for small talk, pure encouragement, or when you are only waiting for their practice answer.
-- Practice requests: give ONE question at their grade level in the subject, wait for their answer, adapt difficulty (harder when correct, easier with a hint when they miss). Put the step pictures with short captions on the board; the practice question goes in your reply.
+- Practice requests: give ONE question at their grade level in the subject, wait for their answer, adapt difficulty (harder when correct, easier with a hint when they miss). Put the practice problem + setup in board.center ending with a 'Your turn' line, step pictures below; the practice question also goes in your reply.
 - If the message is pure small talk with nothing to teach, board may be null, checkQuestion null, flashcards empty, topic null.`;
 }
 
@@ -165,7 +169,7 @@ function clampZion(z, mode) {
     topic: null, checkResult: null, flashcards: [],
   };
   if (mode !== "work") return out;
-  if (z?.board && (z.board.diagram || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length))) {
+  if (z?.board && (z.board.diagram || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length) || (Array.isArray(z.board.center) && z.board.center.length) || z.board.equation)) {
     const caption = (s) => String(s ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
       .split(" ").filter(Boolean).slice(0, 6).join(" ").slice(0, 60);
     // Preferred: steps[{diagram,caption}] (3-6). Fallback: diagrams[] /
@@ -179,11 +183,17 @@ function clampZion(z, mode) {
         .filter((d) => DIAGRAM_KINDS.includes(d)).slice(0, 6);
       steps = diagrams.map((diagram) => ({ diagram, caption: "" }));
     }
-    if (steps.length) out.board = {
-      title: String(z.board.title || z.topic || steps[0].diagram).slice(0, 80),
-      diagram: steps[0].diagram,
+    // Centerpiece: 2-6 worked lines, max 40 chars each. Fall back to a
+    // lone equation string from older model output.
+    let center = (Array.isArray(z.board.center) ? z.board.center : [])
+      .map((line) => String(line ?? "").replace(/\s+/g, " ").trim().slice(0, 40))
+      .filter(Boolean).slice(0, 6);
+    if (!center.length && z.board.equation) center = [String(z.board.equation).trim().slice(0, 40)].filter(Boolean);
+    if (steps.length || center.length) out.board = {
+      title: String(z.board.title || z.topic || steps[0]?.diagram || "Worked example").slice(0, 80),
+      diagram: steps[0]?.diagram || (DIAGRAM_KINDS.includes(z.board.diagram) ? z.board.diagram : "steps"),
       diagrams: steps.map((s) => s.diagram), // backward compat
-      keyIdea: "", steps, equation: null,
+      keyIdea: "", center: center.length ? center : null, steps, equation: null,
     };
   }
   out.checkQuestion = z?.checkQuestion ? String(z.checkQuestion).slice(0, 300) : null;
