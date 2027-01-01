@@ -4,7 +4,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fileToBase64, type ApiResponse } from "./api";
 import { Landscape } from "./landscape";
-import { Whiteboard, EmptyBoard, SketchingBoard, ChatDrawing, type Board } from "./whiteboard";
+import { Whiteboard, EmptyBoard, SketchingBoard, ChatDrawing, MathText, type Board } from "./whiteboard";
 
 type Mode = "work" | "chat";
 type Msg = ApiResponse<typeof api, "getConversation">["messages"][number];
@@ -307,7 +307,7 @@ function ListenButton({ text, onSentence }: { text: string; onSentence: (i: numb
 }
 
 function ZionText({ text, highlight }: { text: string; highlight: number }) {
-  const sentences = text.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g) ?? [text];
+  const sentences = text.match(/(?:[^.!?]|\.(?=\d))+[.!?]+["']?\s*|(?:[^.!?]|\.(?=\d))+$/g) ?? [text];
   return (
     <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
       {sentences.map((s, i) => (
@@ -316,7 +316,7 @@ function ZionText({ text, highlight }: { text: string; highlight: number }) {
           className="rounded px-0.5 transition-colors duration-300"
           style={i === highlight ? { background: "rgba(227,185,78,.4)" } : undefined}
         >
-          {s}
+          <MathText text={s} />
         </span>
       ))}
     </p>
@@ -2131,13 +2131,13 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards }
           {msg.verifyHint && (
             <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[rgba(227,185,78,.2)] px-3.5 py-2.5 text-[13.5px] leading-snug text-[var(--text)]">
               <span className="mt-0.5 shrink-0 text-[#9a7414]"><Icon d={I.check} size={15} /></span>
-              <span><strong className="font-semibold">Double-check:</strong> {msg.verifyHint}</span>
+              <span><strong className="font-semibold">Double-check:</strong> <MathText text={msg.verifyHint} /></span>
             </p>
           )}
           {msg.checkQuestion && (
             <div className="qd-inset-well mt-3 rounded-2xl bg-[rgba(127,168,140,.22)] px-3.5 py-2.5">
               <span className="text-[12px] font-semibold uppercase tracking-[0.2em] text-[#2e7d4f]">Quick check</span>
-              <p className="mt-0.5 text-[15px] font-medium leading-snug">{msg.checkQuestion}</p>
+              <p className="mt-0.5 text-[15px] font-medium leading-snug"><MathText text={msg.checkQuestion} /></p>
             </div>
           )}
         </div>

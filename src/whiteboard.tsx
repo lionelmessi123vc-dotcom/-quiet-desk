@@ -302,6 +302,11 @@ function GraphIllo({ x, y, s, delay }: IlloProps) {
       {[[-30, 32], [2, -8], [40, -40]].map(([cx, cy], i) => (
         <circle key={i} cx={cx} cy={cy} r="6.5" fill={AMBER} className="qd-board-pop" style={vars(delay + 1.5 + i * 0.15)} />
       ))}
+      <SketchPath d="M -28 56 L -28 68 M 8 56 L 8 68 M 44 56 L 44 68 M -70 30 L -58 30 M -70 -2 L -58 -2 M -70 -34 L -58 -34"
+        delay={delay + 0.8} stroke={INK} width={2.6} len={120} dur={0.5} />
+      <text x="66" y="86" fontSize="24" fontWeight="700" fill={INK} style={{ fontFamily: "Caveat, cursive" }}>x</text>
+      <text x="-84" y="-58" fontSize="24" fontWeight="700" fill={INK} style={{ fontFamily: "Caveat, cursive" }}>y</text>
+      <text x="-80" y="82" fontSize="20" fontWeight="700" fill={INK} style={{ fontFamily: "Caveat, cursive" }}>0</text>
     </g>
   );
 }
@@ -314,6 +319,9 @@ function TriangleIllo({ x, y, s, delay }: IlloProps) {
       <SketchPath d="M 18 -62 L 18 52" delay={delay + 0.85} stroke={BLUE} width={3.4} len={130} dur={0.6} />
       <SketchPath d="M 18 36 L 34 36 L 34 52" delay={delay + 1.25} stroke={INK} width={3} len={50} dur={0.4} />
       <SketchPath d="M -38 52 A 26 26 0 0 1 -46 28 M 44 52 A 26 26 0 0 0 46 28" delay={delay + 1.4} stroke={GREEN} width={3.2} len={90} dur={0.55} />
+      <text x="10" y="-70" fontSize="24" fontWeight="700" fill={INK} style={{ fontFamily: "Caveat, cursive" }}>A</text>
+      <text x="-78" y="60" fontSize="24" fontWeight="700" fill={INK} style={{ fontFamily: "Caveat, cursive" }}>B</text>
+      <text x="72" y="60" fontSize="24" fontWeight="700" fill={INK} style={{ fontFamily: "Caveat, cursive" }}>C</text>
     </g>
   );
 }
@@ -862,25 +870,28 @@ const shortCaption = (s: unknown): string =>
   String(s ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
     .split(" ").filter(Boolean).slice(0, 6).join(" ");
 
+const KIND_ALIAS: Record<string, IlloKind> = { flow: "spark", cycle: "gear", compare: "scale", steps: "stairs" };
+const asKind = (d: unknown): IlloKind | null =>
+  (DIAGRAM_KINDS as string[]).includes(d as string) ? (d as IlloKind) : (KIND_ALIAS[d as string] ?? null);
+
 function pickSteps(board: Board): BoardStepView[] {
   // New shape: steps[{diagram, caption}] — the source of truth.
   const fromSteps = (board.steps ?? [])
-    .filter((s: any) => (DIAGRAM_KINDS as string[]).includes(s?.diagram))
-    .map((s: any) => ({ kind: s.diagram as IlloKind, caption: shortCaption(s.caption) }));
+    .map((s: any) => ({ kind: asKind(s?.diagram), caption: shortCaption(s.caption) }))
+    .filter((s): s is BoardStepView => !!s.kind);
   if (fromSteps.length) return fromSteps.slice(0, 6);
   // Legacy stored boards: diagrams[] (+ old {label,detail} steps, whose
   // labels become captions when they line up).
   const legacyLabels = (board.steps ?? []).map((s: any) => shortCaption(s?.label));
-  const chosen = (board.diagrams ?? []).filter((d) => (DIAGRAM_KINDS as string[]).includes(d)) as IlloKind[];
+  const chosen = (board.diagrams ?? []).map(asKind).filter((d): d is IlloKind => !!d);
   if (chosen.length) return chosen.slice(0, 6).map((kind, i) => ({ kind, caption: legacyLabels[i] ?? "" }));
   if (board.diagram === "plant") return [
     { kind: "sun", caption: "Sunlight hits the leaf" },
     { kind: "plant", caption: "Plant makes its food" },
     { kind: "droplet", caption: "Water feeds the roots" },
   ];
-  if ((DIAGRAM_KINDS as string[]).includes(board.diagram)) {
-    return [{ kind: board.diagram as IlloKind, caption: legacyLabels[0] ?? "" }];
-  }
+  const single = asKind(board.diagram);
+  if (single) return [{ kind: single, caption: legacyLabels[0] ?? "" }];
   const hay = `${board.title} ${board.keyIdea} ${(board.steps ?? []).map((s: any) => `${s.caption ?? s.label ?? ""} ${s.detail ?? ""}`).join(" ")}`.toLowerCase();
   const picks: IlloKind[] = [];
   const test = (kind: IlloKind, words: string[]) => {
@@ -1009,6 +1020,152 @@ function Illustration({ kind, x, y, s, delay }: { kind: IlloKind; x: number; y: 
   }
 }
 
+/* ---- Pretty math for ALL maths, board + left text ----
+   Converts keyboard math (x^2, x2, sqrt(x), +/-, a/b, pi, <=, ->,
+   sin^2, log_2, integral/sum limits...) into proper notation:
+   superscripts, subscripts, √( ) with overline, stacked fractions,
+   ± π θ ∠ ° △ ∫ ∑ ∞ → ≠ ≤ ≥. Old stored messages render pretty too. */
+const GREEK: Record<string, string> = {
+  alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", theta: "θ",
+  lambda: "λ", mu: "μ", pi: "π", sigma: "σ", phi: "φ", omega: "ω",
+};
+const UNIT_TOKENS = new Set(["m", "s", "kg", "g", "cm", "mm", "km", "h", "hr", "min", "l", "ml", "n", "j", "w", "pa", "hz", "mol", "a", "v", "ohm"]);
+const MATH_FUNCS = ["sin", "cos", "tan", "sec", "csc", "cot", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "log", "ln", "lim", "max", "min", "det", "gcd", "lcm"];
+
+function matchingParen(text: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === "(" || text[i] === "[") depth++;
+    else if (text[i] === ")" || text[i] === "]") { depth--; if (depth === 0) return i; }
+  }
+  return -1;
+}
+
+function Fraction({ top, bottom }: { top: string; bottom: string }) {
+  const strip = (s: string) => {
+    const t = s.trim();
+    return t.startsWith("(") && matchingParen(t, 0) === t.length - 1 ? t.slice(1, -1) : t;
+  };
+  return (
+    <span className="mx-[0.12em] inline-flex flex-col items-center align-middle leading-[1.15]"
+      style={{ fontSize: "0.78em", transform: "translateY(-0.08em)" }}>
+      <span className="px-[0.35em]"><MathText text={strip(top)} /></span>
+      <span className="w-full px-[0.35em] text-center" style={{ borderTop: "0.07em solid currentColor" }}>
+        <MathText text={strip(bottom)} />
+      </span>
+    </span>
+  );
+}
+
+/* Split off ONE stacked fraction if present: a whole-line fraction
+   after "=" (x = (5 ± √(1)) / 2) or a simple token/token (3/4, dy/dx).
+   Units (m/s², km/h), dates and words (and/or) stay inline. */
+function splitFraction(text: string): { before: string; top: string; bottom: string; after: string } | null {
+  const whole = text.match(/^(.*?(?:=|≈|≤|≥|<|>|→)\s*)(.+?)\s*\/\s*(\(.+\)|[\w.]+)\s*$/);
+  if (whole && /[+\-±()√]/.test(whole[2]!) && !/[={}]/.test(whole[2]!) && !/[{}]/.test(whole[1]!)
+    && !UNIT_TOKENS.has(whole[2]!.trim().toLowerCase())) {
+    return { before: whole[1]!, top: whole[2]!, bottom: whole[3]!, after: "" };
+  }
+  const re = /(\([^()]*\)|(?<![\w/.])(?:\d+(?:\.\d+)?|[A-Za-zπθ]{1,3}))\s*\/\s*(\([^()]*\)|\d+(?:\.\d+)?|[A-Za-zπθ]{1,3})(?![\w/])/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const top = m[1]!, bottom = m[2]!;
+    // sin(x)/2 is a function call, not (x)/2; n(n+1)/2 is multiplication.
+    if (top.startsWith("(") && /[A-Za-z]{2,}$/.test(text.slice(0, m.index))) continue;
+    const topWord = top.replace(/[()]/g, "").toLowerCase();
+    const botWord = bottom.replace(/[()]/g, "").toLowerCase();
+    if (UNIT_TOKENS.has(topWord) && UNIT_TOKENS.has(botWord.replace(/\d+$/, ""))) continue;
+    const mathy = (s: string) => /\d/.test(s) || s.length <= 2 || ["dy", "dx", "dt", "dr"].includes(s.toLowerCase());
+    if (!mathy(topWord) || !mathy(botWord)) continue;
+    return { before: text.slice(0, m.index), top, bottom, after: text.slice(m.index + m[0].length) };
+  }
+  return null;
+}
+
+function preprocessMath(text: string): string {
+  let t = text;
+  t = t.replace(/\+\/-|\+\\-/g, "±").replace(/-\/\+/g, "∓");
+  t = t.replace(/<=/g, "≤").replace(/>=/g, "≥").replace(/!=|≠=/g, "≠")
+    .replace(/~=/g, "≈").replace(/->/g, "→").replace(/<-/g, "←")
+    .replace(/=>/g, "⇒").replace(/\.\.\./g, "…");
+  t = t.replace(/(\d)\s*[x*]\s*(?=\d|\()/g, "$1 × ").replace(/\s\*\s/g, " × ");
+  t = t.replace(/(\d+(?:\.\d+)?)\s*degrees?\b/gi, "$1°");
+  t = t.replace(/\binfinity\b/gi, "∞");
+  // Greek names only in math context (next to digits/operators/=/parens)
+  t = t.replace(new RegExp(`\\b(${Object.keys(GREEK).join("|")})\\b(?=\\s*(?:[=<>≤≥≈+\\-×/)^]|\\d|rad\\b))`, "gi"),
+    (w) => GREEK[w.toLowerCase()] ?? w);
+  t = t.replace(new RegExp(`(?<=[=<>≤≥≈+\\-×/(\\d]\\s*)\\b(${Object.keys(GREEK).join("|")})\\b`, "gi"),
+    (w) => GREEK[w.toLowerCase()] ?? w);
+  t = t.replace(/\\(pi|theta|alpha|beta|gamma|delta|lambda|sigma|omega|phi|mu|infty|angle|triangle|degree|pm|times|div|leq|geq|neq|approx|rightarrow|leftarrow|Rightarrow|int|sum|prod|sqrt|cdot|parallel|perp|cong|sim|in|notin|subset|union|cap|cup|emptyset|forall|exists)\b/g,
+    (_m, cmd: string) => ({ pi: "π", theta: "θ", alpha: "α", beta: "β", gamma: "γ", delta: "δ", lambda: "λ", sigma: "σ", omega: "ω", phi: "φ", mu: "μ", infty: "∞", angle: "∠", triangle: "△", degree: "°", pm: "±", times: "×", div: "÷", leq: "≤", geq: "≥", neq: "≠", approx: "≈", rightarrow: "→", leftarrow: "←", Rightarrow: "⇒", int: "∫", sum: "∑", prod: "∏", sqrt: "√", cdot: "·", parallel: "∥", perp: "⊥", cong: "≅", sim: "∼", in: "∈", notin: "∉", subset: "⊂", union: "∪", cap: "∩", cup: "∪", emptyset: "∅", forall: "∀", exists: "∃" } as Record<string, string>)[cmd] ?? cmd);
+  return t;
+}
+
+export function MathText({ text }: { text: string }) {
+  const t = preprocessMath(String(text ?? ""));
+  const frac = splitFraction(t);
+  if (frac) {
+    return (<>{frac.before && <MathText text={frac.before} />}
+      <Fraction top={frac.top} bottom={frac.bottom} />
+      {frac.after && <MathText text={frac.after} />}</>);
+  }
+  const nodes: ReactNode[] = [];
+  let buf = "";
+  let key = 0;
+  const flush = () => { if (buf) { nodes.push(buf); buf = ""; } };
+  const push = (node: ReactNode) => { flush(); nodes.push(<span key={key++}>{node}</span>); };
+  let i = 0;
+  while (i < t.length) {
+    const rest = t.slice(i);
+    // sqrt(...) / cbrt(...) / \sqrt{...} with overline
+    const root = rest.match(/^(sqrt|cbrt|√|∛)\s*(\(|\{)/);
+    if (root) {
+      const open = i + root[0].length - 1;
+      const close = root[2] === "{" ? t.indexOf("}", open) : matchingParen(t, open);
+      if (close > open) {
+        const inner = t.slice(open + 1, close);
+        const sym = root[1] === "cbrt" || root[1] === "∛" ? "∛" : "√";
+        push(<span className="whitespace-nowrap">{sym}<span style={{ borderTop: "0.07em solid currentColor", padding: "0 0.12em" }}><MathText text={inner} /></span></span>);
+        i = close + 1; continue;
+      }
+    }
+    // \frac{a}{b}
+    const fracCmd = rest.match(/^\\d?frac\{([^{}]*)\}\{([^{}]*)\}/);
+    if (fracCmd) { push(<Fraction top={fracCmd[1]!} bottom={fracCmd[2]!} />); i += fracCmd[0].length; continue; }
+    // trig/log functions upright, incl. sin^2 / sin^-1 handled by ^ below
+    const fn = rest.match(new RegExp(`^(${MATH_FUNCS.join("|")})(?![A-Za-z])`));
+    if (fn && (i === 0 || !/[A-Za-z]/.test(t[i - 1]!))) {
+      push(<span style={{ fontStyle: "normal" }}>{fn[1]}</span>);
+      i += fn[0].length; continue;
+    }
+    // exponents / subscripts: ^2 ^{...} ^-1 _2 _{...} _(i=1)
+    const script = rest.match(/^(\^|_)(?:\{([^{}]*)\}|\(([^()]*)\)|(-?\d+(?:\.\d+)?|-?[A-Za-z]))/);
+    if (script && buf !== undefined && (i > 0)) {
+      const content = script[2] ?? script[3] ?? script[4] ?? "";
+      const Tag = script[1] === "^" ? "sup" : "sub";
+      push(<Tag style={{ fontSize: "0.62em", lineHeight: 0 }}><MathText text={content} /></Tag>);
+      i += script[0].length; continue;
+    }
+    // bare exponent x2 / r2 / (x+1)2 / cm2 ; chemistry H2O / CO2 subscript
+    const ch = t[i]!;
+    if (/[2-9]/.test(ch) && i > 0 && !/\d/.test(t[i + 1] ?? "")) {
+      const prev = t[i - 1]!;
+      if (/[a-z)\]]/.test(prev)) {
+        push(<sup style={{ fontSize: "0.62em", lineHeight: 0 }}>{ch}</sup>);
+        i++; continue;
+      }
+      if (/[A-Z]/.test(prev) && /[A-Z]/.test(t[i + 1] ?? " ") || (/[A-Z]/.test(prev) && i + 1 >= t.length && /[A-Z][A-Z]$/.test(t.slice(0, i)))) {
+        push(<sub style={{ fontSize: "0.62em", lineHeight: 0 }}>{ch}</sub>);
+        i++; continue;
+      }
+    }
+    buf += ch;
+    i++;
+  }
+  flush();
+  return <>{nodes}</>;
+}
+
 /* Step pictures + short captions: big centered drawings, arrows
    between, tiny number above, <=6-word Caveat caption below. They
    sketch in one after another like a hand-drawn mini-video.
@@ -1061,15 +1218,15 @@ function IllustrationRow({ board, baseDelay, compact = false }: { board: Board; 
   // Compact = supporting row under the centerpiece: one smaller row,
   // even for 5-6 steps, so the worked lines stay the main event.
   const twoRows = !compact && n >= 5;
-  const H = compact ? 348 : twoRows ? 590 : 460;
+  const H = compact ? 262 : twoRows ? 590 : 460;
   const cols = twoRows ? 3 : Math.max(n, 1);
   const cellW = W / cols;
   const baseScale = compact
-    ? (n === 1 ? 1.0 : n === 2 ? 0.85 : n === 3 ? 0.72 : n === 4 ? 0.62 : n === 5 ? 0.55 : 0.5)
+    ? (n === 1 ? 0.85 : n === 2 ? 0.72 : n === 3 ? 0.6 : n === 4 ? 0.52 : n === 5 ? 0.46 : 0.42)
     : (n === 1 ? 1.55 : n === 2 ? 1.3 : n === 3 ? 1.05 : n === 4 ? 0.88 : 0.75);
   const fontSize = compact ? (n <= 3 ? 29 : n === 4 ? 27 : 24) : n <= 3 ? 31 : n === 4 ? 28 : 27;
   const stepDelay = compact ? 0.55 : twoRows ? 0.72 : 0.9;
-  const rowY = compact ? [152] : twoRows ? [140, 425] : [202];
+  const rowY = compact ? [116] : twoRows ? [140, 425] : [202];
 
   const placed = steps.map((step, i) => {
     const row = twoRows && i >= 3 ? 1 : 0;
@@ -1113,21 +1270,24 @@ function IllustrationRow({ board, baseDelay, compact = false }: { board: Board; 
         return (
           <g key={`${kind}-${i}`}>
             <Illustration kind={kind} x={x} y={y} s={s} delay={baseDelay + i * stepDelay} />
-            {n > 1 && (
-              <g className="qd-board-pop" style={vars(baseDelay + i * stepDelay + 0.15)}>
-                <circle cx={x} cy={y - extent - 27} r="18" fill="#ffffff" stroke={color} strokeWidth="3.4" />
-                <text x={x} y={y - extent - 19} textAnchor="middle" fontSize="23" fontWeight="700" fill={INK}
-                  style={{ fontFamily: "Caveat, cursive" }}>{i + 1}</text>
-              </g>
-            )}
             {lines.length > 0 && (
-              <text x={x} y={y + extent + 40} textAnchor="middle" fontSize={fontSize} fontWeight="700"
-                fill={color} className="qd-board-pop"
-                style={{ fontFamily: "Caveat, cursive", ...vars(baseDelay + i * stepDelay + 0.6) }}>
-                {lines.map((line, li) => (
-                  <tspan key={li} x={x} dy={li === 0 ? 0 : fontSize * 0.92}>{line}</tspan>
-                ))}
-              </text>
+              <g className="qd-board-pop" style={vars(baseDelay + i * stepDelay + 0.6)}>
+                {n > 1 && (
+                  <g>
+                    <circle cx={x - Math.max(...lines.map((l) => l.length)) * fontSize * 0.21 - 26}
+                      cy={y + extent + 40 - fontSize * 0.34} r="16" fill="#ffffff" stroke={color} strokeWidth="3.2" />
+                    <text x={x - Math.max(...lines.map((l) => l.length)) * fontSize * 0.21 - 26}
+                      y={y + extent + 40 - fontSize * 0.34 + 8} textAnchor="middle" fontSize="21" fontWeight="700" fill={INK}
+                      style={{ fontFamily: "Caveat, cursive" }}>{i + 1}</text>
+                  </g>
+                )}
+                <text x={x + (n > 1 ? 8 : 0)} y={y + extent + 40} textAnchor="middle" fontSize={fontSize} fontWeight="700"
+                  fill={color} style={{ fontFamily: "Caveat, cursive" }}>
+                  {lines.map((line, li) => (
+                    <tspan key={li} x={x + (n > 1 ? 8 : 0)} dy={li === 0 ? 0 : fontSize * 0.92}>{line}</tspan>
+                  ))}
+                </text>
+              </g>
             )}
           </g>
         );
@@ -1144,60 +1304,88 @@ const CENTER_COLORS = [INK, BLUE, INK, PURPLE, INK, BLUE];
 
 function centerLines(board: Board): string[] {
   const lines = (board.center ?? [])
-    .map((line) => String(line ?? "").replace(/\s+/g, " ").trim().slice(0, 40))
+    .map((line) => String(line ?? "").replace(/\s+/g, " ").trim().slice(0, 110))
     .filter(Boolean)
     .slice(0, 6);
   if (lines.length) return lines;
   // Legacy boards that only stored an equation still get it centered.
-  return board.equation ? [String(board.equation).trim().slice(0, 40)].filter(Boolean) : [];
+  return board.equation ? [String(board.equation).trim().slice(0, 110)].filter(Boolean) : [];
 }
 
 function Centerpiece({ lines }: { lines: string[] }) {
-  const longest = Math.max(...lines.map((l) => l.length), 1);
-  // Shrink for many/long lines so everything stays centered and readable.
-  const size = lines.length <= 3 && longest <= 22
-    ? "clamp(2.3rem, 6.2vw, 3.6rem)"
-    : lines.length <= 4 && longest <= 30
-      ? "clamp(1.95rem, 5.2vw, 3rem)"
-      : "clamp(1.6rem, 4.4vw, 2.45rem)";
+  // Pipe rows = a real table (x | 0 | 1 | 2 / y | 1 | 3 | 5).
+  const isTable = lines.filter((l) => l.includes("|")).length >= 2;
+  if (isTable) {
+    const rows = lines.map((l) => l.split("|").map((c) => c.trim()));
+    return (
+      <div className="relative mx-auto w-full max-w-[680px] px-3 pt-3" role="img"
+        aria-label={`Table: ${lines.join("; ")}`}>
+        <table className="mx-auto border-collapse" style={{ fontFamily: "Caveat, cursive", fontWeight: 700 }}>
+          <tbody>
+            {rows.map((row, ri) => (
+              <tr key={ri} className="qd-board-item" style={vars(0.15 + ri * 0.45)}>
+                {row.map((cell, ci) => (
+                  <td key={ci} className="px-4 py-1 text-center leading-tight"
+                    style={{
+                      fontSize: "clamp(1.5rem, 4.6vw, 2.4rem)",
+                      color: ri === 0 || ci === 0 ? BLUE : INK,
+                      border: `2.5px solid ${ri === 0 ? GREEN : "#b9c6bb"}`,
+                      background: ri === 0 ? "rgba(46,125,79,.08)" : "transparent",
+                    }}>
+                    <MathText text={cell} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
   return (
-    <div className="relative mx-auto flex w-full max-w-[680px] flex-col items-center px-3 pt-3 text-center"
+    <div className="relative mx-auto flex w-full max-w-[760px] flex-col items-center px-2 pt-3 text-center"
       role="img" aria-label={`Worked lines: ${lines.join("; ")}`}>
       {lines.map((line, i) => {
         const last = i === lines.length - 1 && lines.length > 1;
         const delay = 0.15 + i * 0.55;
+        // Auto-shrink per line by length + line count; wrap as backstop.
+        // A long formula shrinks/wraps inside the board, never cut off.
+        const len = line.length;
+        const base = lines.length <= 3 ? 3.4 : lines.length <= 4 ? 3.0 : 2.6;
+        const rem = Math.max(1.25, Math.min(base, base * (len <= 20 ? 1 : len <= 30 ? 0.82 : len <= 42 ? 0.68 : len <= 58 ? 0.56 : 0.46)));
+        const size = `clamp(1.15rem, ${(rem * 1.55).toFixed(2)}vw, ${rem.toFixed(2)}rem)`;
         return (
-          <div key={i} className="flex flex-col items-center">
+          <div key={i} className="flex w-full flex-col items-center">
             {i > 0 && (
               <div aria-hidden="true" className="qd-board-pop -my-1 leading-none"
                 style={{ color: AMBER, fontSize: "1.15rem", fontFamily: "Caveat, cursive", fontWeight: 700, ...vars(delay - 0.18) }}>
                 ↓
               </div>
             )}
-            <div className="qd-board-item leading-[1.12]"
+            <div className="qd-board-item max-w-full leading-[1.18]"
               style={{
                 fontFamily: "Caveat, cursive", fontWeight: 700,
-                fontSize: last ? `calc(${size} * 1.14)` : size,
+                fontSize: last ? `calc(${size} * 1.12)` : size,
                 color: last ? GREEN : CENTER_COLORS[i % CENTER_COLORS.length],
+                overflowWrap: "break-word", wordBreak: "break-word",
                 ...vars(delay),
               }}>
-              <span className="inline-block" style={{ transform: `rotate(${last ? -1.1 : i % 2 === 0 ? -0.4 : 0.35}deg)` }}>
+              <span className="inline-block max-w-full" style={{ transform: `rotate(${last ? -1.1 : i % 2 === 0 ? -0.4 : 0.35}deg)` }}>
                 {last ? (
-                  <span className="qd-board-pop inline-block px-5 py-0.5"
+                  <span className="qd-board-pop inline-block max-w-full px-5 py-0.5"
                     style={{
                       border: `3.5px solid ${RED}`,
                       borderRadius: "48% 52% 55% 45% / 62% 48% 52% 38%",
                       ...vars(delay + 0.45),
                     }}>
-                    {line}
+                    <MathText text={line} />
                   </span>
-                ) : line}
+                ) : <MathText text={line} />}
               </span>
             </div>
           </div>
         );
       })}
-      {/* hand-drawn underline flourish under the working */}
       <svg viewBox="0 0 320 14" className="mt-2 w-[min(52%,320px)]" aria-hidden="true">
         <SketchPath d="M 6 8 Q 80 2, 160 8 Q 240 13, 314 5" delay={0.15 + lines.length * 0.55}
           stroke={AMBER} width={3.6} len={330} dur={0.6} />
@@ -1225,7 +1413,7 @@ function PortraitFacts({ lines }: { lines: string[] }) {
             color: i === 0 ? INK : CENTER_COLORS[i % CENTER_COLORS.length],
             ...vars(0.15 + i * 0.4),
           }}>
-          <span className="inline-block" style={{ transform: `rotate(${i % 2 === 0 ? -0.5 : 0.4}deg)` }}>{line}</span>
+          <span className="inline-block" style={{ transform: `rotate(${i % 2 === 0 ? -0.5 : 0.4}deg)` }}><MathText text={line} /></span>
         </div>
       ))}
       <svg viewBox="0 0 320 14" className="mt-1 w-[min(52%,320px)]" aria-hidden="true">
@@ -1446,7 +1634,7 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
       <div key={boardKey} className="relative flex flex-col items-center justify-center gap-1 py-2"
         style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
         <Centerpiece lines={lines} />
-        {hasSteps && (
+        {hasSteps && pickSteps(board).some((st) => st.caption) && (
           <IllustrationRow board={board} compact baseDelay={0.35 + lines.length * 0.55} />
         )}
       </div>
