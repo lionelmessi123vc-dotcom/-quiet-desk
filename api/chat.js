@@ -21,7 +21,7 @@
 // photographable subjects fall back to a hand-drawn diagram kind.
 // Null for small talk/feelings. Steps-mode boards: no photos.
 
-const DIAGRAM_KINDS = ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe", "person", "signal", "vessel", "vesselopen", "heartpump", "lung", "muscle", "bone", "bulb", "gear", "target", "stairs", "shield", "spark", "athlete", "scientist", "leader", "artist", "soldier", "landmark", "dog", "cat", "bird", "horse"];
+const DIAGRAM_KINDS = ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe", "person", "signal", "vessel", "vesselopen", "heartpump", "lung", "muscle", "bone", "bulb", "gear", "target", "stairs", "shield", "spark", "athlete", "scientist", "leader", "artist", "soldier", "landmark", "dog", "cat", "bird", "horse", "panda"];
 const photoQueriesSchema = {
   type: "ARRAY",
   items: {
@@ -170,6 +170,8 @@ CHAT MODE — JUST TALK
   * ONLY explicitly named/described subjects, 1-4 total: add a photo ONLY for a subject your reply or the student's question explicitly names or describes. Fewer is correct — if only the main subject and one other thing are mentioned, return exactly 2; if only the main subject, return exactly 1. NEVER pad to 3-4. NEVER invent context: no habitat, mountain, forest, river, city, region, or location photos unless that exact named place is explicitly mentioned in the reply (e.g. no "Mountain" or "Sichuan" for a panda reply that never names them; "Bamboo" only because the reply actually talks about bamboo). No generic "Stadium"/"Trophy"/"Laboratory" — trophies/places/objects must be exact named ones (a stadium only if reply names that specific stadium). If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Captions must match what that exact photo shows. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy. Example pandas -> Giant panda, Bamboo (only if bamboo is discussed).
   * A concept/process/school problem whose parts are real photographable things explicitly mentioned (photosynthesis -> leaf, sunlight, water): photoQueries for those parts in the order you mention them, diagram = best drawing kind as fallback.
   * ONLY a concept, game, sport, or strategy with NO real photographable subjects at all (fractions as an idea, Clash Royale strategy, how blood flows inside the body) may use chatImage.photoQueries = [] with chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard). If in doubt between photos and drawing, choose photos.
+  * FIRST QUESTION TOO: the very first message about a recognizable person/animal/place/object/thing gets the image card — do not wait to be asked for a picture. And diagram must ALWAYS be the closest drawing kind whenever chatImage is set (never null with photoQueries), so if every photo lookup fails the student still sees a drawing of the subject instead of nothing. For a panda that drawing is "panda", never a dog.
+  * "Show me an image/picture/photo", "can I see it/them", "what does it look like" and other pronoun follow-ups inherit the LAST subject from the conversation (e.g. after pandas, "show me an image" means a giant panda): topic = that inherited subject, photoQueries[0] = that exact subject plus any other subjects your reply explicitly mentions, diagram = its drawing kind. NEVER say "Here is a ..." without chatImage attached to that same reply.
   * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force random/generic images onto a conversation that isn't about a thing.
   * caption = one short line naming the main picture (max 8 words). Never describe the images in your reply text; the captions do that.
 - If they paste their own writing/essay in Chat Mode asking what is wrong or to fix grammar: fix the grammar immediately in reply, name the main pattern, improve the weakest sentence or two — never rewrite the whole essay for them — and tell them Work Mode puts the full highlighted markup on the whiteboard.
@@ -196,7 +198,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
   * Choose markups that teach patterns: if the same grammar error repeats, mark it once well and name the pattern in reply ("You keep switching past and present tense — pick one and stay there") instead of marking all six instances. Mix categories when the essay has them: do not send six grammar markups if the thesis and evidence are also weak. Order markups as the sentences appear in the essay.
   * board.essayOutline: when thesis/evidence/analysis structure is weak or missing, 3-5 short lines with the student's own topic filled in, e.g. ["Thesis: claim + 2-3 reasons", "Evidence: strongest example/quote", "Analysis: this shows... because...", "Conclusion: restate + so what"], each line naming the specific gap or next move for THIS essay. Never invent quotes, statistics, or evidence for them — name the KIND of evidence to find and what it must prove. If structure is already strong, essayOutline = [] and say so in reply.
   * reply shape for writing: (1) one honest strength first, specific ("Your example about the game is your strongest evidence"); (2) the main issues in priority order — thesis, evidence, flow, then the grammar pattern — plain words, with the corrected form shown immediately; (3) what to fix first. Do not paste a full corrected essay in reply; the board carries the sentence-level fixes. checkQuestion = ask them to revise ONE more sentence themselves using the pattern (that is the follow-up), or null with a follow-up question if they only wanted a quick grammar fix. verifyHint = one concrete self-check for THIS draft (e.g. "Read each verb aloud — are they all past tense?") or null.
-- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely, and English writing boards (board.essayMarkup set), where steps = [] and the highlighted markup replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
+- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely, and English writing boards (board.essayMarkup set), where steps = [] and the highlighted markup replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "panda" panda, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
 - After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer it at the end of your reply (that invitation + checkQuestion together are your follow-up — no extra follow-up question on top). When checkQuestion is null (small talk, encouragement, waiting on their practice answer is already a question), end reply with one conversational follow-up question instead, so every reply keeps the conversation going. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
@@ -466,30 +468,59 @@ function animalIn(text) {
   }
   return null;
 }
-/* The one main subject, or null. `strong` = clear evidence from the
-   student's own words/topic (safe to create a card from nothing);
-   reply-only evidence only reorders/supplements an existing card. */
+/* Subject the student explicitly asked about, from their own words:
+   "what do pandas eat", "tell me about Marie Curie", "show me the
+   Eiffel Tower", "picture of a volcano". Null for pronouns/generic. */
+function subjectFromAsk(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  const patterns = [
+    /(?:tell me about|talk about|learn about|know about|about)\s+(?:the\s+|a\s+|an\s+)?([A-Za-z][A-Za-z' -]{1,40}?)(?:\?|\.|,| look like| eat| do| live| please|$)/i,
+    /(?:who|what|where)\s+(?:is|was|are|were)\s+(?:the\s+|a\s+|an\s+)?([A-Za-z][A-Za-z' -]{1,40}?)(?:\?|\.|,| look like| known for| famous for| please|$)/i,
+    /(?:what|how|why|where|when)\s+(?:do|does|did|can|could)\s+(?:the\s+|a\s+|an\s+)?([A-Za-z][A-Za-z' -]{1,40}?)\s+(?:eat|do|live|look|sleep|hunt|grow|work|move|sound|weigh|come|go|mean)\b/i,
+    /(?:show me|give me|send me|find me)\s+(?:an?\s+|the\s+)?(?:image|picture|photo|pic)\s+of\s+(?:the\s+|a\s+|an\s+)?([A-Za-z][A-Za-z' -]{1,40}?)(?:\?|\.|,| please|$)/i,
+    /(?:show me|give me|send me|find me)\s+(?:the\s+|a\s+|an\s+)([A-Za-z][A-Za-z' -]{1,40}?)(?:\?|\.|,| please|$)/i,
+    /(?:image|picture|photo|pic)\s+of\s+(?:the\s+|a\s+|an\s+)?([A-Za-z][A-Za-z' -]{1,40}?)(?:\?|\.|,| please|$)/i,
+  ];
+  for (const re of patterns) {
+    const m = t.match(re);
+    if (!m) continue;
+    const subject = cleanSubject(m[1]).replace(/\s+(please|look like)$/i, "");
+    if (!subject || subject.split(" ").length > 5) continue;
+    if (GENERIC_SUBJECTS.has(subject.toLowerCase())) continue;
+    if (/^(image|picture|photo|pic|it|them|one|more|something|anything)$/i.test(subject)) continue;
+    return subject;
+  }
+  return null;
+}
+const NON_VISUAL_TOPICS = /^(feelings?|emotions?|small talk|greetings?|encouragement|advice|stress|tiredness|motivation|confidence|friendship|relationships?|weekend plans?|school stress|anxiety|sadness|happiness|boredom)$/i;
+/* The one main subject, or null. `strong` = clear evidence the chat
+   is about a recognizable subject (student's words, exact animal,
+   or Gemini's topic — which the prompt sets to null for pure small
+   talk), safe to create an image card from nothing, first question
+   included. Reply-only evidence only supplements an existing card
+   unless the student explicitly asked to see an image. */
 function deriveMainSubject({ topic, reply, userText }) {
   const fromTopicAnimal = animalIn(topic);
-  if (fromTopicAnimal) return { subject: fromTopicAnimal, strong: true };
+  if (fromTopicAnimal) return { subject: fromTopicAnimal, strong: true, source: "topic" };
   const fromUserAnimal = animalIn(userText);
   if (fromUserAnimal) {
     // Reply/topic may name the exact species ("Giant pandas...")
     // when the student just said "pandas" — prefer the exact one.
     const exact = animalIn(topic) || animalIn(reply);
-    return { subject: exact && exact.toLowerCase().includes(fromUserAnimal.toLowerCase()) ? exact : fromUserAnimal, strong: true };
+    return { subject: exact && exact.toLowerCase().includes(fromUserAnimal.toLowerCase()) ? exact : fromUserAnimal, strong: true, source: "user" };
   }
-  const asked = String(userText || "").match(
-    /(?:tell me about|about|who (?:is|was)|what (?:is|was|does)|where (?:is|was))\s+(?:the\s+|a\s+|an\s+)?([A-Za-z][A-Za-z' -]{1,40}?)(?:\?|\.|,| look like| eat| do|$)/i);
-  if (asked && !GENERIC_SUBJECTS.has(cleanSubject(asked[1]).toLowerCase())) {
-    return { subject: cleanSubject(topic) || cleanSubject(asked[1]), strong: true };
+  const asked = subjectFromAsk(userText);
+  if (asked) {
+    return { subject: cleanSubject(topic) && !NON_VISUAL_TOPICS.test(cleanSubject(topic)) ? cleanSubject(topic) : asked, strong: true, source: "user" };
   }
   const cleanTopic = cleanSubject(topic);
-  if (cleanTopic && cleanTopic.split(" ").length <= 5 && !GENERIC_SUBJECTS.has(cleanTopic.toLowerCase())) {
-    return { subject: cleanTopic, strong: false };
+  if (cleanTopic && cleanTopic.split(" ").length <= 5
+      && !GENERIC_SUBJECTS.has(cleanTopic.toLowerCase())
+      && !NON_VISUAL_TOPICS.test(cleanTopic)) {
+    return { subject: cleanTopic, strong: true, source: "topic" };
   }
   const fromReplyAnimal = animalIn(reply);
-  if (fromReplyAnimal) return { subject: fromReplyAnimal, strong: false };
+  if (fromReplyAnimal) return { subject: fromReplyAnimal, strong: false, source: "reply" };
   return null;
 }
 function sameSubject(a, b) {
@@ -506,6 +537,98 @@ function ensureMainFirst(queries, mainSubject) {
   if (idx === 0) return list;
   if (idx > 0) { const [main] = list.splice(idx, 1); return [main, ...list].slice(0, 4); }
   return [{ query: mainSubject, caption: mainSubject }, ...list].slice(0, 4);
+}
+
+/* "Show me an image" / "can I see it" / "what does it look like":
+   the student wants a picture of whatever we were just talking
+   about. That subject lives in the conversation history, not in
+   this message — inherit it, never answer picture-less. */
+const IMAGE_REQUEST_RE = /\b(show|give|send|find|get|display|post)\s+(me\s+)?(an?\s+|the\s+|some\s+)?(image|picture|photo|pic|drawing|illustration)s?\b|\b(image|picture|photo|pic)\s+(please|of)\b|\bcan i see\b|\blet me see\b|\bwhat (does|do|did) (it|they|he|she|that|this|them) look like\b|\bshow (it|them|one|that)\b/i;
+function isImageRequest(text) { return IMAGE_REQUEST_RE.test(String(text || "")); }
+const SMALL_TALK_RE = /^\s*(hi|hello|hey|yo|good (morning|afternoon|evening|night)|thanks|thank you|how are you|what'?s up|sup)\b|\bi'?m (so |really |very )?(tired|sad|happy|bored|stressed|anxious|overwhelmed|lonely|angry|upset|sleepy|hungry)\b|\bi feel (tired|sad|happy|bored|stressed|anxious|overwhelmed|lonely|angry|upset)\b/i;
+function isSmallTalkAsk(text) { return SMALL_TALK_RE.test(String(text || "")); }
+/* Last recognizable subject in the conversation: stored image
+   caption/topic first, then exact animal, then what the student
+   asked about, then a proper name in Zion's last replies. */
+function historySubject(history) {
+  const msgs = Array.isArray(history) ? history : [];
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i] || {};
+    for (const field of [m.chatImageCaption, m.imageCaption, m.caption, m.topic]) {
+      const animal = animalIn(field);
+      if (animal) return animal;
+      const clean = cleanSubject(field);
+      if (clean && clean.split(" ").length <= 5
+          && !GENERIC_SUBJECTS.has(clean.toLowerCase())
+          && !NON_VISUAL_TOPICS.test(clean)) return clean;
+    }
+    const animal = animalIn(m.text);
+    if (animal) return animal;
+    if (m.role === "user") {
+      const asked = subjectFromAsk(m.text);
+      if (asked) return asked;
+    }
+  }
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i] || {};
+    if (m.role === "user") continue;
+    const proper = String(m.text || "").match(/\b([A-Z][a-z]+(?: [A-Z][a-z]+)+)\b/g)
+      ?.find((name) => !/^(Quiet Desk|Work Mode|Chat Mode|New Chat)$/.test(name));
+    if (proper) return proper;
+  }
+  return null;
+}
+/* Drawing fallback is MANDATORY on every chat image card: if every
+   Wikimedia lookup fails, the student still sees a drawing of the
+   subject — never "Here is a panda" with nothing attached, and
+   never a wrong animal (panda is "panda", not "dog"). */
+const ANIMAL_DRAWINGS = [
+  [/\bpanda\b/, "panda"], [/\b(dog|puppy)\b/, "dog"],
+  [/\b(cat|kitten|tiger|lion|leopard|cheetah)\b/, "cat"],
+  [/\b(bird|eagle|owl|penguin|duck|chicken|flamingo|parrot)\b/, "bird"],
+  [/\b(horse|pony)\b/, "horse"],
+  [/\b(fish|shark|whale|dolphin|octopus|jellyfish|seahorse|turtle)\b/, "fish"],
+];
+const SUBJECT_DRAWINGS = [
+  [/\b(soccer|footballer|striker)\b/, "soccer"], [/\bbasketball\b/, "basketball"],
+  [/\bvolcano|lava|eruption\b/, "volcano"], [/\b(rocket|planet|orbit|moon|space|astronaut)\b/, "rocket"],
+  [/\b(car|vehicle|driving)\b/, "car"], [/\b(computer|coding|program|software)\b/, "computer"],
+  [/\b(music|instrument|guitar|piano|violin)\b/, "music"], [/\bchess\b/, "chess"],
+  [/\b(money|budget|dollar)\b/, "money"], [/\b(clock|time|schedule)\b/, "clock"],
+  [/\b(weather|storm|cloud|snow)\b/, "weather"], [/\b(water|river|ocean|rain|droplet)\b/, "droplet"],
+  [/\b(sun|sunlight|star|solar)\b/, "sun"], [/\b(apple|food|fruit)\b/, "apple"],
+  [/\b(bamboo|plant|leaf|tree|flower|photosynthesis)\b/, "plant"],
+  [/\b(earth|globe|continent|country|map)\b/, "globe"],
+  [/\b(tower|castle|bridge|landmark|monument|statue|palace|building)\b/, "landmark"],
+  [/\b(egypt|pyramid|pharaoh)\b/, "pyramid"], [/\b(brain|memory|neuron)\b/, "brain"],
+  [/\b(heart|blood)\b/, "heartpump"], [/\b(atom|electron|molecule|element)\b/, "atom"],
+  [/\b(cell|bacteria|mitochondria)\b/, "cell"], [/\b(dna|gene|chromosome)\b/, "dna"],
+  [/\b(microscope|laboratory|experiment)\b/, "microscope"],
+  [/\b(magnet|electric|circuit)\b/, "magnet"], [/\b(sound|wave|frequency)\b/, "wave"],
+  [/\b(book|essay|grammar|reading|story|literature)\b/, "book"],
+  [/\b(fraction|percent|ratio)\b/, "fraction"], [/\b(graph|slope|function|parabola)\b/, "graph"],
+  [/\b(triangle|angle|geometry)\b/, "triangle"], [/\b(eye|vision|lens)\b/, "eye"],
+  [/\b(bone|skeleton)\b/, "bone"], [/\b(muscle|strength)\b/, "muscle"],
+  [/\b(lung|breathing|oxygen)\b/, "lung"], [/\b(machine|engine|gear)\b/, "gear"],
+  [/\b(clash royale|arena|elixir)\b/, "arena"], [/\b(keyboard|typing)\b/, "keyboard"],
+];
+const ANIMAL_KINDS = new Set(["panda", "dog", "cat", "bird", "horse", "fish"]);
+function fallbackDiagramFor(subject, reply, existing) {
+  const subjectHay = String(subject || "").toLowerCase();
+  for (const [re, kind] of ANIMAL_DRAWINGS) if (re.test(subjectHay)) return kind;
+  for (const [re, kind] of SUBJECT_DRAWINGS) if (re.test(subjectHay)) return kind;
+  if (existing && DIAGRAM_KINDS.includes(existing) && !ANIMAL_KINDS.has(existing)) return existing;
+  // A named person stays a person — reply words like "story" in the
+  // follow-up question must not turn Marie Curie into a book.
+  if (/^[A-Z][a-z]+( [A-Z][a-z]+)+$/.test(String(subject || "").trim())) return "person";
+  const replyHay = String(reply || "").toLowerCase();
+  for (const [re, kind] of ANIMAL_DRAWINGS) if (re.test(replyHay)) return kind;
+  for (const [re, kind] of SUBJECT_DRAWINGS) if (re.test(replyHay)) return kind;
+  if (existing && DIAGRAM_KINDS.includes(existing)) return existing;
+  // A named person/place with no keyword match reads as a person;
+  // anything else gets the spark, captioned with the subject.
+  if (/^[A-Z][a-z]+( [A-Z][a-z]+)+$/.test(String(subject || "").trim())) return "person";
+  return "spark";
 }
 
 /* Zion always ends with a follow-up question so the conversation
@@ -926,30 +1049,65 @@ export default async function handler(req, res) {
     }
     if (zion.board) delete zion.board.photoQueries;
     if (mode === "chat") {
-      // Main subject mandatory first; extras only if explicitly
-      // mentioned. Never derive context subjects, never pad count.
-      const main = deriveMainSubject({ topic: zion.topic, reply: zion.reply, userText: text });
-      const existing = zion.chatImage?.photoQueries ?? [];
-      if (main && (zion.chatImage || main.strong)) {
+      // ALWAYS an image card for a recognizable person/animal/
+      // place/object/thing — first question included, and on
+      // "show me an image" follow-ups that inherit the last
+      // subject from history. Main subject first, extras only if
+      // explicitly mentioned, drawing fallback mandatory so a
+      // failed photo lookup never leaves a picture-less reply.
+      const imageRequest = isImageRequest(text);
+      let main = deriveMainSubject({ topic: zion.topic, reply: zion.reply, userText: text });
+      if (imageRequest && (!main || !main.strong)) {
+        const inherited = historySubject(history);
+        if (inherited) main = { subject: inherited, strong: true, source: "history" };
+        else if (main) main = { ...main, strong: true };
+      } else if (!main) {
+        // Pronoun follow-up about the same subject ("why do they
+        // do that?") with no topic from Gemini: inherit, so the
+        // card still shows what the reply is about.
+        const inherited = /\b(it|they|them|he|she|that|this|those|these)\b/i.test(text)
+          ? historySubject(history) : null;
+        if (inherited) main = { subject: inherited, strong: true, source: "history" };
+      }
+      if (isSmallTalkAsk(text) && !imageRequest) {
+        zion.chatImage = null; // feelings/greetings: no forced image
+      } else if (main && (zion.chatImage || main.strong)) {
+        const existing = zion.chatImage?.photoQueries ?? [];
         zion.chatImage = zion.chatImage ?? {
           photo: null, photos: [], diagram: null,
           caption: main.subject, photoQueries: [],
         };
-        zion.chatImage.photoQueries = ensureMainFirst(existing, main.subject);
-      }
-      if (zion.chatImage?.photoQueries?.length) {
         zion.chatImage.photoQueries = filterPhotoQueries(
-          zion.chatImage.photoQueries, zion.reply, text, zion.topic || "");
+          ensureMainFirst(existing, main.subject),
+          zion.reply, text, `${zion.topic || ""} ${main.subject}`);
+        if (!zion.chatImage.caption) zion.chatImage.caption = main.subject;
+        zion.chatImage.diagram = fallbackDiagramFor(
+          main.subject, zion.reply, zion.chatImage.diagram);
+      } else if (imageRequest) {
+        // Asked to SEE something but no subject could be derived:
+        // still attach a drawing, never "Here is..." with nothing.
+        zion.chatImage = zion.chatImage ?? {
+          photo: null, photos: [], diagram: null,
+          caption: cleanSubject(zion.topic) || "Here you go", photoQueries: [],
+        };
+        zion.chatImage.diagram = fallbackDiagramFor(
+          zion.topic || zion.chatImage.caption, zion.reply, zion.chatImage.diagram);
+      } else if (zion.chatImage) {
+        // Gemini sent a card but no main subject: keep it, with a
+        // drawing fallback so it can never render empty.
+        zion.chatImage.diagram = fallbackDiagramFor(
+          zion.topic || zion.chatImage.caption, zion.reply, zion.chatImage.diagram);
       }
     }
     ensureFollowUp(zion, mode);
     if (zion.chatImage?.photoQueries?.length) {
-      zion.chatImage.photos = await resolvePhotos(filterPhotoQueries(zion.chatImage.photoQueries, zion.reply, text));
+      zion.chatImage.photos = await resolvePhotos(zion.chatImage.photoQueries);
       zion.chatImage.photo = zion.chatImage.photos[0] ?? null; // single-photo compat
     }
     if (zion.chatImage) {
       delete zion.chatImage.photoQueries;
-      // No photos and no drawing to fall back on: drop the card.
+      // Photos failed -> the mandatory drawing fallback carries
+      // the card. Only a card with neither is dropped.
       if (!zion.chatImage.photos?.length && !zion.chatImage.diagram) zion.chatImage = null;
     }
     return res.status(200).json({ zion });

@@ -5,7 +5,7 @@
 // the student's own device (no accounts yet), and Zion is reached through
 // the /api/chat serverless function, which calls Gemini server-side.
 
-export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark" | "athlete" | "scientist" | "leader" | "artist" | "soldier" | "landmark" | "dog" | "cat" | "bird" | "horse";
+export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark" | "athlete" | "scientist" | "leader" | "artist" | "soldier" | "landmark" | "dog" | "cat" | "bird" | "horse" | "panda";
 /* Board mode: "steps" = process/working sequence; "portrait" = how a
    person/place/animal/thing LOOKS (one large central appearance
    drawing + feature captions, center = identifying facts). Absent on
@@ -216,6 +216,8 @@ export const api = {
     };
     const history = conv.messages.slice(-20).map((m) => ({
       role: m.role, text: m.text, checkQuestion: m.checkQuestion, hasPhoto: !!m.imageUrl,
+      // Last image subject, so "show me an image" inherits it server-side.
+      topic: m.topic, chatImageCaption: m.chatImage?.caption || m.chatImage?.photos?.[0]?.caption || null,
     }));
     conv.messages.push(userMessage);
     conv.updatedAt = new Date().toISOString();
