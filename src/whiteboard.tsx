@@ -1161,7 +1161,7 @@ function Centerpiece({ lines }: { lines: string[] }) {
       ? "clamp(1.95rem, 5.2vw, 3rem)"
       : "clamp(1.6rem, 4.4vw, 2.45rem)";
   return (
-    <div className="relative mx-auto flex w-full max-w-[680px] flex-col items-center text-center"
+    <div className="relative mx-auto flex w-full max-w-[680px] flex-col items-center px-3 pt-3 text-center"
       role="img" aria-label={`Worked lines: ${lines.join("; ")}`}>
       {lines.map((line, i) => {
         const last = i === lines.length - 1 && lines.length > 1;
@@ -1215,10 +1215,10 @@ const PORTRAIT_KINDS: IlloKind[] = ["athlete", "scientist", "leader", "artist", 
 
 function PortraitFacts({ lines }: { lines: string[] }) {
   return (
-    <div className="relative mx-auto flex w-full max-w-[680px] flex-col items-center text-center"
+    <div className="relative mx-auto flex w-full max-w-[680px] flex-col items-center px-3 pt-3 text-center"
       role="img" aria-label={`Identifying facts: ${lines.join("; ")}`}>
       {lines.map((line, i) => (
-        <div key={i} className="qd-board-item leading-[1.15]"
+        <div key={i} className="qd-board-item max-w-full break-words leading-[1.25]"
           style={{
             fontFamily: "Caveat, cursive", fontWeight: 700,
             fontSize: i === 0 ? "clamp(2.4rem, 6.4vw, 3.8rem)" : "clamp(1.55rem, 4.2vw, 2.3rem)",
@@ -1296,7 +1296,7 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
   const tilts = [-1.1, 1.4, -1.8, 1];
   const captionColors = [GREEN, AMBER, BLUE, "#7a4fa3"];
   return (
-    <div className="relative mx-auto flex w-full max-w-[820px] flex-wrap items-end justify-center gap-x-4 gap-y-3 px-1"
+    <div className="relative mx-auto flex w-full max-w-[820px] flex-wrap items-end justify-center gap-x-4 gap-y-3 px-3 pb-3 pt-5"
       role="img"
       aria-label={`Real photos for ${board.title || "this subject"} from Wikimedia Commons: ${photos.map((ph, i) => ph.caption || steps[i]?.caption || board.title || "photo").join("; ")}`}>
       {photos.map((photo, i) => {
@@ -1307,9 +1307,9 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
             className="qd-board-pop relative flex flex-col items-center"
             style={{
               ...vars(baseDelay + i * 0.28),
-              flex: main ? "1 1 290px" : "1 1 175px",
-              maxWidth: main ? 384 : 248,
-              minWidth: main ? 230 : 150,
+              flex: main ? "1 1 260px" : "1 1 175px",
+              maxWidth: main ? 330 : 248,
+              minWidth: main ? 210 : 150,
             }}>
             <div className="relative w-full" style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
               {/* marker frame */}
@@ -1322,8 +1322,12 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
                 }}>
                 <img src={photo.url} alt={caption || board.title || "Photo"} loading="lazy"
                   onError={() => setFailed((f) => [...f, photo.url])}
-                  className="block w-full rounded-[9px] object-cover"
-                  style={{ height: main ? "min(40svh, 400px)" : "min(26svh, 242px)" }} />
+                  className="block w-full rounded-[9px] object-cover object-top"
+                  style={{
+                    objectPosition: "50% 0%",
+                    aspectRatio: main ? "3 / 4" : "4 / 3",
+                    maxHeight: main ? "min(44svh, 440px)" : "min(26svh, 242px)",
+                  }} />
               </div>
               {/* tape corners */}
               <div aria-hidden="true" className="absolute -left-4 -top-3 h-6 w-20 rounded-[3px]"
@@ -1417,7 +1421,7 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
   if (isPortrait) {
     return (
       <BoardFrame>
-        <div key={boardKey} className="relative flex flex-col items-center justify-center gap-1 py-2"
+        <div key={boardKey} className="relative flex flex-col items-center justify-start gap-1 px-2 pb-4 pt-3"
           style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
           {lines.length > 0 && <PortraitFacts lines={lines.slice(0, 4)} />}
           <PortraitPhoto board={board} baseDelay={0.3 + lines.length * 0.4} />

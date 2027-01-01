@@ -2068,7 +2068,7 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
                   }}>
                   <img src={photo.url} alt={caption || image.caption || "Photo"} loading="lazy"
                     onError={() => setFailed((f) => [...f, photo.url])}
-                    className="block h-[128px] w-full rounded-[8px] object-cover sm:h-[156px] lg:h-[180px]" />
+                    className="block h-[128px] w-full rounded-[8px] object-cover object-top sm:h-[156px] lg:h-[180px]" style={{ objectPosition: "50% 0%" }} />
                   {/* tape corners */}
                   <div aria-hidden="true" className="absolute -left-2.5 -top-2 h-4 w-12 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(-38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
