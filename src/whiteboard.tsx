@@ -1257,16 +1257,16 @@ function captionLines(caption: string, maxChars: number): string[] {
    one marker drawing on its own, sketching in, sized to fit its
    frame. Kinds with no dedicated drawing map to the closest one. */
 const CHAT_KIND_MAP: Record<string, IlloKind> = {
-  flow: "spark", cycle: "gear", compare: "scale", steps: "stairs", sprout: "plant",
+  cycle: "gear", compare: "scale", steps: "stairs", sprout: "plant",
 };
 export function ChatDrawing({ kind }: { kind: string }) {
   const illo: IlloKind = (DIAGRAM_KINDS as string[]).includes(kind)
     ? (kind as IlloKind)
     : (CHAT_KIND_MAP[kind] ?? "bulb");
   const half = ILLO_HALF_WIDTH[illo] ?? 88;
-  const s = Math.min(1.0, 132 / half);
+  const s = Math.min(0.82, 108 / half);
   return (
-    <svg viewBox="-212 -152 424 304" className="mx-auto block h-auto max-h-[220px] w-full sm:max-h-[260px]" role="img"
+    <svg viewBox="-180 -140 360 280" preserveAspectRatio="xMidYMid meet" className="mx-auto block aspect-[9/7] h-auto max-h-[200px] w-full" role="img"
       aria-label={`Hand-drawn illustration: ${kind}`}>
       <Illustration kind={illo} x={0} y={0} s={s} delay={0.15} />
     </svg>

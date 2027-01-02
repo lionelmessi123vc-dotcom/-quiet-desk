@@ -1,6 +1,7 @@
 import {
   memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fileToBase64, flushStudySync, localDayKey, recordStudySeconds, type ApiResponse, type Recap, type RecapPeriod } from "./api";
 import {
@@ -2465,7 +2466,8 @@ export function App() {
    no photographable subjects) -> small hand-drawn illustration on
    warm white. Older messages with only image.photo still show
    their single (compact) photo. */
-function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
+const GENERIC_CHAT_DIAGRAMS = new Set(["spark", "bulb", "target", "stairs", "shield", "flow", "steps", "cycle", "compare"]);
+function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["chatImage"]>; problem?: boolean }) {
   const [failed, setFailed] = useState<string[]>([]);
   const [lightbox, setLightbox] = useState<{ url: string; caption: string; credit?: string; license?: string; sourceUrl?: string } | null>(null);
   useEffect(() => {
@@ -2477,7 +2479,10 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
   const stored = (image.photos ?? []).filter((ph) => ph?.url);
   const all = stored.length ? stored : image.photo?.url ? [image.photo] : [];
   const photos = all.filter((ph) => !failed.includes(ph.url)).slice(0, 4);
-  if (!photos.length && !image.diagram) return null;
+  const diagram = image.diagram && !GENERIC_CHAT_DIAGRAMS.has(image.diagram) ? image.diagram : null;
+  // Chat math/problem: no card at all unless specific diagram.
+  if (problem && !["graph", "triangle", "fraction"].includes(diagram ?? "")) return null;
+  if (!photos.length && !diagram) return null;
   const tilts = [-1, 1.3, -1.6, 0.9];
   const description = (image.description || "").trim();
   const question = (image.question || "").trim();
@@ -2510,13 +2515,13 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(-38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
                   <div aria-hidden="true" className="absolute -right-2 -top-1.5 h-3.5 w-9 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
-                  <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">Tap to zoom</span>
+                  <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">Tap to zoom</span>
+                  {caption && (
+                    <span className="block px-1 pb-1 pt-2 text-center text-[15px] font-bold leading-snug text-[var(--text)]">
+                      {caption}
+                    </span>
+                  )}
                 </button>
-                {caption && (
-                  <figcaption className="px-1 pb-0.5 pt-2 text-center text-[15px] font-bold leading-snug text-[var(--text)]">
-                    {caption}
-                  </figcaption>
-                )}
                 <div className="truncate px-1 pb-0.5 text-center text-[10.5px] leading-snug opacity-70"
                   title={`${photo.credit} · ${photo.license}`}>
                   Photo: {photo.credit} · {photo.license} ·{" "}
@@ -2528,9 +2533,9 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
         </div>
       ) : (
         <>
-          <div className="mx-auto max-w-[380px] rounded-[14px] px-3 py-2"
+          <div className="mx-auto max-w-[300px] rounded-[14px] px-3 py-2"
             style={{ background: "linear-gradient(158deg,#ffffff 0%,#fdfdf7 55%,#f4f4ea 100%)", boxShadow: "inset 0 2px 14px rgba(30,42,58,.14)" }}>
-            <ChatDrawing kind={image.diagram!} />
+            <ChatDrawing kind={diagram!} />
           </div>
           {image.caption && (
             <figcaption className="px-1.5 pb-0.5 pt-2 text-center text-[15px] font-bold leading-snug text-[var(--text)]">
@@ -2551,9 +2556,9 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
           {question}
         </p>
       )}
-      {lightbox && (
+      {lightbox && createPortal(
         <div role="dialog" aria-modal="true" aria-label={lightbox.caption || "Image close-up"}
-          className="fixed inset-0 z-[80] flex flex-col items-center justify-center gap-3 bg-black/88 p-4"
+          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-3 bg-black/90 p-4"
           onClick={() => setLightbox(null)}>
           <img src={lightbox.url} alt={lightbox.caption || "Image close-up"}
             className="max-h-[78svh] w-auto max-w-full rounded-2xl object-contain shadow-2xl"
@@ -2570,7 +2575,7 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
             className="min-h-[44px] rounded-full bg-white px-5 text-sm font-bold text-black active:scale-95">
             Close
           </button>
-        </div>
+        </div>, document.body
       )}
     </figure>
   );
@@ -2590,13 +2595,16 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
       </div>
     );
   }
+  const problemAsk = /\b(solve|calculate|compute|factor|simplify|evaluate|homework|worksheet|equation|derivative|integral|graph|prove|conjugate|balance|essay|grammar|completing the square|quadratic|algebra|is this right|is this correct|check my)\b/i.test(prevUserText)
+    || /\d\s*[-+*/=x×÷]\s*\d/.test(prevUserText) || /[a-z]\s*=\s*[-\d(]/i.test(prevUserText)
+    || /\b(problem|equation)\s+\d+\b/i.test(msg.text) || !!msg.verifyHint;
   return (
     <div className="qd-fade-rise flex items-start gap-2.5">
       {showZion && <ZionAvatar size={36} />}
       <div className="min-w-0 max-w-[88%]">
         <div className="glass-lite rounded-[22px] rounded-bl-md px-4 py-3 text-[var(--text)]">
-          <ZionText text={msg.text} highlight={highlight} marks={mode === "work" ? "full" : (/\b(solve|calculate|homework|worksheet|equation|derivative|integral|graph|factor|simplify|prove|conjugate|balance|essay|grammar)\b/i.test(prevUserText) || /\d\s*[-+*/=x×÷]\s*\d/.test(prevUserText) || /[a-z]\s*=\s*[-\d(]/i.test(prevUserText) || !!msg.verifyHint ? "none" : "info")} />
-          {msg.chatImage && <ChatImageCard image={msg.chatImage} />}
+          <ZionText text={msg.text} highlight={highlight} marks={mode === "work" ? "full" : (problemAsk ? "none" : "info")} />
+          {msg.chatImage && mode === "chat" && <ChatImageCard image={msg.chatImage} problem={problemAsk} />}
           {msg.verifyHint && (
             <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[rgba(227,185,78,.2)] px-3.5 py-2.5 text-[13.5px] leading-snug text-[var(--text)]">
               <span className="mt-0.5 shrink-0 text-[#9a7414]"><Icon d={I.check} size={15} /></span>

@@ -267,6 +267,7 @@ CHAT MODE — JUST TALK
   return `${base}
 
 WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
+- CHAT MATH/PROBLEM = NO IMAGE CARD: if they ask to solve/check/calculate/factor/graph homework, a worksheet/photo problem, "is this right", or any equation problem in Chat Mode, chatImage MUST be null — no photo, no drawing, NEVER a generic spark/star/bulb/target/stairs/shield. Only exception: a SPECIFIC diagram that is the subject itself (triangle for a geometry/trig ask, fraction for a fractions ask, graph for a graphing ask). Completing the square/algebra/arithmetic = null, always.
 - chatImage must be null in Work Mode (the whiteboard carries the pictures).
 - Be genuinely useful for ANYTHING they ask — school, games, sports, life. If they ask how to win/do something, tell them exactly how, with specifics. Guide homework with small steps instead of dumping the final answer; everything else, answer directly.
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
@@ -767,22 +768,36 @@ const SUBJECT_DRAWINGS = [
   [/\b(clash royale|arena|elixir)\b/, "arena"], [/\b(keyboard|typing)\b/, "keyboard"],
 ];
 const ANIMAL_KINDS = new Set(["panda", "dog", "cat", "bird", "horse", "fish"]);
+const GENERIC_DIAGRAMS = new Set(["spark", "bulb", "target", "stairs", "shield", "flow", "steps", "cycle", "compare"]);
+const PROBLEM_RE = /\b(solve|calculate|compute|factor|simplify|evaluate|homework|worksheet|equation|derivative|integral|prove|conjugate|balance|completing the square|quadratic|algebra|is this right|is this correct|check my (work|answer|math)|help me with this (problem|photo)|problem \d+)\b/i;
+function isProblemAsk(text, hasPhoto) {
+  const t = String(text || "");
+  if (PROBLEM_RE.test(t)) return true;
+  if (/[a-z]\s*=\s*[-\d(]/i.test(t) || /\d\s*[-+*/=×÷]\s*\d/.test(t) || /x[²³^]/.test(t)) return true;
+  if (hasPhoto && /\b(right|correct|help|problem|solve|check)\b/i.test(t)) return true;
+  return false;
+}
+function specificProblemDiagram(text, diagram) {
+  const t = String(text || "").toLowerCase();
+  if (diagram === "triangle" && /triangle|angle|geometry|trig|pythagor|hypotenuse|sine|cosine|tangent/.test(t)) return diagram;
+  if (diagram === "fraction" && /fraction|percent|ratio|proportion/.test(t)) return diagram;
+  if (diagram === "graph" && /graph|plot|sketch|parabola|slope|function/.test(t)) return diagram;
+  return null;
+}
 function fallbackDiagramFor(subject, reply, existing) {
   const subjectHay = String(subject || "").toLowerCase();
   for (const [re, kind] of ANIMAL_DRAWINGS) if (re.test(subjectHay)) return kind;
   for (const [re, kind] of SUBJECT_DRAWINGS) if (re.test(subjectHay)) return kind;
-  if (existing && DIAGRAM_KINDS.includes(existing) && !ANIMAL_KINDS.has(existing)) return existing;
+  if (existing && DIAGRAM_KINDS.includes(existing) && !ANIMAL_KINDS.has(existing) && !GENERIC_DIAGRAMS.has(existing)) return existing;
   // A named person stays a person — reply words like "story" in the
   // follow-up question must not turn Marie Curie into a book.
   if (/^[A-Z][a-z]+( [A-Z][a-z]+)+$/.test(String(subject || "").trim())) return "person";
   const replyHay = String(reply || "").toLowerCase();
   for (const [re, kind] of ANIMAL_DRAWINGS) if (re.test(replyHay)) return kind;
   for (const [re, kind] of SUBJECT_DRAWINGS) if (re.test(replyHay)) return kind;
-  if (existing && DIAGRAM_KINDS.includes(existing)) return existing;
-  // A named person/place with no keyword match reads as a person;
-  // anything else gets the spark, captioned with the subject.
+  if (existing && DIAGRAM_KINDS.includes(existing) && !GENERIC_DIAGRAMS.has(existing)) return existing;
   if (/^[A-Z][a-z]+( [A-Z][a-z]+)+$/.test(String(subject || "").trim())) return "person";
-  return "spark";
+  return null; // NEVER generic spark/star — no specific drawing = no card
 }
 
 /* Zion always ends with a follow-up question so the conversation
@@ -1137,7 +1152,7 @@ function clampZion(z, mode, userText = "") {
     const ci = z?.chatImage;
     if (ci && typeof ci === "object") {
       const photoQueries = clampPhotoQueries(ci.photoQueries, ci.photoQuery, 6);
-      const diagram = DIAGRAM_KINDS.includes(ci.diagram) ? ci.diagram : null;
+      const diagram = DIAGRAM_KINDS.includes(ci.diagram) && !GENERIC_DIAGRAMS.has(ci.diagram) ? ci.diagram : null;
       if (photoQueries.length || diagram) {
         out.chatImage = {
           photo: null, photos: [], diagram,
@@ -1335,7 +1350,11 @@ export default async function handler(req, res) {
       zion.board.photo = zion.board.photos[0] ?? null;
     }
     if (zion.board) delete zion.board.photoQueries;
-    if (mode === "chat") {
+    if (mode === "chat" && isProblemAsk(text, !!image) && !isImageRequest(text)) {
+      // Chat math/problem: NO image card unless specific diagram.
+      const keep = specificProblemDiagram(text, zion.chatImage?.diagram);
+      zion.chatImage = keep ? { ...zion.chatImage, diagram: keep, photo: null, photos: [], photoQueries: [] } : null;
+    } else if (mode === "chat") {
       // ALWAYS an image card for a recognizable person/animal/
       // place/object/thing — first question included, and on
       // "show me an image" follow-ups that inherit the last
@@ -1379,6 +1398,7 @@ export default async function handler(req, res) {
         };
         zion.chatImage.diagram = fallbackDiagramFor(
           zion.topic || zion.chatImage.caption, zion.reply, zion.chatImage.diagram);
+        if (!zion.chatImage.diagram) zion.chatImage = null;
       } else if (zion.chatImage) {
         // Gemini sent a card but no main subject: keep it, with a
         // drawing fallback so it can never render empty.
