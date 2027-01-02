@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!api/|owner\\.html$|robots\\.txt$|sitemap\\.xml$|og\\.svg$).*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ],
