@@ -56,8 +56,9 @@ const boardSchema = {
         properties: {
           diagram: { type: "STRING", enum: DIAGRAM_KINDS },
           caption: { type: "STRING" },
+          detail: { type: "STRING" },
         },
-        required: ["diagram", "caption"],
+        required: ["diagram", "caption", "detail"],
       },
     },
     equation: { type: "STRING", nullable: true },
@@ -201,8 +202,10 @@ const zionSchema = {
         photoQueries: photoQueriesSchema,
         diagram: { type: "STRING", enum: DIAGRAM_KINDS, nullable: true },
         caption: { type: "STRING" },
+        description: { type: "STRING" },
+        question: { type: "STRING" },
       },
-      required: ["photoQueries", "diagram", "caption"],
+      required: ["photoQueries", "diagram", "caption", "description", "question"],
     },
   },
   required: ["reply", "board", "checkQuestion", "verifyHint", "topic", "checkResult", "flashcards", "chatImage"],
@@ -306,7 +309,10 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
   * kind "business" (econ/business/finance, AP Macro/Micro): sections = Big idea, Model (supply/demand, GDP, market structure...), Real example with numbers, Trade-offs/who gains-loses, Common mistakes (shift vs movement along curve). graph for supply/demand or data curves with labeled points; table for costs/benefits/comparisons.
   * kind "ap" only when no kind above fits (AP Stats uses math/graph; AP Research/Seminar = claim/evidence/method sections). AP generally: name the AP skill being practiced (FRQ move, stimulus analysis, lab design) in subtitle or a section, exam-style example labeled, common mistakes = point-losers.
   * board.lesson is null for math/English/portrait/casual/game boards. Casual/game/sport strategy may still use specific step pictures (arena/soccer) — subject lessons never do.
-- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption}]: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely, English boards (board.english/essayMarkup) and every-subject lesson boards (board.lesson), where steps = [] and the structured board replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "panda" panda, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
+- HIGHLIGHT THE REALLY IMPORTANT INFO IN YOUR REPLY: wrap the key terms, names, dates and final answers a student must remember in **double asterisks** (e.g. **osteoblasts**, **x = 3**, **1776**) — 3-8 highlights per teaching reply, short phrases only, never whole sentences. The app marker-highlights them yellow on the left side.
+- BOARD = NEW INFO, TITLE FIRST, STEPS GOING DOWN: for explaining/process boards, board.title is a real title (max 6 words, shown first on the board), then steps flow one-by-one DOWN the board, each with its image on the side and its description beside it. Board content must be NEW information that adds to the left text — concrete examples, labels, what to look at, how each stage changes — NEVER the same sentences as the reply re-written on the board. For explaining boards board.center is null (center is ONLY worked school lines: equations, substitutions, formulas with real numbers); never put numbered prose steps in center.
+- chatImage.description + chatImage.question: whenever chatImage is set, description = 2-3 detailed sentences about what the image shows and why it matters (separate from the reply, not a repeat), question = ONE bold question under the image inviting the student to look closer / keep talking (e.g. "Can you see where the root sits under the skin?"). caption stays short (max 8 words). Prefer clear, large, readable real photos — never faint diagrams with tiny labels.
+- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption, detail}]: detail = ONE short sentence (max 16 words) of NEW info beside the picture — an example, label, or what changes at this stage, not a repeat of the reply or caption: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely, English boards (board.english/essayMarkup) and every-subject lesson boards (board.lesson), where steps = [] and the structured board replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "panda" panda, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
 - After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer it at the end of your reply (that invitation + checkQuestion together are your follow-up — no extra follow-up question on top). When checkQuestion is null (small talk, encouragement, waiting on their practice answer is already a question), end reply with one conversational follow-up question instead, so every reply keeps the conversation going. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
@@ -408,7 +414,7 @@ async function commonsPhoto(query, signal) {
   const qLower = query.toLowerCase();
   const qWords = qLower.split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   // Odd/unrecognizable files: detail shots, litter, diagrams, maps...
-  const BAD = /\b(diagram|map|logo|icon|signature|coat of arms|flag of|leaf litter|litter|fallen|dead|dry leaves|seedling|sprout|sapling|close[- ]?up|detail|texture|bark|soil|museum specimen|herbarium)\b/i;
+  const BAD = /\b(diagram|schematic|illustration|drawing|chart|graph|labelled|labeled|anatomy of|structure of|map|logo|icon|signature|coat of arms|flag of|leaf litter|litter|fallen|dead|dry leaves|seedling|sprout|sapling|close[- ]?up|detail|texture|bark|soil|museum specimen|herbarium|engraving|lithograph|sketch)\b/i;
   const scored = [];
   for (const page of pages) {
     const info = page?.imageinfo?.[0];
@@ -419,6 +425,10 @@ async function commonsPhoto(query, signal) {
     const desc = stripHtml(meta.ImageDescription?.value).toLowerCase();
     const titleLower = title.toLowerCase();
     if (BAD.test(title) && !BAD.test(query)) continue;
+    // Faint tiny-label diagrams (hair-follicle bug): reject when the
+    // description itself says diagram/schematic/illustration, and
+    // strongly prefer real photographs (jpg) over png line art.
+    if (/\b(diagram|schematic|illustration|labelled|labeled)\b/i.test(desc) && !BAD.test(query)) continue;
     // Must actually be about the subject, not a search neighbour.
     const hits = qWords.filter((w) => titleLower.includes(w) || desc.includes(w));
     if (qWords.length && !hits.length) continue;
@@ -434,6 +444,7 @@ async function commonsPhoto(query, signal) {
       else if (aspect > 2.6 || aspect < 0.38) score -= 6; // panorama / sliver
     }
     if ((Number(info.size) || 0) > 200000) score += 1;
+    if (/\.jpe?g(\?|$)/i.test(url)) score += 4; else score -= 4; // real photo > png line art
     scored.push({ page, info, url, title, meta, score });
   }
   scored.sort((a, b) => b.score - a.score);
@@ -459,7 +470,7 @@ async function portraitPhoto(query, { commonsOnly = false } = {}) {
       const img = sum?.originalimage?.source || sum?.thumbnail?.source;
       const iw = Number(sum?.originalimage?.width) || 0, ih = Number(sum?.originalimage?.height) || 0;
       const badShape = iw && ih && (iw / ih > 2.4 || iw / ih < 0.35 || iw < 320);
-      if (img && !badShape && /\.(jpe?g|png)(\?|$)/i.test(img)) {
+      if (img && !badShape && /\.(jpe?g|png)(\?|$)/i.test(img) && !/diagram|schematic|illustration|labelled|labeled|chart|anatomy/i.test(img)) {
         // Prefer a 640px-wide thumb of the same file (boxes are ~220px).
         const url = img.replace(/\/(\d+)px-/, "/640px-");
         // Credit/license live on Commons; look the file up, else generic.
@@ -1131,6 +1142,8 @@ function clampZion(z, mode, userText = "") {
           photo: null, photos: [], diagram,
           caption: String(ci.caption || "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
             .split(" ").filter(Boolean).slice(0, 10).join(" ").slice(0, 80),
+          description: String(ci.description || "").replace(/\s+/g, " ").trim().slice(0, 420),
+          question: String(ci.question || "").replace(/\s+/g, " ").trim().slice(0, 220),
           photoQueries, // internal: handler resolves + deletes
         };
       }
@@ -1150,12 +1163,12 @@ function clampZion(z, mode, userText = "") {
     // diagram from older model output, captioned from any step text given.
     let steps = (Array.isArray(z.board.steps) ? z.board.steps : [])
       .filter((s) => DIAGRAM_KINDS.includes(s?.diagram))
-      .map((s) => ({ diagram: s.diagram, caption: caption(s.caption ?? s.label ?? "") }))
+      .map((s) => ({ diagram: s.diagram, caption: caption(s.caption ?? s.label ?? ""), detail: String(s.detail ?? s.description ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "").slice(0, 180) }))
       .slice(0, maxSteps);
     if (!steps.length) {
       const diagrams = (Array.isArray(z.board.diagrams) ? z.board.diagrams : [z.board.diagram])
         .filter((d) => DIAGRAM_KINDS.includes(d)).slice(0, maxSteps);
-      steps = diagrams.map((diagram) => ({ diagram, caption: "" }));
+      steps = diagrams.map((diagram) => ({ diagram, caption: "", detail: "" }));
     }
     // Centerpiece: 2-6 worked lines, max 40 chars each. Fall back to a
     // lone equation string from older model output.
@@ -1348,7 +1361,7 @@ export default async function handler(req, res) {
         const existing = zion.chatImage?.photoQueries ?? [];
         zion.chatImage = zion.chatImage ?? {
           photo: null, photos: [], diagram: null,
-          caption: main.subject, photoQueries: [],
+          caption: main.subject, description: "", question: "", photoQueries: [],
         };
         zion.chatImage.photoQueries = filterPhotoQueries(
           ensureMainFirst(existing, main.subject),
@@ -1361,7 +1374,7 @@ export default async function handler(req, res) {
         // still attach a drawing, never "Here is..." with nothing.
         zion.chatImage = zion.chatImage ?? {
           photo: null, photos: [], diagram: null,
-          caption: cleanSubject(zion.topic) || "Here you go", photoQueries: [],
+          caption: cleanSubject(zion.topic) || "Here you go", description: "", question: "", photoQueries: [],
         };
         zion.chatImage.diagram = fallbackDiagramFor(
           zion.topic || zion.chatImage.caption, zion.reply, zion.chatImage.diagram);

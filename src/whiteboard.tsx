@@ -900,7 +900,7 @@ type IlloKind = "plant" | "sun" | "apple" | "droplet" | "book" | "rocket" | "hea
 
 const DIAGRAM_KINDS: IlloKind[] = ["arena","brain","atom","cell","graph","triangle","fraction","money","soccer","music","computer","scale","magnet","volcano","dna","keyboard","clock","wave","microscope","eye","car","pyramid","chess","basketball","fish","weather","person","signal","vessel","vesselopen","heartpump","lung","muscle","bone","bulb","gear","target","stairs","shield","spark","athlete","scientist","leader","artist","soldier","landmark","dog","cat","bird","horse","panda","plant","sun","apple","droplet","book","rocket","heart","globe"];
 
-type BoardStepView = { kind: IlloKind; caption: string };
+type BoardStepView = { kind: IlloKind; caption: string; detail: string };
 
 const shortCaption = (s: unknown): string =>
   String(s ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
@@ -913,21 +913,21 @@ const asKind = (d: unknown): IlloKind | null =>
 function pickSteps(board: Board): BoardStepView[] {
   // New shape: steps[{diagram, caption}] — the source of truth.
   const fromSteps = (board.steps ?? [])
-    .map((s: any) => ({ kind: asKind(s?.diagram), caption: shortCaption(s.caption) }))
+    .map((s: any) => ({ kind: asKind(s?.diagram), caption: shortCaption(s.caption), detail: String(s.detail ?? s.description ?? "").replace(/\s+/g," ").trim().slice(0,180) }))
     .filter((s): s is BoardStepView => !!s.kind);
   if (fromSteps.length) return fromSteps.slice(0, 6);
   // Legacy stored boards: diagrams[] (+ old {label,detail} steps, whose
   // labels become captions when they line up).
   const legacyLabels = (board.steps ?? []).map((s: any) => shortCaption(s?.label));
   const chosen = (board.diagrams ?? []).map(asKind).filter((d): d is IlloKind => !!d);
-  if (chosen.length) return chosen.slice(0, 6).map((kind, i) => ({ kind, caption: legacyLabels[i] ?? "" }));
+  if (chosen.length) return chosen.slice(0, 6).map((kind, i) => ({ kind, caption: legacyLabels[i] ?? "", detail: "" }));
   if (board.diagram === "plant") return [
-    { kind: "sun", caption: "Sunlight hits the leaf" },
-    { kind: "plant", caption: "Plant makes its food" },
-    { kind: "droplet", caption: "Water feeds the roots" },
+    { kind: "sun", caption: "Sunlight hits the leaf", detail: "Chlorophyll catches the light energy." },
+    { kind: "plant", caption: "Plant makes its food", detail: "That energy builds sugar from air and water." },
+    { kind: "droplet", caption: "Water feeds the roots", detail: "Roots pull water up to every leaf." },
   ];
   const single = asKind(board.diagram);
-  if (single) return [{ kind: single, caption: legacyLabels[0] ?? "" }];
+  if (single) return [{ kind: single, caption: legacyLabels[0] ?? "", detail: "" }];
   const hay = `${board.title} ${board.keyIdea} ${(board.steps ?? []).map((s: any) => `${s.caption ?? s.label ?? ""} ${s.detail ?? ""}`).join(" ")}`.toLowerCase();
   const picks: IlloKind[] = [];
   const test = (kind: IlloKind, words: string[]) => {
@@ -990,7 +990,7 @@ function pickSteps(board: Board): BoardStepView[] {
   test("stairs", ["step by step", "improve", "level up", "progress"]);
   test("shield", ["protect", "safety", "immune", "defense", "defend"]);
   if (picks.length === 0) picks.push("sprout");
-  return picks.slice(0, 6).map((kind, i) => ({ kind, caption: legacyLabels[i] ?? "" }));
+  return picks.slice(0, 6).map((kind, i) => ({ kind, caption: legacyLabels[i] ?? "", detail: "" }));
 }
 
 function Illustration({ kind, x, y, s, delay }: { kind: IlloKind; x: number; y: number; s: number; delay: number }) {
@@ -1266,7 +1266,7 @@ export function ChatDrawing({ kind }: { kind: string }) {
   const half = ILLO_HALF_WIDTH[illo] ?? 88;
   const s = Math.min(1.0, 132 / half);
   return (
-    <svg viewBox="-212 -152 424 304" className="mx-auto block h-auto max-h-[104px] w-full sm:max-h-[124px]" role="img"
+    <svg viewBox="-212 -152 424 304" className="mx-auto block h-auto max-h-[220px] w-full sm:max-h-[260px]" role="img"
       aria-label={`Hand-drawn illustration: ${kind}`}>
       <Illustration kind={illo} x={0} y={0} s={s} delay={0.15} />
     </svg>
@@ -1275,89 +1275,56 @@ export function ChatDrawing({ kind }: { kind: string }) {
 
 function IllustrationRow({ board, baseDelay, compact = false }: { board: Board; baseDelay: number; compact?: boolean }) {
   const steps = pickSteps(board);
-  const n = steps.length;
-  const W = 800;
-  // Compact = supporting row under the centerpiece: one smaller row,
-  // even for 5-6 steps, so the worked lines stay the main event.
-  const twoRows = !compact && n >= 5;
-  const H = compact ? 262 : twoRows ? 590 : 460;
-  const cols = twoRows ? 3 : Math.max(n, 1);
-  const cellW = W / cols;
-  const baseScale = compact
-    ? (n === 1 ? 0.85 : n === 2 ? 0.72 : n === 3 ? 0.6 : n === 4 ? 0.52 : n === 5 ? 0.46 : 0.42)
-    : (n === 1 ? 1.55 : n === 2 ? 1.3 : n === 3 ? 1.05 : n === 4 ? 0.88 : 0.75);
-  const fontSize = compact ? (n <= 3 ? 29 : n === 4 ? 27 : 24) : n <= 3 ? 31 : n === 4 ? 28 : 27;
-  const stepDelay = compact ? 0.55 : twoRows ? 0.72 : 0.9;
-  const rowY = compact ? [116] : twoRows ? [140, 425] : [202];
-
-  const placed = steps.map((step, i) => {
-    const row = twoRows && i >= 3 ? 1 : 0;
-    const inRow = twoRows ? i % 3 : i;
-    // Snake: row 2 runs right-to-left so step 4 sits under step 3.
-    const col = row === 1 ? cols - 1 - inRow : inRow;
-    const x = cellW * (col + 0.5);
-    const y = rowY[row] ?? rowY[0]!;
-    const halfW = ILLO_HALF_WIDTH[step.kind] ?? 88;
-    const s = Math.min(baseScale, (cellW / 2 - 16) / halfW);
-    return { ...step, i, row, x, y, s, extent: 92 * s, widthExtent: halfW * s };
-  });
-
+  if (!steps.length) return null;
+  const imgW = compact ? 118 : 168;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className={`mx-auto w-full ${compact ? "max-w-[720px]" : "max-w-[820px]"}`} role="img"
-      aria-label={`Step-by-step drawn pictures for ${board.title || "this topic"}: ${steps.map((s, i) => `${i + 1}. ${s.caption || s.kind}`).join("; ")}`}>
-      {/* arrows between consecutive steps */}
-      {placed.slice(0, -1).map((a, i) => {
-        const b = placed[i + 1]!;
-        const color = i % 2 === 0 ? GREEN : AMBER;
-        const delay = baseDelay + (i + 1) * stepDelay - 0.35;
-        if (a.row !== b.row) {
-          // drop-down arrow at the snake turn (step 3 -> step 4),
-          // tucked at the board's right edge, clear of the captions
-          const edgeX = W - 18;
-          return <Arrow key={i} x1={edgeX} y1={a.y + a.extent + 74} x2={edgeX} y2={b.y - b.extent - 50}
-            delay={delay} color={color} bend={0} />;
-        }
-        const dir = Math.sign(b.x - a.x) || 1;
-        return <Arrow key={i} x1={a.x + dir * (a.widthExtent + 8)} y1={a.y} x2={b.x - dir * (b.widthExtent + 8)} y2={b.y}
-          delay={delay} color={color} bend={dir * 26} />;
-      })}
-      {board.diagram === "cycle" && n > 1 && !twoRows && (
-        <Arrow x1={(placed[n - 1]?.x ?? W / 2) + 36} y1={rowY[0]! + (compact ? 118 : 150)}
-          x2={(placed[0]?.x ?? W / 2) - 36} y2={rowY[0]! + (compact ? 118 : 150)}
-          delay={baseDelay + n * stepDelay + 0.4} color={BLUE} bend={-40} />
-      )}
-      {placed.map(({ kind, caption, i, x, y, s, extent }) => {
+    <div className="mx-auto w-full max-w-[720px] px-3 py-2 sm:px-6" role="img"
+      aria-label={`Step by step for ${board.title || "this topic"}: ${steps.map((s, i) => `${i + 1}. ${s.caption || s.kind}${s.detail ? ` — ${s.detail}` : ""}`).join("; ")}`}>
+      {steps.map((step, i) => {
         const color = CAPTION_COLORS[i % CAPTION_COLORS.length]!;
-        const lines = captionLines(caption, Math.floor(cellW / (fontSize * 0.4)));
+        const delay = baseDelay + i * 0.65;
         return (
-          <g key={`${kind}-${i}`}>
-            <Illustration kind={kind} x={x} y={y} s={s} delay={baseDelay + i * stepDelay} />
-            {lines.length > 0 && (
-              <g className="qd-board-pop" style={vars(baseDelay + i * stepDelay + 0.6)}>
-                {n > 1 && (
-                  <g>
-                    <circle cx={x - Math.max(...lines.map((l) => l.length)) * fontSize * 0.21 - 26}
-                      cy={y + extent + 40 - fontSize * 0.34} r="16" fill="#ffffff" stroke={color} strokeWidth="3.2" />
-                    <text x={x - Math.max(...lines.map((l) => l.length)) * fontSize * 0.21 - 26}
-                      y={y + extent + 40 - fontSize * 0.34 + 8} textAnchor="middle" fontSize="21" fontWeight="700" fill={INK}
-                      style={{ fontFamily: "Caveat, cursive" }}>{i + 1}</text>
-                  </g>
-                )}
-                <text x={x + (n > 1 ? 8 : 0)} y={y + extent + 40} textAnchor="middle" fontSize={fontSize} fontWeight="700"
-                  fill={color} style={{ fontFamily: "Caveat, cursive" }}>
-                  {lines.map((line, li) => (
-                    <tspan key={li} x={x + (n > 1 ? 8 : 0)} dy={li === 0 ? 0 : fontSize * 0.92}>{line}</tspan>
-                  ))}
-                </text>
-              </g>
+          <div key={`${step.kind}-${i}`}>
+            {i > 0 && (
+              <div aria-hidden="true" className="qd-board-pop flex justify-start pl-[52px] sm:pl-[76px]" style={vars(delay - 0.3)}>
+                <svg width="34" height="42" viewBox="0 0 34 42">
+                  <path d="M17 3 C 10 15, 24 24, 17 34" fill="none" stroke={i % 2 ? AMBER : GREEN} strokeWidth="3.6" strokeLinecap="round" />
+                  <path d="M8 28 L17 39 L26 28" fill="none" stroke={i % 2 ? AMBER : GREEN} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
             )}
-          </g>
+            <div className="flex items-center gap-3 sm:gap-5">
+              {/* number badge in its OWN column — can never overlap words */}
+              <div aria-hidden="true" className="qd-board-pop flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[22px] font-bold sm:h-11 sm:w-11"
+                style={{ ...vars(delay), border: `3px solid ${color}`, color: INK, fontFamily: "Caveat, cursive", boxShadow: "0 2px 6px rgba(30,42,58,.18)" }}>
+                {i + 1}
+              </div>
+              {/* image on the side */}
+              <div className="shrink-0" style={{ width: imgW }}>
+                <svg viewBox="-212 -152 424 304" className="block h-auto w-full" aria-hidden="true">
+                  <Illustration kind={step.kind} x={0} y={0} s={Math.min(1.15, 150 / (ILLO_HALF_WIDTH[step.kind] ?? 88))} delay={delay} />
+                </svg>
+              </div>
+              {/* description beside image, wraps fully, never clipped */}
+              <div className="qd-board-pop min-w-0 flex-1 py-1" style={vars(delay + 0.35)}>
+                {step.caption && (
+                  <p className="break-words leading-tight" style={{ color, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: compact ? 27 : 31 }}>
+                    {step.caption}
+                  </p>
+                )}
+                {step.detail && (
+                  <p className="mt-0.5 break-words leading-snug" style={{ color: INK, fontFamily: "Caveat, cursive", fontWeight: 600, fontSize: compact ? 23 : 25 }}>
+                    {step.detail}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
         );
       })}
-    </svg>
+    </div>
   );
 }
-
 
 /* The centerpiece: worked lines in the MIDDLE of the board, large
    Caveat marker, centered, appearing one by one like a teacher
@@ -2548,23 +2515,44 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
   }
   const hasSteps = (board.steps ?? []).length > 0 || (board.diagrams ?? []).length > 0 ||
     (DIAGRAM_KINDS as string[]).includes(board.diagram);
-  if (!lines.length) {
+  // Explaining boards: title first, then steps going DOWN. Center lines
+  // that merely re-state the steps in numbered prose (bone-growth bug:
+  // "2. Osteoblasts..." over the same captions) are dropped — center is
+  // only for worked school lines (equations/numbers/formulas).
+  const stepCaptions = pickSteps(board).map((s) => s.caption.toLowerCase());
+  const workedLines = lines.filter((line) => {
+    const bare = line.replace(/^\d+[.)]\s*/, "").toLowerCase();
+    const dup = stepCaptions.some((c) => c && (bare.includes(c.split(" ").slice(0, 3).join(" ")) || c.includes(bare.split(" ").slice(0, 3).join(" "))));
+    const numberedProse = /^\d+[.)]\s*[A-Za-z]/.test(line) && !/[=<>+\-*/^]/.test(line.replace(/^\d+[.)]\s*/, ""));
+    return !(hasSteps && (dup || numberedProse));
+  });
+  const boardTitle = (board.title || "").trim();
+  if (!workedLines.length) {
     return (
       <BoardFrame>
-        <div key={boardKey} className="relative flex items-center justify-center"
-          style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
-          <IllustrationRow board={board} baseDelay={0.1} />
+        <div key={boardKey} className="relative flex flex-col items-center justify-start gap-1 py-3">
+          {boardTitle && (
+            <h3 className="qd-board-pop px-4 text-center leading-tight" style={{ ...vars(0.05), color: INK, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: 40 }}>
+              {boardTitle}
+              <span aria-hidden="true" className="mx-auto mt-1 block h-[4px] w-3/5 rounded-full" style={{ background: AMBER }} />
+            </h3>
+          )}
+          <IllustrationRow board={board} baseDelay={0.25} />
         </div>
       </BoardFrame>
     );
   }
   return (
     <BoardFrame>
-      <div key={boardKey} className="relative flex flex-col items-center justify-center gap-1 py-2"
-        style={{ minHeight: "clamp(300px, 52svh, 540px)" }}>
-        <Centerpiece lines={lines} plugs={board.plugs} />
+      <div key={boardKey} className="relative flex flex-col items-center justify-start gap-1 py-2">
+        {boardTitle && workedLines.length > 0 && !/[=<>]/.test(boardTitle) && (
+          <h3 className="qd-board-pop px-4 text-center leading-tight" style={{ ...vars(0.05), color: INK, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: 36 }}>
+            {boardTitle}
+          </h3>
+        )}
+        <Centerpiece lines={workedLines} plugs={board.plugs} />
         {hasSteps && pickSteps(board).some((st) => st.caption) && (
-          <IllustrationRow board={board} compact baseDelay={0.35 + lines.length * 0.55} />
+          <IllustrationRow board={board} compact baseDelay={0.35 + workedLines.length * 0.55} />
         )}
       </div>
     </BoardFrame>

@@ -17,7 +17,7 @@ export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "ar
    marker caption. center is null for casual/game topics (pictures
    only) and absent on older stored boards, which still render.
    diagrams mirrors steps[].diagram for backward compat. */
-export type BoardStep = { diagram: DiagramKind; caption: string };
+export type BoardStep = { diagram: DiagramKind; caption: string; detail?: string };
 /* Free real photos for portrait boards / chat cards, from
    Wikipedia/Wikimedia Commons (openly licensed): 2-4 subjects the
    reply mentions (main first), each with its own caption and tiny
@@ -113,7 +113,7 @@ export type Board = {
    first), else a hand-drawn diagram kind for a concept with no
    photographable subjects. Null/absent for small talk, Work Mode,
    and older stored messages (which may carry only photo). */
-export type ChatImage = { photo: BoardPhoto | null; photos?: BoardPhoto[]; diagram: DiagramKind | null; caption: string };
+export type ChatImage = { photo: BoardPhoto | null; photos?: BoardPhoto[]; diagram: DiagramKind | null; caption: string; description?: string; question?: string };
 export type Profile = { name: string; grade: string; subject: string; style: string; goal: string; onboarded: boolean };
 export type Settings = { theme: "auto" | "day" | "night"; focusMode: boolean; quietMode: boolean; showZion: boolean };
 export type Message = {
@@ -580,7 +580,7 @@ export const api = {
                 photo: photos[0] ?? null,
                 photos,
                 diagram: z.chatImage.diagram ?? null,
-                caption: String(z.chatImage.caption || ""),
+                caption: String(z.chatImage.caption || ""), description: String(z.chatImage.description || ""), question: String(z.chatImage.question || ""),
               };
             })()
           : null,

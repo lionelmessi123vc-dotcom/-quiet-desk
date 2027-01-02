@@ -326,6 +326,37 @@ function ListenButton({ text, onSentence }: { text: string; onSentence: (i: numb
   );
 }
 
+/* Really important info gets a yellow marker highlight: Zion wraps
+   key terms/answers in **...**; bare numbers with units also light up
+   so older replies benefit too. */
+function MarkedText({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.startsWith("**") && part.endsWith("**")) {
+          return (
+            <mark key={i} className="rounded-[4px] px-1 font-semibold text-inherit"
+              style={{ background: "linear-gradient(100deg, rgba(250,204,21,.55), rgba(250,204,21,.38))", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
+              <MathText text={part.slice(2, -2)} variant="inline" />
+            </mark>
+          );
+        }
+        const bits = part.split(/(\b\d[\d,]*(?:\.\d+)?\s?(?:%|°[CF]?|kg|g|mg|km|m|cm|mm|mph|seconds?|minutes?|hours?|days?|years?|x\b)?)/g);
+        return (
+          <span key={i}>
+            {bits.map((bit, j) => /^\d/.test(bit) && bit.trim().length > 1 ? (
+              <mark key={j} className="rounded-[4px] px-0.5 font-semibold text-inherit"
+                style={{ background: "rgba(250,204,21,.34)" }}>
+                <MathText text={bit} variant="inline" />
+              </mark>
+            ) : <MathText key={j} text={bit} variant="inline" />)}
+          </span>
+        );
+      })}
+    </>
+  );
+}
 function ZionText({ text, highlight }: { text: string; highlight: number }) {
   const sentences = text.match(/(?:[^.!?]|\.(?=\d))+[.!?]+["']?\s*|(?:[^.!?]|\.(?=\d))+$/g) ?? [text];
   return (
@@ -336,7 +367,7 @@ function ZionText({ text, highlight }: { text: string; highlight: number }) {
           className="rounded px-0.5 transition-colors duration-300"
           style={i === highlight ? { background: "rgba(227,185,78,.4)" } : undefined}
         >
-          <MathText text={s} variant="inline" />
+          <MarkedText text={s} />
         </span>
       ))}
     </p>
@@ -1496,9 +1527,23 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"home" | "chat" | "cards" | "progress">("home");
   const [mode, setMode] = useState<Mode>("work");
-  const [conversationId, setConversationId] = useState<number | null>(null);
-  const [composer, setComposer] = useState("");
-  const [pendingText, setPendingText] = useState<string | null>(null);
+  // Each mode keeps its OWN conversation + draft + pending question, so
+  // Work -> Chat -> Work returns exactly where the student left off
+  // (question, image and board all still there).
+  const [modeConv, setModeConv] = useState<Record<Mode, number | null>>({ work: null, chat: null });
+  const conversationId = modeConv[mode];
+  const setConversationId = useCallback((id: number | null, m?: Mode) => {
+    setModeConv((prev) => ({ ...prev, [m ?? mode]: id }));
+  }, [mode]);
+  const [modeDraft, setModeDraft] = useState<Record<Mode, string>>({ work: "", chat: "" });
+  const composer = modeDraft[mode];
+  const setComposer = useCallback((v: string, m?: Mode) => {
+    setModeDraft((prev) => ({ ...prev, [m ?? mode]: v }));
+  }, [mode]);
+  const [pending, setPending] = useState<{ mode: Mode; text: string; photo: string | null } | null>(null);
+  const pendingText = pending && pending.mode === mode ? pending.text : null;
+  const setPendingText = (text: string | null, m: Mode = mode) =>
+    setPending(text ? { mode: m, text, photo: null } : null);
   const [thinkSecs, setThinkSecs] = useState(0);
   useEffect(() => {
     if (!pendingText) { setThinkSecs(0); return; }
@@ -1507,7 +1552,9 @@ export function App() {
     return () => window.clearInterval(id);
   }, [pendingText]);
   const [attachment, setAttachment] = useState<Attachment | null>(null);
-  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
+  const pendingPhoto = pending && pending.mode === mode ? pending.photo : null;
+  const setPendingPhoto = (photo: string | null) =>
+    setPending((prev) => (prev ? { ...prev, photo } : prev));
   const [attachError, setAttachError] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -1561,19 +1608,34 @@ export function App() {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     if (messages[i]?.role === "zion") { latestZionId = messages[i]!.id; break; }
   }
-  const boardToShow: { board: Board; key: number } | "sketching" | null = useMemo(() => {
-    if (pendingText) return "sketching"; // wiped on send, whatever came before
-    if (boardView.kind === "sketching") return "sketching";
-    if (boardView.kind === "board") return { board: boardView.board, key: boardView.key };
-    if (boardView.kind === "empty") return null;
-    // derive (opened saved conversation): ONLY its newest Zion reply may
-    // put a picture up; if that reply had no board, the board is blank.
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      const m = messages[i];
-      if (m?.role === "zion") return m.board ? { board: m.board, key: m.id } : null;
+  // Board history: EVERY question keeps its own board (Board 1, Board 2,
+  // ...), scrollable up/down in Work Mode. A board not yet in messages
+  // (just landed) is appended; sketching shows as the next board.
+  const boardHistory = useMemo(() => {
+    const out: { board: Board; key: number; question: string }[] = [];
+    let lastQuestion = "";
+    for (const m of messages) {
+      if (m.role === "user") lastQuestion = m.text;
+      else if (m.board) out.push({ board: m.board, key: m.id, question: lastQuestion });
     }
-    return null;
-  }, [messages, boardView, pendingText]);
+    if (boardView.kind === "board" && !out.some((b) => b.key === boardView.key)) {
+      out.push({ board: boardView.board, key: boardView.key, question: lastQuestion });
+    }
+    return out;
+  }, [messages, boardView]);
+  const boardScrollRef = useRef<HTMLDivElement>(null);
+  const boardScrollPos = useRef<Record<string, number>>({});
+  const boardScrollKey = `${modeConv.work ?? "new"}`;
+  useEffect(() => {
+    if (mode !== "work" || view !== "chat") return;
+    const el = boardScrollRef.current;
+    if (!el) return;
+    const saved = boardScrollPos.current[boardScrollKey];
+    // New board / sketching: jump to the newest board at the bottom.
+    // Returning from Chat: restore exactly where they left it.
+    el.scrollTop = pendingText || saved == null ? el.scrollHeight : saved;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, view, boardHistory.length, pendingText]);
 
   // Only the hour matters here (auto day/night); re-render only when it flips.
   useEffect(() => {
@@ -1646,7 +1708,8 @@ export function App() {
   const deleteConv = useMutation({
     mutationFn: (id: number) => api.deleteConversation({ id }),
     onSuccess: (_d, id) => {
-      if (id === conversationId) { setConversationId(null); setBoardView({ kind: "empty", convId: null }); setView("home"); setHomeKey((k) => k + 1); }
+      setModeConv((prev) => ({ work: prev.work === id ? null : prev.work, chat: prev.chat === id ? null : prev.chat }));
+      if (id === conversationId) { setBoardView({ kind: "empty", convId: null }); setView("home"); setHomeKey((k) => k + 1); }
       void queryClient.invalidateQueries({ queryKey: ["state"] });
     },
   });
@@ -1661,21 +1724,19 @@ export function App() {
       // The student tapped New chat while Zion was thinking: the reply is
       // saved in the drawer, but the main page stays put.
       if (variables.epoch !== sendEpochRef.current) return;
-      setConversationId(data.conversationId);
+      setConversationId(data.conversationId, variables.mode);
       // Newest reply decides the board, full stop: its pictures, or blank
       // if it brought none / could not answer. Never the previous image.
-      setBoardView(data.zionMessage?.board
+      if (variables.mode === "work") setBoardView(data.zionMessage?.board
         ? { kind: "board", board: data.zionMessage.board, key: data.zionMessage.id, convId: data.conversationId }
-        : { kind: "empty", convId: data.conversationId });
-      setPendingText(null);
-      setPendingPhoto(null);
+        : { kind: "derive", convId: data.conversationId });
+      setPending(null);
       setSendError(data.error);
     },
     onError: (e, variables) => {
       if (variables.epoch !== sendEpochRef.current) return;
-      setBoardView({ kind: "empty", convId: variables.conversationId });
-      setPendingText(null);
-      setPendingPhoto(null);
+      if (variables.mode === "work") setBoardView({ kind: "derive", convId: variables.conversationId });
+      setPending(null);
       setSendError(e instanceof Error && e.message ? e.message : "That didn't go through. Check your connection and try again.");
     },
   });
@@ -1733,15 +1794,15 @@ export function App() {
     const photo = opts?.keepDraft ? null : attachment;
     const trimmed = text.trim() || (photo ? "Can you help me with this photo? Teach me from it step by step." : "");
     if (!trimmed || send.isPending) return;
-    if (!opts?.keepDraft) setComposer("");
+    if (!opts?.keepDraft) setComposer("", m);
     setSendError(null);
     setAttachError(null);
-    setPendingText(trimmed);
-    setPendingPhoto(photo?.previewUrl ?? null);
+    setPending({ mode: m, text: trimmed, photo: photo?.previewUrl ?? null });
     if (!opts?.keepDraft) setAttachment(null);
     setView("chat");
-    setConversationId(convId);
-    setBoardView({ kind: "sketching", convId }); // wipe old picture immediately
+    setMode(m);
+    setConversationId(convId, m);
+    if (m === "work") setBoardView({ kind: "sketching", convId });
     sendEpochRef.current += 1;
     send.mutate({
       text: trimmed, mode: m, conversationId: convId,
@@ -1758,9 +1819,9 @@ export function App() {
 
   const goHome = () => {
     setView("home");
-    setConversationId(null);
-    setBoardView({ kind: "empty", convId: null });
-    setComposer("");
+    setConversationId(null, mode);
+    if (mode === "work") setBoardView({ kind: "empty", convId: null });
+    setComposer("", mode);
     setSendError(null);
     setAttachError(null);
     setHomeKey((k) => k + 1);
@@ -1770,8 +1831,6 @@ export function App() {
   const prepareTourStep = useCallback((id: TourStepId) => {
     if (id === "whiteboard") {
       setMode("work");
-      setConversationId(null);
-      setBoardView({ kind: "empty", convId: null });
       setView("chat");
     } else if (id === "flashcards") {
       setView("cards");
@@ -1783,8 +1842,6 @@ export function App() {
     try { window.localStorage.setItem(TOUR_KEY, "1"); } catch { /* private mode */ }
     setTutorialOpen(false);
     setView("home");
-    setConversationId(null);
-    setBoardView({ kind: "empty", convId: null });
   }, []);
   const replayTutorial = () => {
     setDrawer(false);
@@ -1802,15 +1859,14 @@ export function App() {
   const startNewConversation = () => {
     sendEpochRef.current += 1;
     removePhoto();
-    setPendingText(null);
-    setPendingPhoto(null);
+    setPending(null);
     setSettingsOpen(false);
     goHome();
   };
 
   const openConversation = (id: number, m: Mode) => {
-    setConversationId(id);
-    setBoardView({ kind: "derive", convId: id });
+    setConversationId(id, m);
+    if (m === "work") setBoardView({ kind: "derive", convId: id });
     setMode(m);
     setView("chat");
     setDrawer(false);
@@ -1825,8 +1881,8 @@ export function App() {
       return;
     }
     if (kind === "summarize") {
-      setComposer("Summarize my notes in this photo into the key ideas.");
       setMode("work");
+      setComposer("Summarize my notes in this photo into the key ideas.", "work");
       photoInputRef.current?.click();
       return;
     }
@@ -1834,8 +1890,8 @@ export function App() {
       explain: "Explain this concept step by step: ",
       solve: "Help me solve this problem, one step at a time: ",
     };
-    setComposer(templates[kind] ?? "");
     setMode("work");
+    setComposer(templates[kind] ?? "", "work");
   };
 
   const streak = streakFrom(state.data?.studyDays ?? []);
@@ -2011,7 +2067,7 @@ export function App() {
                 ]).map((t) => (
                   <button
                     key={t.m} type="button" aria-pressed={mode === t.m}
-                    onClick={() => { if (t.m !== mode) { setMode(t.m); setConversationId(null); setBoardView({ kind: "empty", convId: null }); setSendError(null); } }}
+                    onClick={() => { if (t.m !== mode) { setMode(t.m); setSendError(null); } }}
                     className="flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition active:scale-[.97] sm:gap-2 sm:px-4 sm:text-sm"
                     style={mode === t.m ? { background: "linear-gradient(155deg,#426f55,#22392c)", color: "#f7f2e7", boxShadow: "0 2px 7px rgba(6,16,11,.26), inset 0 1px 0 rgba(255,255,255,.4)", textShadow: "0 1px 3px rgba(0,0,0,.45)" } : { color: "var(--dim)" }}
                   >
@@ -2091,13 +2147,25 @@ export function App() {
 
               {/* whiteboard column */}
               {mode === "work" && (
-                <section data-tour="whiteboard" className="qd-scroll order-first min-h-0 overflow-y-auto py-1 lg:order-none lg:py-3" aria-label="Teaching whiteboard">
-                  {boardToShow === "sketching" ? (
-                    <SketchingBoard />
-                  ) : boardToShow ? (
-                    <Whiteboard board={boardToShow.board} boardKey={boardToShow.key} />
-                  ) : (
-                    <EmptyBoard />
+                <section data-tour="whiteboard" ref={boardScrollRef}
+                  onScroll={(e) => { boardScrollPos.current[boardScrollKey] = e.currentTarget.scrollTop; }}
+                  className="qd-scroll order-first min-h-0 space-y-4 overflow-y-auto py-1 lg:order-none lg:py-3" aria-label="Teaching whiteboards">
+                  {boardHistory.length === 0 && !pendingText && <EmptyBoard />}
+                  {boardHistory.map((b, i) => (
+                    <div key={b.key}>
+                      <p className="qd-scene-text px-2 pb-1.5 text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--ink-on-scene)]">
+                        Board {i + 1}{b.question ? <span className="normal-case tracking-normal"> · {b.question.slice(0, 70)}</span> : null}
+                      </p>
+                      <Whiteboard board={b.board} boardKey={b.key} />
+                    </div>
+                  ))}
+                  {pendingText && (
+                    <div>
+                      <p className="qd-scene-text px-2 pb-1.5 text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--ink-on-scene)]">
+                        Board {boardHistory.length + 1} · {pendingText.slice(0, 70)}
+                      </p>
+                      <SketchingBoard />
+                    </div>
                   )}
                 </section>
               )}
@@ -2307,27 +2375,36 @@ export function App() {
    their single (compact) photo. */
 function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
   const [failed, setFailed] = useState<string[]>([]);
+  const [lightbox, setLightbox] = useState<{ url: string; caption: string; credit?: string; license?: string; sourceUrl?: string } | null>(null);
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setLightbox(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightbox]);
   const stored = (image.photos ?? []).filter((ph) => ph?.url);
   const all = stored.length ? stored : image.photo?.url ? [image.photo] : [];
   const photos = all.filter((ph) => !failed.includes(ph.url)).slice(0, 4);
   if (!photos.length && !image.diagram) return null;
   const tilts = [-1, 1.3, -1.6, 0.9];
+  const description = (image.description || "").trim();
+  const question = (image.question || "").trim();
   return (
-    <figure className="glass-lite qd-liquid mt-2.5 overflow-hidden rounded-[18px] p-1.5">
+    <figure className="glass-lite qd-liquid mt-2.5 overflow-hidden rounded-[18px] p-2">
       {photos.length ? (
         <div className={
-          photos.length === 1 ? "mx-auto max-w-[220px]"
-          : photos.length === 2 ? "mx-auto grid max-w-[452px] grid-cols-2 gap-2"
-          : photos.length === 3 ? "mx-auto grid max-w-[540px] grid-cols-3 gap-2"
-          : "mx-auto grid max-w-[680px] grid-cols-2 gap-2 sm:grid-cols-4"
+          photos.length === 1 ? "mx-auto max-w-[440px]"
+          : photos.length === 2 ? "mx-auto grid max-w-[560px] grid-cols-2 gap-2.5"
+          : "mx-auto grid max-w-[560px] grid-cols-2 gap-2.5"
         }>
           {photos.map((photo, i) => {
             const main = i === 0;
             const caption = photo.caption || (main ? image.caption : "");
             return (
-              <div key={photo.url}
-                style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
-                <div className="relative rounded-[12px] p-[5px]"
+              <div key={photo.url} style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
+                <button type="button" aria-label={`View ${caption || "image"} up close`}
+                  onClick={() => setLightbox({ url: photo.url, caption: caption || image.caption || "", credit: photo.credit, license: photo.license, sourceUrl: photo.sourceUrl })}
+                  className="relative block w-full cursor-zoom-in rounded-[12px] p-[5px] text-left transition hover:scale-[1.015] active:scale-[.99]"
                   style={{
                     background: "#ffffff",
                     border: "2.5px solid #1e2a3a",
@@ -2337,15 +2414,14 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
                   <img src={photo.url} alt={caption || image.caption || "Photo"} loading="lazy"
                     onError={() => setFailed((f) => [...f, photo.url])}
                     className="block aspect-[4/3] w-full rounded-[8px] object-contain" style={{ background: "#f4f1e8" }} />
-                  {/* tape corners */}
                   <div aria-hidden="true" className="absolute -left-2 -top-1.5 h-3.5 w-9 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(-38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
                   <div aria-hidden="true" className="absolute -right-2 -top-1.5 h-3.5 w-9 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
-                </div>
+                  <span className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">Tap to zoom</span>
+                </button>
                 {caption && (
-                  <figcaption className="px-1 pb-0.5 pt-1.5 text-center text-[13px] font-medium leading-snug text-[var(--text)]"
-                    style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: 14.5 }}>
+                  <figcaption className="px-1 pb-0.5 pt-2 text-center text-[15px] font-bold leading-snug text-[var(--text)]">
                     {caption}
                   </figcaption>
                 )}
@@ -2360,16 +2436,49 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
         </div>
       ) : (
         <>
-          <div className="mx-auto max-w-[200px] rounded-[14px] px-3 py-2 sm:max-w-[240px]"
+          <div className="mx-auto max-w-[380px] rounded-[14px] px-3 py-2"
             style={{ background: "linear-gradient(158deg,#ffffff 0%,#fdfdf7 55%,#f4f4ea 100%)", boxShadow: "inset 0 2px 14px rgba(30,42,58,.14)" }}>
             <ChatDrawing kind={image.diagram!} />
           </div>
           {image.caption && (
-            <figcaption className="px-1.5 pb-0.5 pt-2 text-[13.5px] font-medium leading-snug text-[var(--text)]">
+            <figcaption className="px-1.5 pb-0.5 pt-2 text-center text-[15px] font-bold leading-snug text-[var(--text)]">
               {image.caption}
             </figcaption>
           )}
         </>
+      )}
+      {/* detailed description, its own block — not all together */}
+      {description && (
+        <p className="mx-auto max-w-[560px] px-2 pb-1 pt-2 text-[14.5px] leading-relaxed text-[var(--text)]">
+          {description}
+        </p>
+      )}
+      {/* the question under the image, in bold */}
+      {question && (
+        <p className="mx-auto max-w-[560px] px-2 pb-1.5 pt-1 text-[15px] font-bold leading-snug text-[var(--text)]">
+          {question}
+        </p>
+      )}
+      {lightbox && (
+        <div role="dialog" aria-modal="true" aria-label={lightbox.caption || "Image close-up"}
+          className="fixed inset-0 z-[80] flex flex-col items-center justify-center gap-3 bg-black/88 p-4"
+          onClick={() => setLightbox(null)}>
+          <img src={lightbox.url} alt={lightbox.caption || "Image close-up"}
+            className="max-h-[78svh] w-auto max-w-full rounded-2xl object-contain shadow-2xl"
+            style={{ background: "#f4f1e8" }} onClick={(e) => e.stopPropagation()} />
+          {lightbox.caption && <p className="max-w-[640px] text-center text-lg font-bold text-white">{lightbox.caption}</p>}
+          {description && <p className="max-w-[640px] text-center text-[15px] leading-relaxed text-white/85">{description}</p>}
+          {lightbox.credit && (
+            <p className="text-center text-xs text-white/60">
+              Photo: {lightbox.credit} · {lightbox.license}
+              {lightbox.sourceUrl && <> · <a href={lightbox.sourceUrl} target="_blank" rel="noreferrer" className="underline" onClick={(e) => e.stopPropagation()}>Wikimedia Commons</a></>}
+            </p>
+          )}
+          <button type="button" onClick={() => setLightbox(null)}
+            className="min-h-[44px] rounded-full bg-white px-5 text-sm font-bold text-black active:scale-95">
+            Close
+          </button>
+        </div>
       )}
     </figure>
   );
