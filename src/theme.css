@@ -645,3 +645,10 @@ body { position: relative; }
 /* flex/grid children must be allowed to shrink below content size */
 .qd-root :where(main, section, header, figure, li) { min-width: 0; }
 .qd-wrap-anywhere { overflow-wrap: anywhere; word-break: break-word; }
+
+/* Board fit (screenshot QA): board is its own container so center
+   work sizes to the board column, never the viewport; nothing may
+   spill past the right edge. */
+.qd-board-surface { container-type: inline-size; }
+.qd-board-surface, .qd-board-surface * { box-sizing: border-box; }
+.qd-board-surface img, .qd-board-surface svg, .qd-board-surface table { max-width: 100%; }

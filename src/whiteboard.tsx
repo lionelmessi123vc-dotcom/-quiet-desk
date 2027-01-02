@@ -1463,8 +1463,8 @@ function PlugArrows({ plugs, delay }: { plugs: PlugIn[]; delay: number }) {
     <div aria-hidden="true"
       className={`my-2 flex max-w-full items-center justify-center px-3 py-1.5 ${stacked ? "flex-col gap-y-2.5" : "flex-wrap gap-x-8 gap-y-2.5"}`}>
       {plugs.map((pl, i) => (
-        <span key={i} className="qd-board-pop inline-flex max-w-full items-center gap-1.5 whitespace-nowrap"
-          style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.15rem, 3.6vw, 1.55rem)", lineHeight: 1.25, color: colors[i % 3], ...vars(delay + i * 0.18) }}>
+        <span key={i} className="qd-board-pop inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 text-center"
+          style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1rem, 4.6cqw, 1.5rem)", lineHeight: 1.25, color: colors[i % 3], ...vars(delay + i * 0.18) }}>
           <MathText text={pl.from} />
           <svg viewBox="0 0 44 22" className="w-10 shrink-0 sm:w-12" aria-hidden="true">
             <SketchPath d="M 3 5 Q 22 20, 38 12" delay={delay + i * 0.18} stroke={colors[i % 3]} width={3.4} len={60} dur={0.45} />
@@ -1483,7 +1483,7 @@ function Centerpiece({ lines, plugs: givenPlugs }: { lines: string[]; plugs?: Pl
   if (isTable) {
     const rows = lines.map((l) => l.split("|").map((c) => c.trim()));
     return (
-      <div className="relative mx-auto w-full max-w-[680px] px-3 pt-3" role="img"
+      <div className="relative mx-auto w-full min-w-0 max-w-full overflow-x-auto px-1 pt-3" role="img"
         aria-label={`Table: ${lines.join("; ")}`}>
         <table className="mx-auto border-collapse" style={{ fontFamily: "Caveat, cursive", fontWeight: 700 }}>
           <tbody>
@@ -1492,7 +1492,7 @@ function Centerpiece({ lines, plugs: givenPlugs }: { lines: string[]; plugs?: Pl
                 {row.map((cell, ci) => (
                   <td key={ci} className="px-4 py-1 text-center leading-tight"
                     style={{
-                      fontSize: "clamp(1.5rem, 4.6vw, 2.4rem)",
+                      fontSize: "clamp(1.15rem, 6cqw, 2.2rem)",
                       color: ri === 0 || ci === 0 ? BLUE : INK,
                       border: `2.5px solid ${ri === 0 ? GREEN : "#b9c6bb"}`,
                       background: ri === 0 ? "rgba(46,125,79,.08)" : "transparent",
@@ -1512,7 +1512,7 @@ function Centerpiece({ lines, plugs: givenPlugs }: { lines: string[]; plugs?: Pl
   // same assignments is dropped (AP bug: u = x³, v = sin(x) twice).
   const { display, plugAfter } = dedupePlugLine(lines, plugs);
   return (
-    <div className="relative mx-auto flex w-full max-w-[760px] flex-col items-center px-2 pt-4 text-center"
+    <div className="relative mx-auto flex w-full min-w-0 max-w-full flex-col items-center px-1 pt-4 text-center"
       role="img" aria-label={`Worked lines: ${display.join("; ")}${plugs.length ? `. Plug in: ${plugs.map((pl) => `${pl.from} into ${pl.into}`).join(", ")}` : ""}`}>
       {plugAfter < 0 && plugs.length > 0 && <PlugArrows plugs={plugs} delay={0.3} />}
       {display.map((line, i) => {
@@ -1521,9 +1521,11 @@ function Centerpiece({ lines, plugs: givenPlugs }: { lines: string[]; plugs?: Pl
         // Auto-shrink per line by length + line count; wrap as backstop.
         // A long formula shrinks/wraps inside the board, never cut off.
         const len = line.length;
-        const base = display.length <= 3 ? 3.4 : display.length <= 4 ? 3.0 : 2.6;
-        const rem = Math.max(1.25, Math.min(base, base * (len <= 20 ? 1 : len <= 30 ? 0.82 : len <= 42 ? 0.68 : len <= 58 ? 0.56 : 0.46)));
-        const size = `clamp(1.15rem, ${(rem * 1.55).toFixed(2)}vw, ${rem.toFixed(2)}rem)`;
+        // Size off BOARD width (cqw), not viewport: on desktop the board
+        // is ~half the screen, so vw sizing overflowed the right edge.
+        const base = display.length <= 3 ? 9.5 : display.length <= 4 ? 8.4 : 7.4;
+        const cqw = Math.max(3.4, Math.min(base, base * (len <= 16 ? 1 : len <= 24 ? 0.8 : len <= 34 ? 0.62 : len <= 46 ? 0.5 : 0.4)));
+        const size = `clamp(1.05rem, ${cqw.toFixed(2)}cqw, 3.1rem)`;
         return (
           <div key={i} className="flex w-full flex-col items-center py-0.5">
             {i > 0 && i - 1 !== plugAfter && (
@@ -1532,17 +1534,17 @@ function Centerpiece({ lines, plugs: givenPlugs }: { lines: string[]; plugs?: Pl
                 <SketchPath d="M 5 16 L 12 22 L 18 15" delay={delay + 0.14} stroke={AMBER} width={3.2} len={24} dur={0.3} />
               </svg>
             )}
-            <div className="qd-board-item max-w-full leading-[1.18]"
+            <div className="qd-board-item w-full min-w-0 max-w-full px-1 leading-[1.18]"
               style={{
                 fontFamily: "Caveat, cursive", fontWeight: 700,
                 fontSize: last ? `calc(${size} * 1.12)` : size,
                 color: last ? GREEN : CENTER_COLORS[i % CENTER_COLORS.length],
-                overflowWrap: "break-word", wordBreak: "break-word",
+                overflowWrap: "anywhere", wordBreak: "break-word",
                 ...vars(delay),
               }}>
-              <span className="inline-block max-w-full" style={{ transform: `rotate(${last ? -1.1 : i % 2 === 0 ? -0.4 : 0.35}deg)` }}>
+              <span className="inline-block max-w-full align-top" style={{ overflowWrap:"anywhere", transform: `rotate(${last ? -1.1 : i % 2 === 0 ? -0.4 : 0.35}deg)` }}>
                 {last ? (
-                  <span className="qd-board-pop inline-block max-w-full px-5 py-0.5"
+                  <span className="qd-board-pop inline-block max-w-full px-4 py-0.5"
                     style={{
                       border: `3.5px solid ${RED}`,
                       borderRadius: "48% 52% 55% 45% / 62% 48% 52% 38%",
@@ -1781,7 +1783,7 @@ function GraphHeader({ lines }: { lines: string[] }) {
         <div key={i} className="qd-board-item max-w-full leading-[1.2]"
           style={{
             fontFamily: "Caveat, cursive", fontWeight: 700,
-            fontSize: i === 0 ? "clamp(1.9rem, 5vw, 2.9rem)" : "clamp(1.25rem, 3.4vw, 1.8rem)",
+            fontSize: i === 0 ? "clamp(1.9rem, 8.50cqw, 2.9rem)" : "clamp(1.25rem, 5.78cqw, 1.8rem)",
             color: i === 0 ? INK : CENTER_COLORS[i % CENTER_COLORS.length],
             overflowWrap: "break-word", ...vars(0.12 + i * 0.3),
           }}>
@@ -1807,7 +1809,7 @@ function PortraitFacts({ lines }: { lines: string[] }) {
         <div key={i} className="qd-board-item max-w-full break-words leading-[1.25]"
           style={{
             fontFamily: "Caveat, cursive", fontWeight: 700,
-            fontSize: i === 0 ? "clamp(2.4rem, 6.4vw, 3.8rem)" : "clamp(1.55rem, 4.2vw, 2.3rem)",
+            fontSize: i === 0 ? "clamp(2.4rem, 10.88cqw, 3.8rem)" : "clamp(1.55rem, 7.14cqw, 2.3rem)",
             color: i === 0 ? INK : CENTER_COLORS[i % CENTER_COLORS.length],
             ...vars(0.15 + i * 0.4),
           }}>
@@ -1921,7 +1923,7 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
               <figcaption className="mt-2 text-center leading-tight"
                 style={{
                   fontFamily: "Caveat, cursive", fontWeight: 700,
-                  fontSize: main ? "clamp(1.3rem,3.4vw,1.75rem)" : "clamp(1.08rem,2.8vw,1.35rem)",
+                  fontSize: main ? "clamp(1.3rem,5.78cqw,1.75rem)" : "clamp(1.08rem,4.76cqw,1.35rem)",
                   color: captionColors[i % captionColors.length],
                   transform: `rotate(${i % 2 === 0 ? -0.6 : 0.5}deg)`,
                 }}>
@@ -1999,7 +2001,7 @@ function HighlightedOriginal({ markup }: { markup: EssayMarkupView }) {
   if (cursor < markup.original.length) parts.push({ text: markup.original.slice(cursor), hot: false });
   if (!parts.length) parts.push({ text: markup.original, hot: false });
   return (
-    <p className="leading-[1.45]" style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(1.02rem, 2.7vw, 1.22rem)", color: INK }}>
+    <p className="leading-[1.45]" style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(1.02rem, 4.59cqw, 1.22rem)", color: INK }}>
       {parts.map((part, i) => part.hot ? (
         <mark key={i} className="rounded-[4px] px-[3px] py-[1px]"
           style={{
@@ -2024,10 +2026,10 @@ function EssayMarkupBoard({ board, embedded = false }: { board: Board; embedded?
   const inner = (
       <div className="mx-auto w-full max-w-[780px] pb-4 pt-2">
         <div className="qd-board-item flex flex-wrap items-end justify-between gap-x-4 gap-y-1" style={vars(0.1)}>
-          <h3 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.9rem, 5vw, 2.6rem)", color: INK, transform: "rotate(-0.7deg)" }}>
+          <h3 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.9rem, 8.50cqw, 2.6rem)", color: INK, transform: "rotate(-0.7deg)" }}>
             {embedded ? "Your sentences" : "Essay markup"}
           </h3>
-          <span className="pb-1 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.05rem, 2.8vw, 1.3rem)", color: RED }}>
+          <span className="pb-1 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.05rem, 4.76cqw, 1.3rem)", color: RED }}>
             highlighted = fix this part
           </span>
         </div>
@@ -2035,13 +2037,13 @@ function EssayMarkupBoard({ board, embedded = false }: { board: Board; embedded?
           <section aria-label="Stronger structure outline"
             className="qd-board-item mt-3 rounded-[14px] px-4 py-3 sm:px-5"
             style={{ border: `2.5px dashed rgba(46,125,79,.55)`, background: "rgba(46,125,79,.06)", ...vars(0.3) }}>
-            <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: GREEN }}>
+            <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 6.46cqw, 1.8rem)", color: GREEN }}>
               Stronger structure
             </h4>
             <ol className="mt-2 space-y-1.5">
               {outline.map((line, i) => (
                 <li key={i} className="flex items-baseline gap-2.5 leading-snug"
-                  style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.98rem, 2.6vw, 1.13rem)", color: INK }}>
+                  style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.98rem, 4.42cqw, 1.13rem)", color: INK }}>
                   <span aria-hidden="true" className="shrink-0 leading-none"
                     style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "1.35rem", color: [PURPLE, BLUE, GREEN, AMBER, RED][i % 5] }}>
                     {i + 1}.
@@ -2062,7 +2064,7 @@ function EssayMarkupBoard({ board, embedded = false }: { board: Board; embedded?
                 className="qd-board-item py-4"
                 style={{ borderBottom: i < markups.length - 1 ? "2px dashed rgba(30,42,58,.16)" : "none", ...vars(delay) }}>
                 <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.25rem, 3.4vw, 1.55rem)", color: RED, transform: "rotate(-0.6deg)" }}>
+                  <span className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.25rem, 5.78cqw, 1.55rem)", color: RED, transform: "rotate(-0.6deg)" }}>
                     You wrote
                   </span>
                   <span className="rounded-full px-2.5 py-[3px] text-[11px] font-bold uppercase tracking-[0.08em]"
@@ -2077,15 +2079,15 @@ function EssayMarkupBoard({ board, embedded = false }: { board: Board; embedded?
                     <SketchPath d="M 21 18 L 31 26 L 20 31" delay={delay + 0.6} stroke={GREEN} width={3.6} len={34} dur={0.3} />
                   </svg>
                   <div className="min-w-0">
-                    <span className="mr-2 leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.3rem, 3.6vw, 1.65rem)", color: GREEN }}>
+                    <span className="mr-2 leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.3rem, 6.12cqw, 1.65rem)", color: GREEN }}>
                       Better:
                     </span>
                     <span className="leading-[1.45]"
-                      style={{ fontFamily: "Newsreader, Georgia, serif", fontWeight: 600, fontSize: "clamp(1.02rem, 2.7vw, 1.22rem)", color: "#1d5736" }}>
+                      style={{ fontFamily: "Newsreader, Georgia, serif", fontWeight: 600, fontSize: "clamp(1.02rem, 4.59cqw, 1.22rem)", color: "#1d5736" }}>
                       {markup.suggestion}
                     </span>
                     {markup.why && (
-                      <p className="mt-1 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.12rem, 3vw, 1.38rem)", color: BLUE }}>
+                      <p className="mt-1 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.12rem, 5.10cqw, 1.38rem)", color: BLUE }}>
                         Why: {markup.why}
                       </p>
                     )}
@@ -2194,7 +2196,7 @@ function PlotArc({ arc }: { arc: string[] }) {
   const path = pts.map((pt, i) => `${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(" ");
   return (
     <section aria-label={`Plot arc: ${arc.join("; ")}`} className="qd-board-item mt-4" style={vars(0.35)}>
-      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: PURPLE }}>
+      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 6.46cqw, 1.8rem)", color: PURPLE }}>
         Plot arc
       </h4>
       <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-[720px]" aria-hidden="true">
@@ -2211,10 +2213,10 @@ function PlotArc({ arc }: { arc: string[] }) {
           const [head, ...rest] = stage.split(/:\s*/);
           return (
             <li key={i} className="min-w-0 text-center leading-snug">
-              <span className="block" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.02rem, 2.7vw, 1.3rem)", color: [BLUE, GREEN, RED, AMBER, PURPLE, INK][i % 6] }}>
+              <span className="block" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.02rem, 4.59cqw, 1.3rem)", color: [BLUE, GREEN, RED, AMBER, PURPLE, INK][i % 6] }}>
                 {rest.length ? head : `Stage ${i + 1}`}
               </span>
-              <span className="block" style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.8rem, 2.1vw, 0.94rem)", color: INK }}>
+              <span className="block" style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.8rem, 3.57cqw, 0.94rem)", color: INK }}>
                 {rest.length ? rest.join(": ") : stage}
               </span>
             </li>
@@ -2250,7 +2252,7 @@ function cleanLessonExtras(board: Board) {
 function LessonTimeline({ timeline }: { timeline: string[] }) {
   return (
     <section aria-label={`Timeline: ${timeline.join("; ")}`} className="qd-board-item mt-4" style={vars(0.35)}>
-      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: BLUE }}>
+      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 6.46cqw, 1.8rem)", color: BLUE }}>
         Timeline
       </h4>
       <ol className="relative ml-3 mt-3 space-y-3 pl-6" style={{ borderLeft: `3px solid ${BLUE}55` }}>
@@ -2260,10 +2262,10 @@ function LessonTimeline({ timeline }: { timeline: string[] }) {
             <li key={i} className="relative leading-snug">
               <span aria-hidden="true" className="absolute -left-[31px] top-[5px] h-3.5 w-3.5 rounded-full"
                 style={{ background: "#fff", border: `3px solid ${[BLUE, GREEN, AMBER, PURPLE, RED][i % 5]}` }} />
-              <span style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.15rem, 3vw, 1.4rem)", color: [BLUE, GREEN, AMBER, PURPLE, RED][i % 5] }}>
+              <span style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.15rem, 5.10cqw, 1.4rem)", color: [BLUE, GREEN, AMBER, PURPLE, RED][i % 5] }}>
                 {rest.length ? head : ""}
               </span>{" "}
-              <span style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.96rem, 2.55vw, 1.1rem)", color: INK }}>
+              <span style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.96rem, 4.33cqw, 1.1rem)", color: INK }}>
                 <MathText text={rest.length ? rest.join(" — ") : entry} variant="inline" />
               </span>
             </li>
@@ -2278,7 +2280,7 @@ function LessonTable({ table }: { table: { title: string; headers: string[]; row
   return (
     <section aria-label={table.title || "Table"} className="qd-board-item mt-4" style={vars(0.45)}>
       {table.title && (
-        <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: GREEN }}>
+        <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 6.46cqw, 1.8rem)", color: GREEN }}>
           {table.title}
         </h4>
       )}
@@ -2288,7 +2290,7 @@ function LessonTable({ table }: { table: { title: string; headers: string[]; row
             <tr style={{ background: "rgba(46,125,79,.1)" }}>
               {table.headers.map((h, i) => (
                 <th key={i} scope="col" className="px-3 py-2 leading-snug"
-                  style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.1rem, 2.9vw, 1.35rem)", color: "#1d5736", borderBottom: `2.5px solid ${GREEN}55` }}>
+                  style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.1rem, 4.93cqw, 1.35rem)", color: "#1d5736", borderBottom: `2.5px solid ${GREEN}55` }}>
                   <MathText text={h} variant="inline" />
                 </th>
               ))}
@@ -2299,7 +2301,7 @@ function LessonTable({ table }: { table: { title: string; headers: string[]; row
               <tr key={i} style={{ background: i % 2 ? "rgba(30,42,58,.035)" : "transparent" }}>
                 {table.headers.map((_, j) => (
                   <td key={j} className="px-3 py-2 align-top leading-snug"
-                    style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.94rem, 2.5vw, 1.08rem)", color: INK, borderTop: i ? "1.5px dashed rgba(30,42,58,.14)" : "none" }}>
+                    style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.94rem, 4.25cqw, 1.08rem)", color: INK, borderTop: i ? "1.5px dashed rgba(30,42,58,.14)" : "none" }}>
                     <MathText text={row[j] ?? ""} variant="inline" />
                   </td>
                 ))}
@@ -2316,12 +2318,12 @@ function LessonCode({ code }: { code: { language: string; text: string; note: st
   const lines = code.text.split("\n").slice(0, 40);
   return (
     <section aria-label={`${code.language} code`} className="qd-board-item mt-4" style={vars(0.45)}>
-      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 3.8vw, 1.8rem)", color: INK }}>
+      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.4rem, 6.46cqw, 1.8rem)", color: INK }}>
         Code · {code.language}
       </h4>
       <div className="mt-2 overflow-x-auto overscroll-x-contain rounded-[12px] px-4 py-3"
         style={{ background: "#16202e", boxShadow: "inset 0 1px 0 rgba(255,255,255,.14), 0 6px 18px rgba(22,32,46,.35)" }}>
-        <pre className="leading-[1.55]" style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "clamp(0.82rem, 2.3vw, 0.95rem)", color: "#e8eef4" }}>
+        <pre className="leading-[1.55]" style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "clamp(0.82rem, 3.91cqw, 0.95rem)", color: "#e8eef4" }}>
           {lines.map((line, i) => {
             const commentAt = line.search(/(\/\/|#(?!!))/);
             const codePart = commentAt >= 0 ? line.slice(0, commentAt) : line;
@@ -2336,7 +2338,7 @@ function LessonCode({ code }: { code: { language: string; text: string; note: st
         </pre>
       </div>
       {code.note && (
-        <p className="mt-1.5 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.12rem, 3vw, 1.38rem)", color: BLUE }}>
+        <p className="mt-1.5 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.12rem, 5.10cqw, 1.38rem)", color: BLUE }}>
           {code.note}
         </p>
       )}
@@ -2377,11 +2379,11 @@ function EnglishBoard({ board }: { board: Board }) {
                   style={{ background: "rgba(122,79,163,.12)", color: PURPLE, border: `1.5px solid ${PURPLE}55` }}>
                   {extras.subject || ENGLISH_KIND_LABEL[english.kind]}
                 </span>
-                <h3 className="mt-1.5 leading-[1.05]" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.9rem, 5vw, 2.6rem)", color: INK, transform: "rotate(-0.6deg)" }}>
+                <h3 className="mt-1.5 leading-[1.05]" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.9rem, 8.50cqw, 2.6rem)", color: INK, transform: "rotate(-0.6deg)" }}>
                   {english.title}
                 </h3>
                 {english.subtitle && (
-                  <p className="mt-1 leading-snug" style={{ fontFamily: "Newsreader, Georgia, serif", fontStyle: "italic", fontSize: "clamp(0.98rem, 2.6vw, 1.13rem)", color: "#44536a" }}>
+                  <p className="mt-1 leading-snug" style={{ fontFamily: "Newsreader, Georgia, serif", fontStyle: "italic", fontSize: "clamp(0.98rem, 4.42cqw, 1.13rem)", color: "#44536a" }}>
                     <MathText text={english.subtitle} variant="inline" />
                   </p>
                 )}
@@ -2433,13 +2435,13 @@ function EnglishBoard({ board }: { board: Board }) {
                     <section key={i} aria-label={sec.label}
                       className={`qd-board-item rounded-[14px] px-4 py-3 ${english.sections.length % 2 === 1 && i === english.sections.length - 1 ? "sm:col-span-2" : ""}`}
                       style={{ border: `2.5px solid ${ink}44`, background: `${ink}0d`, ...vars(0.3 + i * 0.28) }}>
-                      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.35rem, 3.6vw, 1.7rem)", color: ink }}>
+                      <h4 className="leading-none" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.35rem, 6.12cqw, 1.7rem)", color: ink }}>
                         {sec.label}
                       </h4>
                       <ul className="mt-2 space-y-1.5">
                         {sec.items.map((item, j) => (
                           <li key={j} className="flex items-baseline gap-2 leading-snug"
-                            style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.96rem, 2.55vw, 1.1rem)", color: INK }}>
+                            style={{ fontFamily: "Newsreader, Georgia, serif", fontSize: "clamp(0.96rem, 4.33cqw, 1.1rem)", color: INK }}>
                             <span aria-hidden="true" className="shrink-0 font-bold" style={{ color: ink }}>–</span>
                             <span><MathText text={item} variant="inline" /></span>
                           </li>
@@ -2463,13 +2465,13 @@ function EnglishBoard({ board }: { board: Board }) {
                         {ex.label}
                       </span>
                       <p className="mt-2 leading-[1.5]"
-                        style={{ fontFamily: "Newsreader, Georgia, serif", fontStyle: /quote|model/i.test(ex.label) ? "italic" : "normal", fontSize: "clamp(1rem, 2.7vw, 1.18rem)", color: INK }}>
+                        style={{ fontFamily: "Newsreader, Georgia, serif", fontStyle: /quote|model/i.test(ex.label) ? "italic" : "normal", fontSize: "clamp(1rem, 4.59cqw, 1.18rem)", color: INK }}>
                         {/quote/i.test(ex.label)
                           ? <>“<MathText text={ex.text.replace(/^["“]|["”]$/g, "")} variant="inline" />”</>
                           : <MathText text={ex.text} variant="inline" />}
                       </p>
                       {ex.note && (
-                        <p className="mt-1.5 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.12rem, 3vw, 1.38rem)", color: meta.ink }}>
+                        <p className="mt-1.5 leading-tight" style={{ fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.12rem, 5.10cqw, 1.38rem)", color: meta.ink }}>
                           <MathText text={ex.note} variant="inline" />
                         </p>
                       )}
@@ -2507,7 +2509,7 @@ function BoardFrame({ children, label }: { children: ReactNode; label?: string }
       >
         {/* board surface — always white, day and night */}
         <div
-          className="relative rounded-[7px] px-4 py-4 sm:px-7 sm:py-5"
+          className="qd-board-surface relative min-w-0 overflow-hidden rounded-[7px] px-3 py-4 sm:px-6 sm:py-5"
           style={{
             background: "linear-gradient(158deg,#ffffff 0%,#fdfdf7 55%,#f4f4ea 100%)",
             boxShadow: "inset 0 2px 14px rgba(30,42,58,.14), inset 0 0 0 1px rgba(30,42,58,.06)",
@@ -2605,7 +2607,7 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
       <BoardFrame>
         <div key={boardKey} className="relative flex flex-col items-center justify-start gap-1 py-3">
           {boardTitle && (
-            <h3 className="qd-board-pop px-4 text-center leading-tight" style={{ ...vars(0.05), color: INK, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: 40 }}>
+            <h3 className="qd-board-pop max-w-full px-2 text-center leading-tight" style={{ ...vars(0.05), color: INK, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.7rem, 8cqw, 2.6rem)", overflowWrap: "anywhere" }}>
               {boardTitle}
               <span aria-hidden="true" className="mx-auto mt-1 block h-[4px] w-3/5 rounded-full" style={{ background: AMBER }} />
             </h3>
@@ -2619,7 +2621,7 @@ export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number
     <BoardFrame>
       <div key={boardKey} className="relative flex flex-col items-center justify-start gap-1 py-2">
         {boardTitle && workedLines.length > 0 && !/[=<>]/.test(boardTitle) && (
-          <h3 className="qd-board-pop px-4 text-center leading-tight" style={{ ...vars(0.05), color: INK, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: 36 }}>
+          <h3 className="qd-board-pop max-w-full px-2 text-center leading-tight" style={{ ...vars(0.05), color: INK, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.55rem, 7.2cqw, 2.35rem)", overflowWrap: "anywhere" }}>
             {boardTitle}
           </h3>
         )}

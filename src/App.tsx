@@ -328,44 +328,39 @@ function ListenButton({ text, onSentence }: { text: string; onSentence: (i: numb
   );
 }
 
-/* Highlight rule (V): Work Mode = full marker highlights (key terms,
-   answers, bare numbers/units). Chat Mode = highlights ONLY for
-   biography/info questions (key facts Zion wrapped in **...**, no
-   auto number highlighting); Chat math/problem answers get NO
-   highlighting at all. */
+/* Highlight rule (V): marker ONLY on the few things to remember —
+   key terms and the final answer. Never every equation/number
+   (screenshot QA: a wall of yellow is hard to read), in any mode,
+   including old stored replies. Chat math/problem = none. */
 type MarkMode = "full" | "info" | "none";
 function MarkedText({ text, marks = "full" }: { text: string; marks?: MarkMode }) {
   if (marks === "none") return <MathText text={text.replace(/\*\*([^*]+)\*\*/g, "$1")} variant="inline" />;
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (part.startsWith("**") && part.endsWith("**")) {
-          if (/^\*\*\s*\d{1,2}\s*[.)]/.test(part)) {
-            return <strong key={i} className="font-bold"><MathText text={part.slice(2, -2)} variant="inline" /></strong>;
-          }
-          return (
-            <mark key={i} className="rounded-[4px] px-1 font-semibold text-inherit"
-              style={{ background: "linear-gradient(100deg, rgba(250,204,21,.55), rgba(250,204,21,.38))", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
-              <MathText text={part.slice(2, -2)} variant="inline" />
-            </mark>
-          );
-        }
-        if (marks === "info") return <span key={i}><MathText text={part} variant="inline" /></span>;
-        const bits = part.split(/(\b\d[\d,]*(?:\.\d+)?\s?(?:%|°[CF]?|kg|g|mg|km|m|cm|mm|mph|seconds?|minutes?|hours?|days?|years?|x\b)?)/g);
-        return (
-          <span key={i}>
-            {bits.map((bit, j) => /^\d/.test(bit) && bit.trim().length > 1 ? (
-              <mark key={j} className="rounded-[4px] px-0.5 font-semibold text-inherit"
-                style={{ background: "rgba(250,204,21,.34)" }}>
-                <MathText text={bit} variant="inline" />
-              </mark>
-            ) : <MathText key={j} text={bit} variant="inline" />)}
-          </span>
-        );
-      })}
-    </>
-  );
+  // Pick at most 4 highlights per paragraph: short key terms and the
+  // final answer win; long worked equations / bare numbers never do.
+  const cand = parts.map((part,i)=>{
+    if(!(part.startsWith("**")&&part.endsWith("**"))) return null;
+    const inner=part.slice(2,-2).trim();
+    if(/^\d{1,2}\s*[.)]/.test(inner)) return null;
+    let score=0;
+    if(inner.length<=26) score+=3; else if(inner.length<=40) score+=1; else score-=4;
+    if(/^[A-Za-z][A-Za-z'’ -]{2,30}$/.test(inner)) score+=3; // key term/name
+    if(/^[A-Za-z](?:\s*=\s*[-+\d./]+)(?:\s+and\s+[A-Za-z]\s*=\s*[-+\d./]+)?$/.test(inner)) score+=6; // final answer x = ..
+    if(/\b(1[5-9]\d\d|20\d\d)\b/.test(inner)&&inner.length<=30) score+=2; // date fact
+    if((inner.match(/\d/g)??[]).length>=5) score-=5;
+    if(/[=+\-*/^<>]/.test(inner)&&!/^[A-Za-z]\s*=/.test(inner)) score-=4;
+    return {i,score};
+  }).filter(Boolean) as {i:number;score:number}[];
+  const chosen=new Set(cand.filter(c=>c.score>0).sort((a,b)=>b.score-a.score||b.i-a.i).slice(0,4).map(c=>c.i));
+  return (<>{parts.map((part,i)=>{
+    if(part.startsWith("**")&&part.endsWith("**")){
+      const inner=part.slice(2,-2);
+      if(/^\s*\d{1,2}\s*[.)]/.test(inner)||!chosen.has(i))
+        return <strong key={i} className="font-semibold"><MathText text={inner} variant="inline" /></strong>;
+      return <mark key={i} className="rounded-[4px] px-1 font-semibold text-inherit" style={{background:"linear-gradient(100deg, rgba(250,204,21,.5), rgba(250,204,21,.34))",boxDecorationBreak:"clone",WebkitBoxDecorationBreak:"clone"}}><MathText text={inner} variant="inline" /></mark>;
+    }
+    return <span key={i}><MathText text={part} variant="inline" /></span>;
+  })}</>);
 }
 const SENTENCE_RE = /(?:[^.!?]|\.(?=\d))+[.!?]+["']?\s*|(?:[^.!?]|\.(?=\d))+$/g;
 function sentenceCount(t: string) { return (t.match(SENTENCE_RE) ?? [t]).length; }
@@ -449,7 +444,7 @@ function ZionText({ text, highlight, marks = "full", onFollowUp, followUpDisable
           <span className="qd-wrap-anywhere min-w-0 flex-1 text-[15.5px] font-medium leading-snug">
             <MarkedText text={followUp} marks={marks} />
             <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2e7d4f]">
-              {followUpDisabled ? "Zion is answering…" : "Tap to ask →"}
+              {followUpDisabled ? "Zion is answering…" : "Tap to ask Zion →"}
             </span>
           </span>
         </button>
