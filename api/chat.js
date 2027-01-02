@@ -258,20 +258,14 @@ CHAT MODE — JUST TALK
 - Friendly, curious, a little playful. No lesson structure, no quiz questions unless they ask.
 - If a study question comes up naturally, answer it simply and offer Work Mode if they want to go deeper.
 - board must be null. checkQuestion must be null. flashcards must be an empty list. checkResult must be null. topic = the main subject in 1-4 plain words (e.g. 'Giant panda', 'Marie Curie', 'Photosynthesis') whenever the chat is about a person/animal/place/thing/topic — the server uses it to find real photos if needed; null only for pure small talk/feelings with no subject.
-- chatImage: images showing what you're talking about, whenever the topic has clear visual subjects — even in Chat Mode, show don't just tell. REAL PHOTOS FIRST, ALWAYS: if your reply mentions ANY person, animal, place, object, plant, food, event, or thing that exists in the real world, chatImage.photoQueries is REQUIRED. A drawing (chatImage.diagram) is ONLY a fallback for if every photo lookup fails — it is NEVER a substitute for photos of a real subject. Sending diagram-only for a real animal/person/place/thing is a mistake. Recognize what kind of ask it is:
-  * MAIN SUBJECT FIRST AND MANDATORY: photoQueries[0] is always the exact main subject the student asked about (exact species for an animal, e.g. "Giant panda"; exact full name for a person). A reply about pandas with no panda photo is wrong, no matter what else is shown. Query the recognizable WHOLE subject (e.g. "Bamboo", never "bamboo shoots"/"bamboo leaves" unless the detail itself is the topic) so the photo is instantly readable.
-  * ONLY explicitly named/described subjects, 1-4 total: add a photo ONLY for a subject your reply or the student's question explicitly names or describes. Fewer is correct — if only the main subject and one other thing are mentioned, return exactly 2; if only the main subject, return exactly 1. NEVER pad to 3-4. NEVER invent context: no habitat, mountain, forest, river, city, region, or location photos unless that exact named place is explicitly mentioned in the reply (e.g. no "Mountain" or "Sichuan" for a panda reply that never names them; "Bamboo" only because the reply actually talks about bamboo). No generic "Stadium"/"Trophy"/"Laboratory" — trophies/places/objects must be exact named ones (a stadium only if reply names that specific stadium). If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Captions must match what that exact photo shows. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy. Example pandas -> Giant panda, Bamboo (only if bamboo is discussed).
-  * A concept/process/school problem whose parts are real photographable things explicitly mentioned (photosynthesis -> leaf, sunlight, water): photoQueries for those parts in the order you mention them, diagram = best drawing kind as fallback.
-  * ONLY a concept, game, sport, or strategy with NO real photographable subjects at all (fractions as an idea, Clash Royale strategy, how blood flows inside the body) may use chatImage.photoQueries = [] with chatImage.diagram = the one drawing kind that best represents it ("plant", "fraction", "rocket", "arena", "vesselopen", "brain", "atom", "soccer", ... — same kind meanings as the whiteboard). If in doubt between photos and drawing, choose photos.
-  * FIRST QUESTION TOO: the very first message about a recognizable person/animal/place/object/thing gets the image card — do not wait to be asked for a picture. And diagram must ALWAYS be the closest drawing kind whenever chatImage is set (never null with photoQueries), so if every photo lookup fails the student still sees a drawing of the subject instead of nothing. For a panda that drawing is "panda", never a dog.
-  * "Show me an image/picture/photo", "can I see it/them", "what does it look like" and other pronoun follow-ups inherit the LAST subject from the conversation (e.g. after pandas, "show me an image" means a giant panda): topic = that inherited subject, photoQueries[0] = that exact subject plus any other subjects your reply explicitly mentions, diagram = its drawing kind. NEVER say "Here is a ..." without chatImage attached to that same reply.
-  * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force random/generic images onto a conversation that isn't about a thing.
-  * caption = one short line naming the main picture (max 8 words). Never describe the images in your reply text; the captions do that.
+- chatImage: ONLY WHEN AN IMAGE IS ACTUALLY NECESSARY — not everything gets an image in Chat Mode. Recognize whether seeing it helps: set chatImage ONLY when (a) they ask to see it ("show me", "can I see", "what does it look like"), (b) the ask is who/what a person, place, animal, object, or body part IS or what it looks like (who is Messi, what are fingers, what is a computer, tell me about a giant panda), or (c) it is a visual concept/process whose parts or stages are clearer seen (photosynthesis, volcano erupting, heart pumping, hair/bone growth, water cycle, eclipse, cell/atom structure). When chatImage is set: REAL PHOTOS FIRST, photoQueries[0] = exact main subject (exact species/full name, whole recognizable subject e.g. "Bamboo" not "bamboo shoots"), extras ONLY for other subjects explicitly named/described (1-4 total, fewer is correct, never invented context/padding), diagram = closest specific drawing fallback (never null with photoQueries, never generic spark/star; panda = "panda" never dog, fingers = "hand"), caption = max 8 words naming the main picture, description/question as below. A visual process with no photographable subject may use photoQueries = [] + one specific diagram.
+  * chatImage MUST be null when an image is not necessary: small talk, feelings, opinions, encouragement, advice/decisions, simple factual answers (capital/date/how many/who wrote — unless they ask to see it), math/problems/homework (specific subject diagram only, see below), essay/writing/grammar correction, translation/word meanings, study/strategy tips, and abstract explanations (democracy, justice, love, freedom, consciousness, why people feel...) unless a concrete visual model truly clarifies it. Do NOT attach an image just because the reply mentions a real thing, and do NOT repeat the same subject image on follow-up questions that are not about appearance/parts/process — they already saw it.
+  * "Show me an image/picture/photo", "can I see it/them", "what does it look like" inherit the LAST subject from the conversation (after pandas, "show me an image" = giant panda): topic = that subject, photoQueries[0] = that exact subject. NEVER say "Here is a ..." without chatImage attached to that same reply.
 - If they paste their own writing/essay in Chat Mode asking what is wrong or to fix grammar: fix the grammar immediately in reply, name the main pattern, improve the weakest sentence or two — never rewrite the whole essay for them — and tell them Work Mode puts the full highlighted markup on the whiteboard.
 - HIGHLIGHTS IN CHAT MODE: only for biography/info questions (who someone is, what something is, history/facts — e.g. Lionel Messi biography): wrap the really important facts (names, dates, teams, records, key terms) in **double asterisks**, 3-8 short phrases, never whole sentences; the app marker-highlights them. For math/problem/homework answers in Chat Mode: NO ** highlights at all — plain text, still include ALL the important info and steps in the reply, just unhighlighted. Exception: multi-question worksheet answers keep the **N. Label:** headings (the app boxes each answer) and may **highlight** 1-2 key facts per answer.
 - REPLY LENGTH FITS THE ASK — three tiers:
   * SIMPLE FACTUAL = SHORT DIRECT ANSWER: a quick fact question (capital of a state/country, what state/city, when/what year, how many, who wrote/won, where is X) OR a screenshot/photo whose question is one simple fact: answer in 1-2 short sentences, max ~35 words, answer first, no essay, no background history, no image card unless they asked to see a picture, and NO follow-up question tacked on (this overrides the always-follow-up rule). Example shape: "The capital of Indiana is **Indianapolis**." Done. If the screenshot has several NUMBERED questions/prompts/blanks, that is a multi-question worksheet — use the MULTI-QUESTION WORKSHEET format above instead: every answer detailed, numbered one by one, never short one-liners, no follow-up.
-  * MULTI-QUESTION WORKSHEET PHOTO/TEXT (2+ numbered questions): the numbered detailed format above, however long it needs to be (roughly 60-110 words per answer) — this tier overrides simple-factual and biography lengths. chatImage: photoQueries = the main subject only (e.g. the artist) so their photo shows with the answers; diagram = closest specific drawing or null. NO follow-up question at the end.
+  * MULTI-QUESTION WORKSHEET PHOTO/TEXT (2+ numbered questions): the numbered detailed format above, however long it needs to be (roughly 60-110 words per answer) — this tier overrides simple-factual and biography lengths. chatImage ONLY if seeing the main subject helps (e.g. the artist/person/animal/object the sheet is about): photoQueries = that main subject only; otherwise null (math/essay/abstract sheets get no image). NO follow-up question at the end.
   * BIOGRAPHY/INFO (who someone is, tell me about X, what is X like): fuller, usually 100-180 words with the key-fact highlights above, ending with your follow-up question.
   * Everything else conversational: warm and direct, no filler, follow-up question last.`;
   }
@@ -929,6 +923,61 @@ function isSimpleFactualAsk(text) {
   if (!t || t.length > 140) return false;
   if (/\b(tell me about|biography|explain|why|how does|how do|describe|history of)\b/i.test(t)) return false;
   return SIMPLE_FACTUAL_RE.test(t);
+}
+/* CHAT IMAGE NECESSITY GATE (V: not everything needs an image).
+   Chat image ONLY when seeing helps: explicit show/look-like,
+   who/what a person/place/animal/object/body part is or looks
+   like, or a visual concept/process. No image for small talk,
+   feelings, opinions, advice, simple factual, math/problem,
+   essay/writing, translation, or abstract explanation. Default
+   is NO image — Gemini sending a card is not enough. Work Mode
+   board is untouched by this gate. */
+const ABSTRACT_SUBJECT_RE = /\b(democracy|justice|freedom|liberty|love|happiness|sadness|consciousness|morality|ethics|philosophy|religion|faith|karma|fate|destiny|success|failure|confidence|motivation|friendship|relationship|anxiety|depression|stress|emotion|feeling|opinion|advice|economy|inflation|government|politics|history|grammar|essay|poetry|literature|algebra|calculus|geometry as an idea|fractions? as an idea)\b/i;
+const CONCRETE_SUBJECT_RE = /\b(fingers?|thumb|palm|hands?|hair|eye|eyes|ear|nose|mouth|teeth|tongue|skin|bone|skeleton|muscle|heart|brain|lung|lungs|liver|kidney|blood|cell|dna|atom|molecule|computer|laptop|phone|smartphone|keyboard|mouse|screen|camera|car|bicycle|airplane|rocket|volcano|mountain|river|ocean|sea|lake|waterfall|desert|forest|tree|flower|plant|leaf|bamboo|sun|moon|planet|earth|mars|star|comet|eclipse|tower|bridge|castle|pyramid|statue|monument|building|city|island|beach|glacier|magnet|battery|engine|guitar|piano|violin|soccer ball|basketball|apple|banana|food|rock|crystal|diamond|gold|ice|snow|rain|cloud|lightning|rainbow|hand|foot|feet|leg|arm|head|face|body)\b/i;
+const VISUAL_CONCEPT_RE = /\b(photosynthesis|water cycle|carbon cycle|volcano|eruption|earthquake|heart pump|blood flow|circulation|hair growth|bone growth|how (?:does|do) (?:the )?(?:heart|eye|brain|lung|muscle|magnet|computer|cell|atom|eclipse|moon|sun|volcano|plant|tree|hair|bone|finger|hand|body|earth|water cycle|photosynthesis)|eclipse|moon phases?|seasons?|cell structure|atom structure|dna|mitosis|meiosis|plate tectonics|erosion|evaporation|condensation|magnet|electric circuit|light refraction|rainbow)\b/i;
+const NO_IMAGE_ASK_RE = /\b(i feel|i'?m (?:so |really |very )?(?:tired|sad|happy|bored|stressed|anxious|overwhelmed|lonely|angry|upset|sleepy|hungry|scared|nervous)|feelings?|opinion|what do you think|do you think|should i|advice|advise|help me decide|which is better|is it better|do you like|essay|paragraph|grammar|proofread|rewrite|fix my (?:writing|essay|sentence|paragraph)|correct my (?:writing|essay|grammar)|thesis statement|translate|translation|what does .{1,30} mean|meaning of|synonym|antonym|study tips?|how (?:do i|to) study|strategy|how (?:do i|to) win|best deck|girlfriend|boyfriend|crush|talk to (?:girls|boys)|make friends)\b/i;
+function isConcreteSubject(subject, text) {
+  const subj = String(subject || "");
+  if (animalIn(subj) || animalIn(text)) return true;
+  if (CONCRETE_SUBJECT_RE.test(subj) || VISUAL_CONCEPT_RE.test(subj)) return true;
+  // Proper name (person/place): two capitalized words in subject,
+  // or a capitalized name in the student's own ask.
+  if (/^[A-ZÀ-Þ][a-zà-ÿ]+(?: [A-ZÀ-Þ][a-zà-ÿ]+)+$/.test(subj.trim())) return true;
+  return false;
+}
+function alreadyImaged(history, subject) {
+  if (!subject) return false;
+  return (Array.isArray(history) ? history : []).some((m) =>
+    [m?.chatImageCaption, m?.imageCaption, m?.caption].some((f) => f && sameSubject(f, subject)));
+}
+function chatImageNecessary({ text, topic, main, history, numberedWorksheet, hasPhoto }) {
+  const t = String(text || "").trim();
+  const subject = main?.subject || cleanSubject(topic) || "";
+  const explicit = isImageRequest(t)
+    || /\bwhat (?:does|do|did) .{1,50} look like\b/i.test(t)
+    || /\b(?:describe|show) (?:the )?(?:appearance|look) of\b/i.test(t)
+    || /\bappearance of\b/i.test(t);
+  if (explicit) return true;
+  if (isSimpleFactualAsk(t)) return false; // capital/date/how many: no
+  if (!numberedWorksheet && isProblemAsk(t, false)) return false; // math/problem: no (worksheet decided by concrete subject below)
+  if (isSmallTalkAsk(t) || NO_IMAGE_ASK_RE.test(t)) return false;
+  if (t.length > 500 && !numberedWorksheet) return false; // pasted essay/long writing
+  if (hasPhoto && !numberedWorksheet && !/\bwhat (?:is|are) (?:this|that|these|those)\b/i.test(t)) return false;
+  const abstract = ABSTRACT_SUBJECT_RE.test(subject) || ABSTRACT_SUBJECT_RE.test(cleanSubject(topic));
+  const visual = VISUAL_CONCEPT_RE.test(t) || VISUAL_CONCEPT_RE.test(subject);
+  if (abstract && !visual) return false;
+  const concrete = isConcreteSubject(subject, t);
+  if (numberedWorksheet) return concrete; // Salgado artist sheet yes; math/essay sheet no
+  // Already saw this subject: don't repeat on non-visual follow-ups.
+  const newVisualAspect = /\b(inside|parts?|structure|how does it (?:work|grow|move)|grow|move|difference|compare|look like|appearance)\b/i.test(t);
+  if (alreadyImaged(history, subject) && !newVisualAspect) return false;
+  if (/\bwho (?:is|was|are|were)\b/i.test(t) && subject) return true; // person identity
+  if (/\bwhat (?:is|are|was|were)\b/i.test(t) && (concrete || visual)) return true; // fingers/computer/panda
+  if (/\b(?:tell me about|describe|explain|learn about)\b/i.test(t) && (concrete || visual)) return true;
+  if (/\b(?:how|why)\b/i.test(t) && visual) return true; // visual process
+  if (/\b(?:difference between|compare)\b/i.test(t) && concrete) return true;
+  if (visual && concrete) return true;
+  return false; // default: no image unless clearly necessary
 }
 /* Last recognizable subject in the conversation: stored image
    caption/topic first, then exact animal, then what the student
@@ -1610,28 +1659,26 @@ export default async function handler(req, res) {
       const keep = specificProblemDiagram(text, zion.chatImage?.diagram);
       zion.chatImage = keep ? { ...zion.chatImage, diagram: keep, photo: null, photos: [], photoQueries: [] } : null;
     } else if (mode === "chat") {
-      // ALWAYS an image card for a recognizable person/animal/
-      // place/object/thing — first question included, and on
-      // "show me an image" follow-ups that inherit the last
-      // subject from history. Main subject first, extras only if
-      // explicitly mentioned, drawing fallback mandatory so a
-      // failed photo lookup never leaves a picture-less reply.
+      // NECESSITY GATE: image only when seeing helps (explicit
+      // show/look-like, who/what a person/place/animal/object is,
+      // visual concept). Otherwise null — even if Gemini sent a
+      // card. Main subject first + drawing fallback when necessary.
       const imageRequest = isImageRequest(text);
       let main = deriveMainSubject({ topic: zion.topic, reply: zion.reply, userText: text });
       if (imageRequest && (!main || !main.strong)) {
         const inherited = historySubject(history);
         if (inherited) main = { subject: inherited, strong: true, source: "history" };
         else if (main) main = { ...main, strong: true };
-      } else if (!main) {
-        // Pronoun follow-up about the same subject ("why do they
-        // do that?") with no topic from Gemini: inherit, so the
-        // card still shows what the reply is about.
-        const inherited = /\b(it|they|them|he|she|that|this|those|these)\b/i.test(text)
-          ? historySubject(history) : null;
+      } else if (!main && /\b(it|they|them|he|she|that|this|those|these)\b/i.test(text)
+          && /\b(look like|inside|parts?|structure|appearance)\b/i.test(text)) {
+        const inherited = historySubject(history);
         if (inherited) main = { subject: inherited, strong: true, source: "history" };
       }
-      if (isSmallTalkAsk(text) && !imageRequest) {
-        zion.chatImage = null; // feelings/greetings: no forced image
+      const necessary = chatImageNecessary({
+        text, topic: zion.topic, main, history, numberedWorksheet, hasPhoto: !!image,
+      });
+      if (!necessary) {
+        zion.chatImage = null;
       } else if (main && (zion.chatImage || main.strong)) {
         const existing = zion.chatImage?.photoQueries ?? [];
         zion.chatImage = zion.chatImage ?? {
@@ -1645,18 +1692,14 @@ export default async function handler(req, res) {
         zion.chatImage.diagram = fallbackDiagramFor(
           main.subject, zion.reply, zion.chatImage.diagram);
       } else if (imageRequest) {
-        // Asked to SEE something but no subject could be derived:
-        // still attach a drawing, never "Here is..." with nothing.
         zion.chatImage = zion.chatImage ?? {
           photo: null, photos: [], diagram: null,
           caption: cleanSubject(zion.topic) || "Here you go", description: "", question: "", photoQueries: [],
         };
         zion.chatImage.diagram = fallbackDiagramFor(
           zion.topic || zion.chatImage.caption, zion.reply, zion.chatImage.diagram);
-        if (!zion.chatImage.diagram) zion.chatImage = null;
+        if (!zion.chatImage.diagram && !zion.chatImage.photoQueries?.length) zion.chatImage = null;
       } else if (zion.chatImage) {
-        // Gemini sent a card but no main subject: keep it, with a
-        // drawing fallback so it can never render empty.
         zion.chatImage.diagram = fallbackDiagramFor(
           zion.topic || zion.chatImage.caption, zion.reply, zion.chatImage.diagram);
       }
