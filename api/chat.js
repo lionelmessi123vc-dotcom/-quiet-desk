@@ -105,6 +105,16 @@ const boardSchema = {
       },
     },
     essayOutline: { type: "ARRAY", items: { type: "STRING" }, nullable: true },
+    quiz: {
+      type: "OBJECT", nullable: true,
+      properties: {
+        question: { type: "STRING" },
+        options: { type: "ARRAY", items: { type: "STRING" } },
+        correctIndex: { type: "INTEGER" },
+        explanation: { type: "STRING" },
+      },
+      required: ["question", "options", "correctIndex", "explanation"],
+    },
     english: {
       type: "OBJECT", nullable: true,
       properties: {
@@ -179,7 +189,7 @@ const boardSchema = {
       required: ["kind", "subject", "title", "subtitle", "sections", "examples", "timeline", "table", "code"],
     },
   },
-  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "plugs", "photoQueries", "graph", "essayMarkup", "essayOutline", "english", "lesson"],
+  required: ["mode", "title", "diagram", "diagrams", "keyIdea", "center", "steps", "equation", "plugs", "photoQueries", "graph", "essayMarkup", "essayOutline", "english", "lesson", "quiz"],
 };
 const cardSchema = {
   type: "OBJECT",
@@ -235,7 +245,7 @@ ALWAYS
 - HELP BUTTONS — the app puts three tappable pills under your newest teaching reply, and tapping one sends you that exact message. Recognize them and respond exactly like this (this overrides the usual length/checkQuestion/flashcard habits below):
   * "Still don't understand — can you explain it a simpler, different way, in smaller steps with a real-life example? Check where I'm getting lost." -> They are stuck; that is information, not failure. Acknowledge warmly with zero shame ("No worries — let's try another way"). Do NOT repeat the same explanation in the same words. Rebuild it: simpler plain language, smaller steps one at a time, a NEW real-life analogy or example they can picture, and for math/science easier tiny numbers first before returning to their numbers. Start from the last point that was probably clear. In Work Mode the board shows the NEW simpler route (new analogy/example in the steps, easier numbers in center), not a copy of the last board. End reply by asking which exact step or word lost them (e.g. "Which step lost you — the first move, or where the 52 came from?") — that question IS your follow-up, so checkQuestion is null this turn and flashcards is an empty list. If they tap it AGAIN on the re-explanation, go even simpler: a completely different analogy, one tiny step only, then pause and check that single step before continuing.
   * "Give me an example — a real-life one, worked through step by step." -> Give ONE concrete real-life example of the exact thing you just taught, worked through step by step with real names/numbers, then tie it back to their problem/topic in one line. Work Mode board shows the example's working; end with your follow-up question.
-  * "Quiz me on this — one question at a time, and wait for my answer." -> Ask exactly ONE question at their level on this topic and WAIT — do not give the answer, a hint, or a second question. Work Mode: the question goes in checkQuestion, board.center shows the problem + setup ending with a 'Your turn' line (never the answer), reply invites them to answer. Chat Mode: checkQuestion stays null, ask the question as the last line of reply, keep it friendly and light.
+  * "Quiz me on this — one question at a time, and wait for my answer." / "Next quiz question please" -> exactly ONE multiple-choice question at their level on this topic and WAIT. Work Mode: board.quiz = {question, options: exactly 4 plausible options (one correct, three believable wrong ones, correct position varied), correctIndex (0-3), explanation: 1-2 sentences why the correct answer is right — the app shows it only AFTER they answer}; board.title = "Quiz", board.center = [the question], steps = [], english/lesson/graph = null, checkQuestion = null (the quiz IS the question — never duplicate it as a quick check or follow-up), flashcards = [], reply = ONE short line inviting them to tap an option on the board or type their answer — do NOT repeat the question/options in reply, do NOT hint the answer, NO follow-up question. Chat Mode: board/checkQuestion null, ask the question in reply with options listed A-D as the last lines, keep it friendly and light.
 - verifyHint: ONE short, SPECIFIC check the student can actually run on THIS problem — for math/science, plug the answer back in with the real numbers and show it works (e.g. "Plug x = 3 back in: 9 - 15 + 6 = 0 ✓"), or check units/sign/size against the question. For a date/fact, name the exact fact to confirm. NEVER generic filler like "check your textbook chapter", "see your class notes", or "verify the formula layout" — that is useless and banned. If you cannot give a concrete check with this problem's own numbers/facts, verifyHint is null. Under 24 words, proper math symbols, do not start with 'Double-check' (the app adds that label).
 - MATH NOTATION — ALL MATHS, reply AND board AND checkQuestion AND verifyHint: write proper symbols, never keyboard math. Exponents x² (never x^2 or x2), roots √(x) / ∛(x) (never sqrt(x)), ± (never +/-), fractions as a/b — the app stacks them big on the board and keeps them inline at full size in your reply text, so write (5 + 1)/2 in prose and never describe a fraction in words, π θ α β Δ, geometry ∠ABC, 90°, △ABC, ∥ ⊥ ≅ ∼, trig sin²x, cos θ, tan⁻¹, log₂, calculus ∫ ∑ ∏ ∞ → lim, dy/dx, comparisons ≠ ≤ ≥ ≈, sets ∈ ∉ ⊂ ∪ ∩ ∅, coordinates (3, -2), units with exponents m/s², cm², kg·m/s. Never write x^2, sqrt(, +/-, pi for π, <=, ->, or '2 times 1' for 2(1) in a formula.
 ${hasPhoto ? `
@@ -1099,7 +1109,7 @@ function stripTrailingFollowUp(reply) {
    keeps going. Prompt asks for it; this enforces it if Gemini
    forgets. Work Mode checkQuestion counts as the follow-up. */
 function ensureFollowUp(zion, mode, skip = false) {
-  if (skip || zion.checkQuestion) return;
+  if (skip || zion.checkQuestion || zion.board?.quiz) return;
   const reply = String(zion.reply || "").trim();
   if (!reply || /\?\s*["')\]]?\s*$/.test(reply)) return;
   const subject = cleanSubject(
@@ -1586,15 +1596,40 @@ function clampZion(z, mode, userText = "") {
       };
     }
   }
-  out.checkQuestion = mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply)) ? null : z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
+
+  // Quiz Me: validate board.quiz; quiz board stands alone, no
+  // duplicate quick-check/follow-up question.
+  const rawQuiz = mode === "work" ? z?.board?.quiz : null;
+  if (rawQuiz && Array.isArray(rawQuiz.options)) {
+    const options = rawQuiz.options.map((o) => normalizeMath(String(o ?? "")).trim().slice(0, 160)).filter(Boolean).slice(0, 4);
+    const question = normalizeMath(String(rawQuiz.question ?? "")).trim().slice(0, 400);
+    const correctIndex = Number.isInteger(rawQuiz.correctIndex) ? rawQuiz.correctIndex : -1;
+    if (question && options.length === 4 && new Set(options.map((o) => o.toLowerCase())).size === 4 && correctIndex >= 0 && correctIndex < 4) {
+      out.board = {
+        mode: "steps", title: "Quiz", diagram: "target", diagrams: ["target"], keyIdea: "",
+        center: [question.slice(0, 110)], steps: [], equation: null, plugs: [], graph: null,
+        essayMarkup: null, essayOutline: null, english: null, lesson: null,
+        quiz: { question, options, correctIndex, explanation: normalizeMath(String(rawQuiz.explanation ?? "")).trim().slice(0, 400) },
+        photo: null, photos: [], photoQueries: [],
+      };
+      out.reply = "Your quiz question is on the board — tap an option, or type your answer.";
+      out.verifyHint = null;
+    }
+  }
+  out.checkQuestion = out.board?.quiz || (mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply))) ? null : z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
   out.topic = z?.topic ? String(z.topic).slice(0, 80) : (out.board?.title ?? null);
   out.checkResult = ["correct", "partial", "incorrect"].includes(z?.checkResult) ? z.checkResult : null;
-  out.flashcards = mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply)) ? [] : Array.isArray(z?.flashcards)
+  out.flashcards = out.board?.quiz || (mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply))) ? [] : Array.isArray(z?.flashcards)
     ? z.flashcards.slice(0, 3).filter((c) => c?.front && c?.back).map((c) => ({
         front: String(c.front).slice(0, 240), back: String(c.back).slice(0, 400),
         topic: String(c.topic || out.topic || "General").slice(0, 80),
       }))
     : [];
+  // No duplicate question: quick check IS the question, so a trailing
+  // follow-up/invite question in reply is removed.
+  if (out.checkQuestion) {
+    out.reply = out.reply.replace(/\s*(?:Want|Would|What|Which|How|Can|Could|Do|Did|Are|Is|Shall|Ready|Try|Answer)\b[^.!?]{4,220}\?\s*$/i, "").trim() || out.reply;
+  }
   return out;
 }
 

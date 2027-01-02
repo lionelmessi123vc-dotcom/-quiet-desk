@@ -90,7 +90,11 @@ export type BoardLesson = {
   table: { title: string; headers: string[]; rows: string[][] } | null;
   code: { language: string; text: string; note: string } | null;
 };
+/* Quiz Me multiple choice on the board: clickable A-D options,
+   answer checked on the SAME board (no new board for the answer). */
+export type BoardQuiz = { question: string; options: string[]; correctIndex: number; explanation: string };
 export type Board = {
+  quiz?: BoardQuiz | null;
   mode?: "steps" | "portrait";
   plugs?: BoardPlug[] | null;
   graph?: BoardGraph | null;

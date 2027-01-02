@@ -8,7 +8,7 @@ import {
   getAccountState, initAccounts, onAccountChange, signIn, signOut, signUp, type AccountState,
 } from "./supabase";
 import { Landscape } from "./landscape";
-import { Whiteboard, EmptyBoard, SketchingBoard, ChatDrawing, MathText, type Board } from "./whiteboard";
+import { Whiteboard, EmptyBoard, SketchingBoard, ChatDrawing, MathText, type Board, type QuizAnswerState } from "./whiteboard";
 
 type Mode = "work" | "chat";
 type Msg = ApiResponse<typeof api, "getConversation">["messages"][number];
@@ -411,11 +411,15 @@ function ZionParagraph({ text, highlight, marks }: { text: string; highlight: nu
   );
 }
 
-function ZionText({ text, highlight, marks = "full", onFollowUp, followUpDisabled }: {
+function ZionText({ text, highlight, marks = "full", onFollowUp, followUpDisabled, suppressFollowUp }: {
   text: string; highlight: number; marks?: MarkMode;
-  onFollowUp?: (question: string) => void; followUpDisabled?: boolean;
+  onFollowUp?: (question: string) => void; followUpDisabled?: boolean; suppressFollowUp?: boolean;
 }) {
-  const { intro, sections, followUp } = splitZionReply(text);
+  const split = splitZionReply(text);
+  const { intro, sections } = split;
+  // Duplicate guard: a quick-check / quiz question IS the question —
+  // never also show a follow-up box asking the same thing.
+  const followUp = suppressFollowUp ? "" : split.followUp;
   let offset = 0;
   const block = (t: string, key: string) => {
     const start = offset;
@@ -1684,6 +1688,17 @@ export function App() {
     | { kind: "empty"; convId: number | null }
     | { kind: "derive"; convId: number | null };
   const [boardView, setBoardView] = useState<BoardView>({ kind: "empty", convId: null });
+  // Quiz answers live ON the quiz board itself (keyed by message id),
+  // persisted locally: answering never sends a message or new board.
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, QuizAnswerState>>(() => {
+    try { return JSON.parse(window.localStorage.getItem("qd-quiz-answers-v1") ?? "{}"); } catch { return {}; }
+  });
+  const saveQuizAnswer = (key: string, state: QuizAnswerState) =>
+    setQuizAnswers((prev) => {
+      const next = { ...prev, [key]: state };
+      try { window.localStorage.setItem("qd-quiz-answers-v1", JSON.stringify(next)); } catch { /* keep session */ }
+      return next;
+    });
   const [now, setNow] = useState(new Date());
   const scrollRef = useRef<HTMLDivElement>(null);
   // Bumped when a send starts and when New chat is tapped, so a reply that
@@ -1903,6 +1918,19 @@ export function App() {
   };
 
   const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean; skipWorkPrompt?: boolean }) => {
+    // Typed quiz answer (letter / exact option) while a quiz board is
+    // waiting: check it ON that board — no message, no new board.
+    if (m === "work" && activeQuiz && !opts?.keepDraft && !attachment) {
+      const t = text.trim();
+      const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9.\-/= ]/g, " ").replace(/\s+/g, " ").trim();
+      const isLetter = /^[a-dA-D][.)]?$/.test(t);
+      const isOption = activeQuiz.quiz.options.some((o) => norm(o) === norm(t));
+      if (isLetter || isOption) {
+        answerQuiz(activeQuiz.msg.id, activeQuiz.quiz, null, t);
+        setComposer("", m);
+        return;
+      }
+    }
     // Chat Mode problem detection — BEFORE solving. Math/science/
     // calculus/geometry/physics/chemistry problems (typed or photo)
     // belong in Work Mode: popup steers there strongly, Solve here
@@ -1962,6 +1990,38 @@ export function App() {
       image: photo ? { dataBase64: photo.dataBase64, mimeType: photo.mimeType, filename: photo.filename } : null,
       epoch: sendEpochRef.current,
     });
+  };
+
+
+  // Latest unanswered quiz board in this conversation, if any.
+  const activeQuiz = (() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const m = messages[i]!;
+      if (m.role === "zion" && m.board?.quiz) {
+        return quizAnswers[String(m.id)] ? null : { msg: m, quiz: m.board.quiz };
+      }
+      if (m.role === "zion") return null;
+    }
+    return null;
+  })();
+  const answerQuiz = (msgId: number, quiz: NonNullable<Board["quiz"]>, selected: number | null, typed: string) => {
+    if (quizAnswers[String(msgId)]) return;
+    let picked = selected;
+    if (picked == null && typed) {
+      const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9.\-/= ]/g, " ").replace(/\s+/g, " ").trim();
+      const t = norm(typed);
+      const letter = typed.trim().match(/^[a-dA-D](?:[.)\s]|$)/);
+      if (letter) picked = "abcd".indexOf(typed.trim()[0]!.toLowerCase());
+      else {
+        const idx = quiz.options.findIndex((o) => { const n = norm(o); return n === t || (t.length >= 2 && (n.includes(t) || t.includes(n))); });
+        picked = idx >= 0 ? idx : -1;
+      }
+    }
+    saveQuizAnswer(String(msgId), { selected: picked, typed, correct: picked === quiz.correctIndex });
+  };
+  const continueQuiz = () => {
+    if (send.isPending || photoBusy || conversationId == null) return;
+    doSend("Next quiz question please — one multiple-choice question on this topic, options on the board, and wait for my answer.", mode, conversationId, { keepDraft: true });
   };
 
   // "Still don't understand?" row under Zion's newest teaching reply.
@@ -2331,7 +2391,11 @@ export function App() {
                       <p className="qd-scene-text px-2 pb-1.5 text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--ink-on-scene)]">
                         Board {i + 1}{b.question ? <span className="qd-wrap-anywhere normal-case tracking-normal"> · {b.question.slice(0, 70)}</span> : null}
                       </p>
-                      <Whiteboard board={b.board} boardKey={b.key} />
+                      <Whiteboard board={b.board} boardKey={b.key}
+                        quizState={quizAnswers[String(b.key)] ?? null}
+                        onQuizAnswer={b.board.quiz ? (sel, typed) => answerQuiz(b.key, b.board.quiz!, sel, typed) : undefined}
+                        onQuizContinue={b.board.quiz && b.key === boardHistory[boardHistory.length - 1]?.key ? continueQuiz : undefined}
+                        quizBusy={send.isPending || !!pendingText} />
                     </div>
                   ))}
                   {pendingText && (
@@ -2739,7 +2803,7 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
       {showZion && <ZionAvatar size={36} />}
       <div className="min-w-0 max-w-[92%] sm:max-w-[90%]">
         <div className="glass-lite qd-wrap-anywhere max-w-full overflow-hidden rounded-[22px] rounded-bl-md px-4 py-3 text-[16px] leading-relaxed text-[var(--text)] sm:text-[17px]">
-          <ZionText text={msg.text} highlight={highlight} onFollowUp={onFollowUp} followUpDisabled={followUpDisabled} marks={mode === "work" ? "full" : (/^\s*\*{0,2}\s*1\s*[.)]\s/m.test(msg.text) && /^\s*\*{0,2}\s*2\s*[.)]\s/m.test(msg.text) ? "info" : problemAsk ? "none" : "info")} />
+          <ZionText text={msg.text} highlight={highlight} onFollowUp={onFollowUp} followUpDisabled={followUpDisabled} suppressFollowUp={!!msg.checkQuestion || !!msg.board?.quiz} marks={mode === "work" ? "full" : (/^\s*\*{0,2}\s*1\s*[.)]\s/m.test(msg.text) && /^\s*\*{0,2}\s*2\s*[.)]\s/m.test(msg.text) ? "info" : problemAsk ? "none" : "info")} />
           {msg.chatImage && mode === "chat" && <ChatImageCard image={msg.chatImage} problem={problemAsk} />}
           {msg.verifyHint && (
             <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[rgba(227,185,78,.2)] px-3.5 py-2.5 text-[13.5px] leading-snug text-[var(--text)]">
@@ -2747,7 +2811,7 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
               <span><strong className="font-semibold">Double-check:</strong> <MathText text={msg.verifyHint} variant="inline" /></span>
             </p>
           )}
-          {msg.checkQuestion && (
+          {msg.checkQuestion && !msg.board?.quiz && (
             <button
               type="button"
               onClick={onAnswerCheck}

@@ -2545,7 +2545,80 @@ function BoardFrame({ children, label }: { children: ReactNode; label?: string }
 }
 
 
-export function Whiteboard({ board, boardKey }: { board: Board; boardKey: number }) {
+
+export type QuizAnswerState = { selected: number | null; typed: string; correct: boolean } | null;
+function QuizBoard({ board, state, onAnswer, onContinue, busy }: {
+  board: Board; state?: QuizAnswerState;
+  onAnswer?: (selected: number | null, typed: string) => void;
+  onContinue?: () => void; busy?: boolean;
+}) {
+  const quiz = board.quiz!;
+  const [typed, setTyped] = useState("");
+  const answered = !!state;
+  return (
+    <div className="relative mx-auto flex w-full min-w-0 max-w-full flex-col items-stretch px-1 pb-3 pt-2">
+      <h3 className="qd-board-pop text-center leading-tight" style={{ color: INK, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: "clamp(1.7rem, 8cqw, 2.6rem)" }}>
+        Quiz time
+        <span aria-hidden="true" className="mx-auto mt-1 block h-[4px] w-2/5 rounded-full" style={{ background: AMBER }} />
+      </h3>
+      <p className="qd-board-pop mx-auto mt-2 max-w-full text-center font-semibold leading-snug" style={{ color: INK, fontSize: "clamp(1.05rem, 4.8cqw, 1.45rem)", overflowWrap: "anywhere" }}>
+        <MathText text={quiz.question} variant="inline" />
+      </p>
+      <div className="mx-auto mt-4 grid w-full max-w-[620px] gap-2.5" role="group" aria-label="Quiz options">
+        {quiz.options.map((opt, i) => {
+          const isCorrect = i === quiz.correctIndex;
+          const isPicked = state?.selected === i;
+          const bg = answered && isCorrect ? "rgba(46,125,79,.18)" : answered && isPicked ? "rgba(192,57,43,.16)" : "rgba(255,255,255,.65)";
+          const border = answered && isCorrect ? GREEN : answered && isPicked ? RED : "#b9c6bb";
+          return (
+            <button key={i} type="button" disabled={answered || busy || !onAnswer}
+              onClick={() => onAnswer?.(i, "")}
+              aria-label={`Option ${"ABCD"[i]}: ${opt}`}
+              className="flex min-h-[52px] w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition enabled:hover:-translate-y-px enabled:active:scale-[.99] disabled:cursor-default"
+              style={{ background: bg, border: `2.5px solid ${border}`, color: INK, boxShadow: "0 4px 14px rgba(30,42,58,.10)" }}>
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-white"
+                style={{ background: answered && isCorrect ? GREEN : answered && isPicked ? RED : BLUE }}>
+                {answered && isCorrect ? "✓" : answered && isPicked ? "✗" : "ABCD"[i]}
+              </span>
+              <span className="min-w-0 flex-1 text-[16px] font-medium leading-snug" style={{ overflowWrap: "anywhere" }}>
+                <MathText text={opt} variant="inline" />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {!answered && (
+        <form className="mx-auto mt-3 flex w-full max-w-[620px] gap-2" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) onAnswer?.(null, typed.trim()); }}>
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={busy}
+            placeholder="…or type your answer (A, B, C, D, or the answer)"
+            aria-label="Type your quiz answer"
+            className="min-h-[48px] min-w-0 flex-1 rounded-full px-4 text-[15px] outline-none"
+            style={{ background: "rgba(255,255,255,.75)", border: "2px solid #b9c6bb", color: INK }} />
+          <button type="submit" disabled={busy || !typed.trim()}
+            className="min-h-[48px] shrink-0 rounded-full px-5 text-[15px] font-bold text-white transition active:scale-[.97] disabled:opacity-50"
+            style={{ background: GREEN }}>Check</button>
+        </form>
+      )}
+      {answered && (
+        <div role="status" className="qd-board-pop mx-auto mt-4 w-full max-w-[620px] rounded-2xl px-4 py-3 text-center"
+          style={{ background: state.correct ? "rgba(46,125,79,.14)" : "rgba(192,57,43,.10)", border: `2px solid ${state.correct ? GREEN : RED}`, color: INK }}>
+          <p className="text-[17px] font-bold">{state.correct ? "✓ Correct — nice work!" : `✗ Not quite — the answer is ${"ABCD"[quiz.correctIndex]}.`}</p>
+          {quiz.explanation && <p className="mt-1 text-[15px] leading-snug" style={{ overflowWrap: "anywhere" }}><MathText text={quiz.explanation} variant="inline" /></p>}
+          {onContinue && (
+            <button type="button" disabled={busy} onClick={onContinue}
+              className="mt-3 min-h-[48px] rounded-full px-6 text-[15px] font-bold text-white transition hover:-translate-y-px active:scale-[.97] disabled:opacity-50"
+              style={{ background: GREEN, boxShadow: "0 6px 18px rgba(46,125,79,.35)" }}>
+              {busy ? "Zion is writing…" : "Next question →"}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Whiteboard({ board, boardKey, quizState, onQuizAnswer, onQuizContinue, quizBusy }: { board: Board; boardKey: number; quizState?: QuizAnswerState; onQuizAnswer?: (selected: number | null, typed: string) => void; onQuizContinue?: () => void; quizBusy?: boolean }) {
+  if (board.quiz?.options?.length >= 2) return (<BoardFrame><div key={boardKey} className="relative"><QuizBoard board={board} state={quizState} onAnswer={onQuizAnswer} onContinue={onQuizContinue} busy={quizBusy} /></div></BoardFrame>);
   const lines = centerLines(board);
   // Portrait = how it looks. Older boards without mode infer it only
   // when the main drawing is an appearance kind.
