@@ -326,10 +326,14 @@ function ListenButton({ text, onSentence }: { text: string; onSentence: (i: numb
   );
 }
 
-/* Really important info gets a yellow marker highlight: Zion wraps
-   key terms/answers in **...**; bare numbers with units also light up
-   so older replies benefit too. */
-function MarkedText({ text }: { text: string }) {
+/* Highlight rule (V): Work Mode = full marker highlights (key terms,
+   answers, bare numbers/units). Chat Mode = highlights ONLY for
+   biography/info questions (key facts Zion wrapped in **...**, no
+   auto number highlighting); Chat math/problem answers get NO
+   highlighting at all. */
+type MarkMode = "full" | "info" | "none";
+function MarkedText({ text, marks = "full" }: { text: string; marks?: MarkMode }) {
+  if (marks === "none") return <MathText text={text.replace(/\*\*([^*]+)\*\*/g, "$1")} variant="inline" />;
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return (
     <>
@@ -342,6 +346,7 @@ function MarkedText({ text }: { text: string }) {
             </mark>
           );
         }
+        if (marks === "info") return <span key={i}><MathText text={part} variant="inline" /></span>;
         const bits = part.split(/(\b\d[\d,]*(?:\.\d+)?\s?(?:%|°[CF]?|kg|g|mg|km|m|cm|mm|mph|seconds?|minutes?|hours?|days?|years?|x\b)?)/g);
         return (
           <span key={i}>
@@ -357,7 +362,7 @@ function MarkedText({ text }: { text: string }) {
     </>
   );
 }
-function ZionText({ text, highlight }: { text: string; highlight: number }) {
+function ZionText({ text, highlight, marks = "full" }: { text: string; highlight: number; marks?: MarkMode }) {
   const sentences = text.match(/(?:[^.!?]|\.(?=\d))+[.!?]+["']?\s*|(?:[^.!?]|\.(?=\d))+$/g) ?? [text];
   return (
     <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
@@ -367,7 +372,7 @@ function ZionText({ text, highlight }: { text: string; highlight: number }) {
           className="rounded px-0.5 transition-colors duration-300"
           style={i === highlight ? { background: "rgba(227,185,78,.4)" } : undefined}
         >
-          <MarkedText text={s} />
+          <MarkedText text={s} marks={marks} />
         </span>
       ))}
     </p>
@@ -2132,8 +2137,8 @@ export function App() {
                       </p>
                     </div>
                   )}
-                  {messages.map((m) => (
-                    <MessageBubble key={m.id} msg={m} showZion={settings.showZion} onOpenCards={() => setView("cards")}
+                  {messages.map((m, idx) => (
+                    <MessageBubble key={m.id} msg={m} mode={mode} prevUserText={[...messages.slice(0, idx)].reverse().find((x) => x.role === "user")?.text ?? ""} showZion={settings.showZion} onOpenCards={() => setView("cards")}
                       onHelp={m.id === latestZionId && !pendingText && !send.isPending ? askForHelp : undefined} />
                   ))}
                   {pendingText && (
@@ -2571,7 +2576,7 @@ function ChatImageCard({ image }: { image: NonNullable<Msg["chatImage"]> }) {
   );
 }
 
-const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, onHelp }: { msg: Msg; showZion: boolean; onOpenCards: () => void; onHelp?: (kind: HelpKind) => void }) {
+const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, onHelp, mode = "work", prevUserText = "" }: { msg: Msg; showZion: boolean; onOpenCards: () => void; onHelp?: (kind: HelpKind) => void; mode?: Mode; prevUserText?: string }) {
   const [highlight, setHighlight] = useState(-1);
   if (msg.role === "user") {
     return (
@@ -2590,7 +2595,7 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
       {showZion && <ZionAvatar size={36} />}
       <div className="min-w-0 max-w-[88%]">
         <div className="glass-lite rounded-[22px] rounded-bl-md px-4 py-3 text-[var(--text)]">
-          <ZionText text={msg.text} highlight={highlight} />
+          <ZionText text={msg.text} highlight={highlight} marks={mode === "work" ? "full" : (/\b(solve|calculate|homework|worksheet|equation|derivative|integral|graph|factor|simplify|prove|conjugate|balance|essay|grammar)\b/i.test(prevUserText) || /\d\s*[-+*/=x×÷]\s*\d/.test(prevUserText) || /[a-z]\s*=\s*[-\d(]/i.test(prevUserText) || !!msg.verifyHint ? "none" : "info")} />
           {msg.chatImage && <ChatImageCard image={msg.chatImage} />}
           {msg.verifyHint && (
             <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[rgba(227,185,78,.2)] px-3.5 py-2.5 text-[13.5px] leading-snug text-[var(--text)]">

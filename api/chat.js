@@ -261,6 +261,7 @@ CHAT MODE — JUST TALK
   * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force random/generic images onto a conversation that isn't about a thing.
   * caption = one short line naming the main picture (max 8 words). Never describe the images in your reply text; the captions do that.
 - If they paste their own writing/essay in Chat Mode asking what is wrong or to fix grammar: fix the grammar immediately in reply, name the main pattern, improve the weakest sentence or two — never rewrite the whole essay for them — and tell them Work Mode puts the full highlighted markup on the whiteboard.
+- HIGHLIGHTS IN CHAT MODE: only for biography/info questions (who someone is, what something is, history/facts — e.g. Lionel Messi biography): wrap the really important facts (names, dates, teams, records, key terms) in **double asterisks**, 3-8 short phrases, never whole sentences; the app marker-highlights them. For math/problem/homework answers in Chat Mode: NO ** highlights at all — plain text, still include ALL the important info and steps in the reply, just unhighlighted.
 - Keep reply conversational and short: usually 100-180 words, full but warm, direct, no filler. End with your follow-up question as the last sentence, every time.`;
   }
   return `${base}
