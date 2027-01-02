@@ -1563,11 +1563,35 @@ const tickFmt = (n: number) => {
 
 function GraphPlot({ graph }: { graph: BoardGraphView }) {
   const clipId = useId().replace(/[^A-Za-z0-9]/g, "");
-  const W = 800, H = 540;
-  const L = 72, R = 40, T = 36, B = 60;
+  // Square viewport (whole graph square fits inside board, V) with a
+  // smart window: a far y-intercept (0,60) must not squash the parabola.
+  // Core = vertex/roots/start points; outlier intercepts stay in header
+  // text, off the plot. Equal x/y spans keep the square honest.
+  const W = 640, H = 640;
+  const L = 64, R = 44, T = 40, B = 56;
   const pw = W - L - R, ph = H - T - B;
-  const { xMin, xMax, yMin, yMax } = graph;
-  if (!(xMax > xMin) || !(yMax > yMin)) return null;
+  if (!(graph.xMax > graph.xMin) || !(graph.yMax > graph.yMin)) return null;
+  const allPts = (graph.points ?? []).filter((q) => Number.isFinite(q?.x) && Number.isFinite(q?.y));
+  const core = allPts.filter((q) => !/y-intercept/i.test(q.label || ""));
+  const focus = core.length >= 2 ? core : allPts;
+  let xMin = graph.xMin, xMax = graph.xMax, yMin = graph.yMin, yMax = graph.yMax;
+  if (focus.length) {
+    const fx = focus.map((q) => q.x), fy = focus.map((q) => q.y);
+    const cx = (Math.min(...fx) + Math.max(...fx)) / 2;
+    const cy = (Math.min(...fy) + Math.max(...fy)) / 2;
+    let span = Math.max(Math.max(...fx) - Math.min(...fx), Math.max(...fy) - Math.min(...fy), 6) * 1.9;
+    // Quadratic/abs: show arms rising either side of vertex.
+    if (graph.type === "quadratic" || graph.type === "abs") span = Math.max(span, 10);
+    const givenSpan = Math.max(graph.xMax - graph.xMin, graph.yMax - graph.yMin);
+    if (givenSpan > span * 1.6 || graph.type === "quadratic" || graph.type === "abs") {
+      xMin = cx - span / 2; xMax = cx + span / 2;
+      // Vertex near lower third for upward parabola, upper for downward.
+      const up = graph.a >= 0;
+      yMin = cy - span * (up ? 0.32 : 0.68); yMax = cy + span * (up ? 0.68 : 0.32);
+      if (focus.some((q) => q.y < yMin)) yMin = Math.min(...fy) - span * 0.15;
+      if (focus.some((q) => q.y > yMax)) yMax = Math.max(...fy) + span * 0.15;
+    }
+  }
   const px = (x: number) => L + ((x - xMin) / (xMax - xMin)) * pw;
   const py = (y: number) => T + (1 - (y - yMin) / (yMax - yMin)) * ph;
   const xStep = niceStep(xMax - xMin), yStep = niceStep(yMax - yMin);
@@ -1606,7 +1630,7 @@ function GraphPlot({ graph }: { graph: BoardGraphView }) {
   const asymptoteY = ["reciprocal", "exp"].includes(graph.type) && graph.k > yMin && graph.k < yMax ? graph.k : null;
   const summary = `Plotted graph of ${graph.type} function, x from ${tickFmt(xMin)} to ${tickFmt(xMax)}, y from ${tickFmt(yMin)} to ${tickFmt(yMax)}${points.length ? `. Labeled points: ${points.map(labelFor).join("; ")}` : ""}`;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-[820px]" role="img" aria-label={summary}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto aspect-square w-full max-w-[min(92%,560px)]" role="img" aria-label={summary}>
       <defs>
         <clipPath id={clipId}><rect x={L} y={T} width={pw} height={ph} /></clipPath>
       </defs>
@@ -1674,13 +1698,23 @@ function GraphPlot({ graph }: { graph: BoardGraphView }) {
         ))}
       </g>
       {/* labeled key points */}
-      {points.map((p, i) => {
+      {(() => { const placed: {x:number;y:number;w:number}[] = []; return points.map((p, i) => {
         const X = px(p.x), Y = py(p.y);
-        const label = labelFor(p);
+        const label = labelFor(p).replace(/y,ertex|y_vertex|yvertex/gi, "vertex");
         const isVertex = /vertex|start|max|min/i.test(label);
-        const anchor = X > L + pw * 0.78 ? "end" : X < L + pw * 0.2 ? "start" : "middle";
-        const lx = anchor === "end" ? X - 14 : anchor === "start" ? X + 14 : X;
-        const ly = isVertex || Y > T + ph * 0.72 ? Y + 38 : Y - 20;
+        const anchor = X > L + pw * 0.72 ? "end" : X < L + pw * 0.28 ? "start" : "middle";
+        const wEst = label.length * 13;
+        let lx = anchor === "end" ? X - 14 : anchor === "start" ? X + 14 : X;
+        lx = Math.max(L + (anchor === "middle" ? wEst/2 : 4), Math.min(L + pw - (anchor === "middle" ? wEst/2 : 4), lx));
+        let ly = isVertex ? Y + 40 : Y - 20;
+        // stagger down/up until no overlap with earlier labels
+        for (let tries = 0; tries < 6; tries++) {
+          const hit = placed.some((q) => Math.abs(q.y - ly) < 30 && Math.abs(q.x - lx) < (q.w + wEst) / 2 + 8);
+          if (!hit) break;
+          ly += ly < Y ? -32 : 32;
+        }
+        ly = Math.max(T + 26, Math.min(T + ph - 6, ly));
+        placed.push({ x: lx, y: ly, w: wEst });
         return (
           <g key={`${p.x},${p.y},${i}`} className="qd-board-pop" style={vars(1.15 + i * 0.28)}>
             <circle cx={X} cy={Y} r="11" fill="#ffffff" opacity="0.9" />
@@ -1692,7 +1726,7 @@ function GraphPlot({ graph }: { graph: BoardGraphView }) {
             </text>
           </g>
         );
-      })}
+      }); })()}
     </svg>
   );
 }
@@ -1704,7 +1738,7 @@ function GraphHeader({ lines }: { lines: string[] }) {
   return (
     <div className="relative mx-auto flex w-full max-w-[760px] flex-col items-center px-2 pt-2 text-center"
       role="img" aria-label={`Graph key lines: ${lines.join("; ")}`}>
-      {lines.slice(0, 4).map((line, i) => (
+      {lines.slice(0, 4).map((rawLine, i) => { const line = rawLine.replace(/y,ertex|y_vertex|yvertex/gi, "vertex"); return (
         <div key={i} className="qd-board-item max-w-full leading-[1.2]"
           style={{
             fontFamily: "Caveat, cursive", fontWeight: 700,
@@ -1714,7 +1748,7 @@ function GraphHeader({ lines }: { lines: string[] }) {
           }}>
           <MathText text={line} />
         </div>
-      ))}
+      ); })}
     </div>
   );
 }

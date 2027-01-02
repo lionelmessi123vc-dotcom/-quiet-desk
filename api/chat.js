@@ -823,6 +823,7 @@ function ensureFollowUp(zion, mode) {
 /* Proper math symbols even if Gemini slips into keyboard math, and
    generic textbook verifyHints are dropped (useless filler). */
 function normalizeMath(t) {
+  t = String(t ?? "").replace(/y,ertex|y_vertex|yvertex/gi, "vertex");
   return String(t ?? "")
     .replace(/\+\/-/g, "±").replace(/-\//g, "∓")
     .replace(/\bsqrt\s*\(/gi, "√(").replace(/\bcbrt\s*\(/gi, "∛(")
@@ -927,7 +928,7 @@ function clampGraph(raw) {
   if (!(g.xMax > g.xMin)) { g.xMin = -5; g.xMax = 5; }
   if (!(g.yMax > g.yMin)) { g.yMin = -5; g.yMax = 5; }
   // Window must contain every labeled point, with margin.
-  for (const p of g.points) {
+  for (const p of g.points.filter((q) => !/y-intercept/i.test(q.label || ""))) {
     const mx = Math.max(0.6, (g.xMax - g.xMin) * 0.08);
     const my = Math.max(0.6, (g.yMax - g.yMin) * 0.08);
     if (p.x <= g.xMin) g.xMin = p.x - mx;
