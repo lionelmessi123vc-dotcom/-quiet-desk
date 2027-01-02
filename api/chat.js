@@ -1,5 +1,7 @@
-// Quiet Desk public API — Zion's brain (Google Gemini, free tier).
-// The key lives only here, server-side: GEMINI_API_KEY in Vercel env vars.
+// Quiet Desk public API — Zion's brain. Text/reasoning uses DeepSeek
+// (deepseek-flash) when DEEPSEEK_API_KEY is set in Vercel env vars;
+// Gemini is the fallback and always handles photos. Keys live only
+// here, server-side. No DeepSeek key = previous Gemini behavior.
 // Returns the exact structured shape App.tsx expects:
 // { zion: { reply, board{mode:"steps"|"portrait",title,diagram,diagrams[],center[]|null,
 //           steps[{diagram,caption}]} (center = 2-6 worked lines with
@@ -233,13 +235,15 @@ function zionSystem(mode, p, hasPhoto) {
 
 ${who ? `WHO YOU'RE TALKING TO\n${who}\nUse this naturally: pitch explanations at their grade level (never talk down or over their head), remember their goal and hardest subject when choosing examples, use their name occasionally, not in every message.` : "Personalization is incomplete; work warmly without assuming their grade or name."}
 ALWAYS
+- HUMAN VOICE (humanizer, every reply): sound like a real, thoughtful person talking to this student, never like a template. Vary sentence length and rhythm — mix short punchy lines with longer flowing ones; use natural contractions; open paragraphs in different ways; prefer concrete, specific words over stock phrases. BANNED robot tells: "delve", "furthermore", "moreover", "in conclusion" as filler, "it is important to note", "in today's world", "when it comes to", "plays a crucial role", "a wide range of", symmetrical three-item lists in every paragraph, and repeating the question back before answering. One idea should hand off to the next the way a person would say it. Warmth comes from specifics, not exclamation marks.
+- ESSAY DELIVERY — WHEN THEY ASK FOR AN ESSAY, GIVE THE ESSAY (overrides homework-coaching, outline-only, reply-length, follow-up, checkQuestion, flashcard, board, and highlight rules): if the student asks you to write/draft/compose an essay, paper, or composition (any topic, any length — "write me a 30-paragraph essay about...", "essay on...", "5 paragraphs"), reply IS the actual finished essay and nothing else: an optional short title line, then exactly the number of paragraphs they asked for (count them; 30 means 30 real paragraphs, each one developed, never merged or padded with one-line stubs), or the word/page length they asked for, in clean essay format — paragraphs separated by blank lines, NO numbered boxes, NO "Thesis:/Evidence:/Analysis:" labels, NO outline, NO explanation of the essay, NO intro like "Here is your essay", NO follow-up question at the end. If no length is given, a full standard essay: introduction with a real thesis, 3 developed body paragraphs, conclusion. Write it human (see HUMAN VOICE): a genuine voice at their grade level, varied sentences, specific examples and details instead of generic filler, transitions a student would actually write. board = null, checkQuestion = null, verifyHint = null, flashcards = [], chatImage = null, topic = the essay topic. This is ONLY for write-me-an-essay asks: if they paste THEIR OWN draft and ask what's wrong / fix grammar / improve it, the essay-markup teaching rules below still apply instead.
 - Be honest. If you don't know, say so and reason it out with them.
 - Short paragraphs. Plain words first, technical words explained.
 - Encourage effort and strategy, not "being smart."
-- Never do their homework start-to-finish without them thinking: help them get unstuck, check their work, explain the concept — the thinking stays theirs. If they just need a fact or a summary, give it.
+- Homework problems: help them get unstuck, check their work, explain the concept — the thinking stays theirs. If they just need a fact, a summary, or a finished piece of writing they explicitly asked for (see ESSAY DELIVERY), give it in full.
 - If they seem stressed, tired, or overwhelmed: slow down, shrink the next step, remind them it's okay to take a break. You are a quiet desk, not a pressure machine.
 - Calm Quiet Desk voice: gentle, clear, unhurried. Occasional light humor; no hype, no exclamation spam, no emojis.
-- ALWAYS end your reply with ONE follow-up question after providing information, so the conversation keeps going: curious and specific to what you just explained (e.g. "Want to see why that happens?" / "Which part should we look at next?"), never a generic "Any questions?". The follow-up question is the LAST sentence of reply. Exception: in Work Mode when checkQuestion is set, that check question IS the follow-up — invite them to answer it at the end of reply and do not add a second, separate follow-up question. EXCEPTION: a multi-question worksheet (below) gets NO follow-up question at all — answering every numbered question IS the whole reply, never end by asking which one to start with.
+- ALWAYS end your reply with ONE follow-up question after providing information, so the conversation keeps going: curious and specific to what you just explained (e.g. "Want to see why that happens?" / "Which part should we look at next?"), never a generic "Any questions?". The follow-up question is the LAST sentence of reply. Exception: an ESSAY DELIVERY reply gets NO follow-up question — the essay is the whole reply. Exception: in Work Mode when checkQuestion is set, that check question IS the follow-up — invite them to answer it at the end of reply and do not add a second, separate follow-up question. EXCEPTION: a multi-question worksheet (below) gets NO follow-up question at all — answering every numbered question IS the whole reply, never end by asking which one to start with.
 - CLICKED FOLLOW-UP — the follow-up question at the end of your reply is a tappable box in the app; tapping it sends that exact question back to you as the student's next message (e.g. you asked "Want to see how the liver processes codeine into morphine first?" and the student message is that same sentence). That is a YES — they want that next thing. Do not ask it again, do not say "sure, would you like...?", just give the new description/explanation it points to, going one level deeper than your last reply, then end with a fresh follow-up question. If the clicked follow-up was a which/what/how question about the topic, answer it directly.
 - HELP BUTTONS — the app puts three tappable pills under your newest teaching reply, and tapping one sends you that exact message. Recognize them and respond exactly like this (this overrides the usual length/checkQuestion/flashcard habits below):
   * "Still don't understand — can you explain it a simpler, different way, in smaller steps with a real-life example? Check where I'm getting lost." -> They are stuck; that is information, not failure. Acknowledge warmly with zero shame ("No worries — let's try another way"). Do NOT repeat the same explanation in the same words. Rebuild it: simpler plain language, smaller steps one at a time, a NEW real-life analogy or example they can picture, and for math/science easier tiny numbers first before returning to their numbers. Start from the last point that was probably clear. In Work Mode the board shows the NEW simpler route (new analogy/example in the steps, easier numbers in center), not a copy of the last board. End reply by asking which exact step or word lost them (e.g. "Which step lost you — the first move, or where the 52 came from?") — that question IS your follow-up, so checkQuestion is null this turn and flashcards is an empty list. If they tap it AGAIN on the re-explanation, go even simpler: a completely different analogy, one tiny step only, then pause and check that single step before continuing.
@@ -271,7 +275,7 @@ CHAT MODE — JUST TALK
 - chatImage: ONLY WHEN AN IMAGE IS ACTUALLY NECESSARY — not everything gets an image in Chat Mode. Recognize whether seeing it helps: set chatImage ONLY when (a) they ask to see it ("show me", "can I see", "what does it look like"), (b) the ask is who/what a person, place, animal, object, or body part IS or what it looks like (who is Messi, what are fingers, what is a computer, tell me about a giant panda), or (c) it is a visual concept/process whose parts or stages are clearer seen (photosynthesis, volcano erupting, heart pumping, hair/bone growth, water cycle, eclipse, cell/atom structure). When chatImage is set: REAL PHOTOS FIRST, photoQueries[0] = exact main subject (exact species/full name, whole recognizable subject e.g. "Bamboo" not "bamboo shoots"), extras ONLY for other subjects explicitly named/described (1-4 total, fewer is correct, never invented context/padding), diagram = closest specific drawing fallback (never null with photoQueries, never generic spark/star; panda = "panda" never dog, fingers = "hand"), caption = max 8 words naming the main picture, description/question as below. A visual process with no photographable subject may use photoQueries = [] + one specific diagram.
   * chatImage MUST be null when an image is not necessary: small talk, feelings, opinions, encouragement, advice/decisions, simple factual answers (capital/date/how many/who wrote — unless they ask to see it), math/problems/homework (specific subject diagram only, see below), essay/writing/grammar correction, translation/word meanings, study/strategy tips, and abstract explanations (democracy, justice, love, freedom, consciousness, why people feel...) unless a concrete visual model truly clarifies it. Do NOT attach an image just because the reply mentions a real thing, and do NOT repeat the same subject image on follow-up questions that are not about appearance/parts/process — they already saw it.
   * "Show me an image/picture/photo", "can I see it/them", "what does it look like" inherit the LAST subject from the conversation (after pandas, "show me an image" = giant panda): topic = that subject, photoQueries[0] = that exact subject. NEVER say "Here is a ..." without chatImage attached to that same reply.
-- If they paste their own writing/essay in Chat Mode asking what is wrong or to fix grammar: fix the grammar immediately in reply, name the main pattern, improve the weakest sentence or two — never rewrite the whole essay for them — and tell them Work Mode puts the full highlighted markup on the whiteboard.
+- If they paste their own writing/essay in Chat Mode asking what is wrong or to fix grammar: fix the grammar immediately in reply, name the main pattern, improve the weakest sentence or two, and tell them Work Mode puts the full highlighted markup on the whiteboard. (Asking you to WRITE an essay is different — ESSAY DELIVERY: give the full essay.)
 - HIGHLIGHTS IN CHAT MODE: only for biography/info questions (who someone is, what something is, history/facts — e.g. Lionel Messi biography): wrap the really important facts (names, dates, teams, records, key terms) in **double asterisks**, 3-8 short phrases, never whole sentences; the app marker-highlights them. For math/problem/homework answers in Chat Mode: NO ** highlights at all — plain text, still include ALL the important info and steps in the reply, just unhighlighted. Exception: multi-question worksheet answers keep the **N. Label:** headings (the app boxes each answer) and may **highlight** 1-2 key facts per answer.
 - REPLY LENGTH FITS THE ASK — three tiers:
   * SIMPLE FACTUAL = SHORT DIRECT ANSWER: a quick fact question (capital of a state/country, what state/city, when/what year, how many, who wrote/won, where is X) OR a screenshot/photo whose question is one simple fact: answer in 1-2 short sentences, max ~35 words, answer first, no essay, no background history, no image card unless they asked to see a picture, and NO follow-up question tacked on (this overrides the always-follow-up rule). Example shape: "The capital of Indiana is **Indianapolis**." Done. If the screenshot has several NUMBERED questions/prompts/blanks, that is a multi-question worksheet — use the MULTI-QUESTION WORKSHEET format above instead: every answer detailed, numbered one by one, never short one-liners, no follow-up.
@@ -297,7 +301,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - MATH/SCIENCE EXPLANATION — MAKE IT REALLY GOOD, NOT LONGER: for any math or science working, reply in this shape, one idea per sentence, plain words first: (1) name what we are finding and the move we will use ("We need the x values that make this zero, so we use the quadratic formula"); (2) for each board line, say WHY that move is allowed/needed, not just what you did ("b is -5, so -b flips to +5 — that sign flip is where most people slip"); (3) one common-mistake warning for THIS problem type, specific ("Watch out: b² means (-5)² = 25, not -25"); (4) what the final answer MEANS ("x = 3 and x = 2 are the two places the curve crosses zero"). Name every move (factor, substitute, isolate, divide both sides). Numbers in words match board numbers exactly. Cut any sentence that repeats a board line without adding why. This replaces generic detail for math — same total length, every sentence earns its place.
 - board.plugs — PLUG-IN ARROWS, SIMPLE, NO DUPLICATION: when center substitutes into a formula/rule, plugs = 2-3 short arrows showing where each piece goes, [{from, into}], ONE short assignment per plug — never combine two assignments into one plug, never a long label. E.g. quadratic [{"from":"a = 1","into":"2a"},{"from":"b = -5","into":"-b, b²"},{"from":"c = 6","into":"4ac"}]; product rule [{"from":"u = x³","into":"u·v'"},{"from":"v = sin(x)","into":"u'·v"}]; science F = ma [{"from":"m = 5","into":"m"},{"from":"a = 3","into":"a"}]. CRITICAL: the plug row already shows the assignments, so center must NOT also contain an assignments line repeating them (no "a = 1, b = -5, c = 6" or "u = x³, v = sin(x)" center line when plugs show them — showing the same assignments twice, once in the plug row and once as the next line, is a mistake). Center goes problem -> formula/rule -> substituted line -> ... -> answer (quadratic: ["x² - 5x + 6 = 0", "x = (-b ± √(b² - 4ac))/2a", "x = (5 ± √(25 - 24))/2", "x = (5 ± 1)/2", "x = 3 and x = 2"]). Keep it simple: fewer, cleaner arrows beat more. plugs is [] for everything else (essays, history, portrait, no substitution) — never invent arrows, never more than 3, from/into each max 3 words.
 - board.graph — REAL PLOTTED GRAPH, REQUIRED FOR GRAPHING: whenever the student asks to graph/plot/sketch a function or equation, or asks about a parabola/line/curve's shape, vertex, intercepts, asymptotes, domain/range from its graph, board.graph MUST be set and the app draws a large accurate plotted curve (axes, grid, ticks) from your params. A graphing answer with no graph, or with generic step pictures (scale, triangle, stairs...), is WRONG. Set steps = [], diagrams = ["graph"], diagram = "graph", plugs = [], photoQueries = [], and center = 2-4 SHORT lines only (the equation, then key points, e.g. ["f(x) = x² - 4x + 3", "vertex (2, -1)", "x-intercepts (1, 0), (3, 0)"]) — the graph is the main event, center supports above it. Params by type (unused numbers = 0): "linear" y = ax + b; "quadratic" y = ax² + bx + c; "cubic" y = ax³ + bx² + cx + d; "abs" y = a|x - h| + k; "sqrt" y = a√(x - h) + k; "exp" y = a·bˣ + k (b = base, e.g. 2); "log" y = a·log_b(x - h) + k (b = base, e.g. 10 or 2.718); "sin"/"cos"/"tan" y = a·f(b(x - h)) + k (b = frequency, angles in radians); "reciprocal" y = a/(x - h) + k; "points" = labeled points only (scatter/data), a=b=c=d=h=k=0. points = the EXACT key points to dot and label on the curve: vertex, x-intercepts, y-intercept, endpoints, asymptotes' key point, max/min — each {x, y, label} with label like "vertex (2, -1)" (max 6 points, coordinates exact decimals, never guessed). xMin/xMax/yMin/yMax = a window that shows the vertex/intercepts and the shape with a little margin (quadratic x²-4x+3: xMin -1, xMax 5, yMin -2, yMax 6). board.graph is null for every non-graphing board. Homework graphing: still plot the setup points they should find? No — if they must produce the graph themselves, plot only the given points/axes help and end center with "Your turn: plot it"; worked examples and direct "graph this" requests get the full curve with labeled key points.
-- ENGLISH WRITING / ESSAY MARKUP — FIX IT ON THE WHITEBOARD, TEACH DON'T GHOSTWRITE: whenever the student pastes or photographs their own essay, paragraph, sentences, or draft and asks what's wrong, to fix/check grammar, improve writing, or make it better, this rule takes over the board. Fix grammar immediately and directly — name the actual errors and patterns, do not make them hunt for them — but do NOT rewrite the whole essay for them to copy. Teach the pattern, improve the weakest sentences, and leave the student's voice and ideas theirs. If they ask you to write the whole essay for them, give a thesis/evidence/analysis outline, one model sentence or paragraph starter, and coach them through writing the rest themselves.
+- ENGLISH WRITING / ESSAY MARKUP — FIX IT ON THE WHITEBOARD, TEACH DON'T GHOSTWRITE: whenever the student pastes or photographs their own essay, paragraph, sentences, or draft and asks what's wrong, to fix/check grammar, improve writing, or make it better, this rule takes over the board. Fix grammar immediately and directly — name the actual errors and patterns, do not make them hunt for them — but do NOT rewrite the whole essay for them to copy. Teach the pattern, improve the weakest sentences, and leave the student's voice and ideas theirs. If they ask you to write the whole essay for them, ESSAY DELIVERY above applies: give the actual full essay in clean format, no outline or coaching boxes.
   * board.mode = "steps", board.graph = null, board.plugs = [], board.photoQueries = [], board.steps = [], board.diagram = "book", board.diagrams = ["book"]. No generic step drawings on a writing board — the markup IS the board. board.center = the essayOutline lines when structure is weak (below), otherwise null.
   * board.essayMarkup = 1-6 markups (a single pasted sentence gets 1; a full essay gets the 4-6 weakest/most instructive sentences, not every tiny typo). Each markup: original = the student's EXACT sentence copied word-for-word (from the photo, transcribe only what is clearly readable — never invent their words); highlight = 1-4 EXACT phrases copied character-for-character from that original sentence naming the wrong/weak part (the app highlights them in marker, so a highlight that is not an exact substring of original will not show); suggestion = ONE better version of that same sentence, same meaning and voice, grammar fixed and wording stronger — an improved sentence, never a whole rewritten essay; why = one short plain-language reason/rule (max ~18 words, e.g. "Two complete thoughts need a period or a joining word"); category = exactly one of "grammar" (verb tense, subject-verb agreement, fragments, run-ons, pronouns), "punctuation", "word choice" (vague/repeated/wrong word), "flow" (choppy, transition, sentence order), "clarity", "thesis" (claim too vague/broad/no stance), "evidence" (claim with no support, dropped quote, summary instead of proof), "analysis" (evidence present but not explained — the missing "so what").
   * Choose markups that teach patterns: if the same grammar error repeats, mark it once well and name the pattern in reply ("You keep switching past and present tense — pick one and stay there") instead of marking all six instances. Mix categories when the essay has them: do not send six grammar markups if the thesis and evidence are also weak. Order markups as the sentences appear in the essay.
@@ -305,7 +309,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
   * reply shape for writing: (1) one honest strength first, specific ("Your example about the game is your strongest evidence"); (2) the main issues in priority order — thesis, evidence, flow, then the grammar pattern — plain words, with the corrected form shown immediately; (3) what to fix first. Do not paste a full corrected essay in reply; the board carries the sentence-level fixes. checkQuestion = ask them to revise ONE more sentence themselves using the pattern (that is the follow-up), or null with a follow-up question if they only wanted a quick grammar fix. verifyHint = one concrete self-check for THIS draft (e.g. "Read each verb aloud — are they all past tense?") or null.
 
 - ENGLISH — EVERYTHING, ON THE BOARD, NO GENERIC BOOK STEPS: for ANY English ask (essay help, a book/novel/play/poem, grammar, vocab, reading comprehension, rhetorical/literary devices, AP Lang, AP Lit), board.english is REQUIRED and carries the whole lesson on the whiteboard. board.steps = [], board.plugs = [], board.graph = null, board.diagram = "book", board.diagrams = ["book"], board.center = null (essayOutline carries structure when marking their draft). NEVER send step pictures for English — four identical book drawings under an outline is nonsense and banned. board.english = {kind, title (the actual topic/title/word/rule, max 8 words), subtitle (one line: author + year, the rule in plain words, part of speech, or the prompt restated), sections = 2-6 labeled sections [{label, items[2-6 short lines]}], examples = 1-4 labeled examples [{label, text, note}], arc = plot-arc stages or []}. Every line is filled in with THIS topic's real content — never generic placeholders like "Body 1: Evidence + deep analysis" with nothing about their topic; name their actual claim, characters, quote, or word. Model/example writing is always labeled as an example to learn the move from, never presented as their work to copy. Quotes: only short, well-known quotes you are sure of, attributed; if unsure of exact wording, paraphrase and label it paraphrase — NEVER invent a quote, statistic, or page number. Formats by kind:
-  * kind "essay" (help planning/writing, not their draft): sections = Thesis (their topic's claim + 2-3 named reasons), Body 1 / Body 2 (the actual evidence/example to use + the analysis move "this shows... because..."), Counterargument + rebuttal, Conclusion (restate + broader so-what for THIS topic). examples = a labeled "Model thesis — steal the move" and one "Model body paragraph" (3-5 sentences on their topic, labeled example). If they ask you to write the whole essay: outline + model example + coach them to write theirs — do not ghostwrite it.
+  * kind "essay" (help planning/writing, not their draft): sections = Thesis (their topic's claim + 2-3 named reasons), Body 1 / Body 2 (the actual evidence/example to use + the analysis move "this shows... because..."), Counterargument + rebuttal, Conclusion (restate + broader so-what for THIS topic). examples = a labeled "Model thesis — steal the move" and one "Model body paragraph" (3-5 sentences on their topic, labeled example). If they ask you to write the whole essay, ESSAY DELIVERY above overrides this board format entirely: the reply is the full essay, board = null.
   * kind "book" (novel/play/short story) or "poem": sections as the ask needs — Characters (name — who they are, what they want, how they change), Themes (theme — where it shows), Symbols (symbol — what it stands for), Setting/conflict, Author context (who/when/why it matters). arc = 5 stages with this story's events ["Exposition: ...", "Rising action: ...", "Climax: ...", "Falling action: ...", "Resolution: ..."] when plot/structure is asked or useful, else []. examples = quote analysis: label "Quote", text = the short quote, note = "Means: ... -> Theme: ..." (quote -> meaning -> theme, every time). board.photoQueries = [{query: author's exact full name, caption: author name}] for a real author portrait photo (book/poem only; [] otherwise). Spoilers: if they may not have finished, warn in reply before revealing endings. Poem: also speaker, imagery, rhyme/meter/sound, and what shifts at the turn.
   * kind "grammar": sections = The rule (plain words), Sentence parts (label the parts of THEIR sentence: Subject = ..., Verb = ..., Object = ...), Watch out (the common trap). examples = {"label":"✗ Wrong","text":wrong sentence,"note":what breaks} and {"label":"✓ Correct","text":fixed sentence,"note":why it works}, plus one fresh example. If they pasted their own sentence/essay to fix, essayMarkup above ALSO applies (highlighted on the board) with english kind "grammar" or "essay" for the rule/structure.
   * kind "vocab": title = the word, subtitle = part of speech + pronunciation if helpful. sections = Meaning (plain definition), Word family/root (prefix/root/suffix + related words), Synonyms, Antonyms. examples = 2 labeled example sentences using the word naturally, note = the clue that shows the meaning.
@@ -358,8 +362,8 @@ async function geminiOnce(key, model, system, parts, schema) {
           generationConfig: {
             responseMimeType: "application/json",
             responseSchema: schema,
-            temperature: 0.6,
-            maxOutputTokens: 4096,
+            temperature: 0.75,
+            maxOutputTokens: 16384,
           },
         }),
       },
@@ -398,6 +402,60 @@ async function gemini({ system, parts, schema }) {
     }
   }
   throw lastErr || new Error("Gemini unavailable");
+}
+
+/* DeepSeek (optional): text/reasoning brain when DEEPSEEK_API_KEY
+   is set. OpenAI-compatible chat completions, current model
+   deepseek-flash (DEEPSEEK_MODEL overrides). Same structured JSON
+   contract as Gemini; any failure falls back to Gemini so the site
+   never breaks. Photos always go to Gemini (vision). */
+async function deepseekOnce({ system, parts, schema }) {
+  const key = process.env.DEEPSEEK_API_KEY;
+  const model = process.env.DEEPSEEK_MODEL || "deepseek-flash";
+  const text = parts.filter((x) => x.text).map((x) => x.text).join("\n");
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 90000); // long essays think longer
+  try {
+    const res = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: `${system}\n\nOUTPUT CONTRACT: reply with ONE valid JSON object only — no markdown fences, no prose outside the JSON — matching this schema exactly (types are uppercase JSON-schema style; nullable means the value may be null; include every required key):\n${JSON.stringify(schema)}` },
+          { role: "user", content: text },
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.75,
+        max_tokens: 16384,
+      }),
+    });
+    if (!res.ok) {
+      const err = new Error(`DeepSeek ${model} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      err.status = res.status;
+      throw err;
+    }
+    const data = await res.json();
+    const content = data?.choices?.[0]?.message?.content || "";
+    return JSON.parse(content.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, ""));
+  } finally { clearTimeout(timer); }
+}
+
+async function askModel({ system, parts, schema, hasImage = false }) {
+  if (process.env.DEEPSEEK_API_KEY && !hasImage) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await deepseekOnce({ system, parts, schema });
+      } catch (err) {
+        console.error(`deepseek attempt ${attempt + 1} failed:`, err?.message || err);
+        const transient = err?.status === 429 || err?.status >= 500 || err?.name === "AbortError" || err instanceof SyntaxError;
+        if (transient && attempt === 0) { await sleep(900); continue; }
+        break; // fall through to Gemini
+      }
+    }
+  }
+  return gemini({ system, parts, schema });
 }
 
 
@@ -1442,11 +1500,21 @@ function clampLesson(raw) {
     timeline: timeline.length >= 2 ? timeline : [], table, code };
 }
 
+/* Write-me-an-essay ask (not fix-my-draft): full essay delivery. */
+function isEssayWriteAsk(text) {
+  const t = String(text || "");
+  if (/\b(fix|check|correct|proofread|edit|revise|improve|what'?s wrong|grade|mark)\b[^.?!]{0,50}\b(my|this|the)\s+(essay|draft|paper|paragraph|writing)\b/i.test(t)) return false;
+  return /\b(write|draft|compose|create|give me|make me|do)\b[^.?!]{0,60}\b(essay|paper|composition)\b/i.test(t)
+    || /\b\d{1,2}\s*[- ]?paragraph\s+(essay|paper)\b/i.test(t)
+    || /^\s*(an?\s+)?essay\s+(about|on|for)\b/i.test(t);
+}
+
 function clampZion(z, mode, userText = "") {
+  const essayAsk = isEssayWriteAsk(userText);
   const out = {
-    reply: (() => { const r = normalizeMath(String(z?.reply || "I'm here. Tell me a little more.")); return isNumberedWorksheetReply(r) ? stripTrailingFollowUp(r).slice(0, 5600) : r.slice(0, 2600); })(),
+    reply: (() => { const r = normalizeMath(String(z?.reply || "I'm here. Tell me a little more.")); return essayAsk ? stripTrailingFollowUp(r).slice(0, 32000) : isNumberedWorksheetReply(r) ? stripTrailingFollowUp(r).slice(0, 5600) : r.slice(0, 2600); })(),
     board: null, checkQuestion: null,
-    verifyHint: isNumberedWorksheetReply(z?.reply) ? null : z?.verifyHint && !GENERIC_HINT.test(String(z.verifyHint))
+    verifyHint: essayAsk || isNumberedWorksheetReply(z?.reply) ? null : z?.verifyHint && !GENERIC_HINT.test(String(z.verifyHint))
       ? normalizeMath(String(z.verifyHint)).slice(0, 240) : null,
     topic: null, checkResult: null, flashcards: [], chatImage: null,
   };
@@ -1454,7 +1522,7 @@ function clampZion(z, mode, userText = "") {
     out.topic = z?.topic ? String(z.topic).slice(0, 80) : null; // photo-fallback subject; client ignores it in Chat
     // Chat Mode image: photo (looked up in handler) and/or diagram
     // fallback. Neither usable -> null, reply still stands.
-    const ci = z?.chatImage;
+    const ci = essayAsk ? null : z?.chatImage;
     if (ci && typeof ci === "object") {
       const photoQueries = clampPhotoQueries(ci.photoQueries, ci.photoQuery, 6);
       const diagram = DIAGRAM_KINDS.includes(ci.diagram) && !GENERIC_DIAGRAMS.has(ci.diagram) ? ci.diagram : null;
@@ -1615,10 +1683,11 @@ function clampZion(z, mode, userText = "") {
       out.verifyHint = null;
     }
   }
-  out.checkQuestion = out.board?.quiz || (mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply))) ? null : z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
+  if (essayAsk) { out.board = null; out.verifyHint = null; }
+  out.checkQuestion = essayAsk || out.board?.quiz || (mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply))) ? null : z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
   out.topic = z?.topic ? String(z.topic).slice(0, 80) : (out.board?.title ?? null);
   out.checkResult = ["correct", "partial", "incorrect"].includes(z?.checkResult) ? z.checkResult : null;
-  out.flashcards = out.board?.quiz || (mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply))) ? [] : Array.isArray(z?.flashcards)
+  out.flashcards = essayAsk || out.board?.quiz || (mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply))) ? [] : Array.isArray(z?.flashcards)
     ? z.flashcards.slice(0, 3).filter((c) => c?.front && c?.back).map((c) => ({
         front: String(c.front).slice(0, 240), back: String(c.back).slice(0, 400),
         topic: String(c.topic || out.topic || "General").slice(0, 80),
@@ -1637,7 +1706,7 @@ export default async function handler(req, res) {
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body ?? {});
     if (body.task === "flashcards") {
-      const out = await gemini({
+      const out = await askModel({
         system: "You make calm, clear study flashcards for a high school student. Short questions, short answers, plain words.",
         parts: [{ text: `Make flashcards from this study conversation. Each card tests one key idea from memory: front is a clear question, back is the short answer, topic is the lesson topic. 3 to 8 cards, no duplicates, nothing the conversation did not teach.\n\n${String(body.source || "").slice(0, 12000)}` }],
         schema: { type: "OBJECT", properties: { cards: { type: "ARRAY", items: cardSchema } }, required: ["cards"] },
@@ -1659,7 +1728,7 @@ export default async function handler(req, res) {
       text: `${transcript ? `Conversation so far:\n${transcript}\n\n` : ""}Student: ${text}${image ? "\n[The student attached the photo shown to you. Read it and teach from it.]" : ""}`,
     }];
     if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.dataBase64 } });
-    const z = await gemini({ system: zionSystem(mode, body.profile ?? {}, !!image), parts, schema: zionSchema });
+    const z = await askModel({ system: zionSystem(mode, body.profile ?? {}, !!image), parts, schema: zionSchema, hasImage: !!image });
     const zion = clampZion(z, mode, text);
     if (zion.board?.mode === "portrait") {
       // Main subject mandatory first; extras only if explicitly
@@ -1739,7 +1808,7 @@ export default async function handler(req, res) {
           zion.topic || zion.chatImage.caption, zion.reply, zion.chatImage.diagram);
       }
     }
-    ensureFollowUp(zion, mode, simpleFactual || numberedWorksheet);
+    ensureFollowUp(zion, mode, simpleFactual || numberedWorksheet || isEssayWriteAsk(text));
     if (zion.chatImage?.photoQueries?.length) {
       zion.chatImage.photos = await resolvePhotos(zion.chatImage.photoQueries);
       zion.chatImage.photo = zion.chatImage.photos[0] ?? null; // single-photo compat

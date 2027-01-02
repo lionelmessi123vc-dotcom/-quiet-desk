@@ -499,7 +499,7 @@ function ZionText({ text, highlight, marks = "full", onFollowUp, followUpDisable
   };
   return (
     <div className="flex flex-col gap-2.5">
-      {intro && block(intro, "intro")}
+      {intro && intro.split(/\n\s*\n/).filter(Boolean).map((para, i) => block(para.trim(), `intro-${i}`))}
       {sections.map((sec, i) => (
         <section key={i} aria-label={`Answer ${i + 1}`}
           className="glass-lite qd-inset-well rounded-2xl px-3.5 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_6px_18px_rgba(0,0,0,.14)]">
@@ -1611,6 +1611,60 @@ function Tutorial({ onPrepare, onClose }: { onPrepare: (id: TourStepId) => void;
   );
 }
 
+
+/* ---------------- first-open facts: why Quiet Desk works ----------------
+   Shown once, right after personalization + tutorial: what Zion can
+   actually do and how it helps grades/studying. Honest mechanisms,
+   no invented statistics or grade guarantees. */
+const FACTS_KEY = "qd-facts-seen-v1";
+const QD_FACTS: { title: string; body: string }[] = [
+  { title: "A brain that reasons", body: "Zion thinks problems through step by step — math, science, essays, AP classes — and explains the why, not just the answer." },
+  { title: "The whiteboard shows the work", body: "Numbers in the middle, arrows where they plug in, real graphs plotted, essay sentences marked up. You see it happen." },
+  { title: "Snap a photo, get taught", body: "Worksheets and notes: Zion reads your actual page and answers every numbered question, clean and in order." },
+  { title: "It remembers how you learn", body: "Your grade, hardest subject, and learning style shape every explanation — examples first, step by step, your way." },
+  { title: "Flashcards that stick", body: "Cards save themselves from your lessons and come back right before you'd forget them. A few minutes a day compounds." },
+  { title: "See your progress", body: "Weekly, monthly, and yearly recaps show what you studied, how long, and what's getting stronger — proof it's working." },
+];
+function QuietDeskFacts({ onContinue }: { onContinue: () => void }) {
+  const btnRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { btnRef.current?.focus({ preventScroll: true }); }, []);
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-label="Why Quiet Desk works">
+      <div className="absolute inset-0" aria-hidden="true" style={{ background: "rgba(4,3,14,.55)" }} />
+      <div className="glass-lite qd-liquid qd-tour-in relative z-[62] my-auto w-full max-w-2xl rounded-[32px] p-6 sm:p-8">
+        <span className="flex items-center gap-2">
+          <SproutMark size={26} />
+          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--dim)]">Before you start</span>
+        </span>
+        <h2 className="mt-2 font-[family-name:var(--font-serif)] text-[30px] font-semibold leading-tight text-[var(--text)] sm:text-[34px]">
+          This desk is built to raise your grades.
+        </h2>
+        <p className="mt-2 text-[15.5px] leading-relaxed text-[var(--dim)]">
+          Not by doing the thinking for you — by making every hard thing click, then making it stick.
+          Here's how smart Quiet Desk really is:
+        </p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          {QD_FACTS.map((f) => (
+            <section key={f.title} className="glass-lite qd-inset-well rounded-2xl px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_6px_18px_rgba(0,0,0,.14)]">
+              <h3 className="text-[15px] font-semibold text-[var(--text)]">{f.title}</h3>
+              <p className="mt-1 text-[14px] leading-relaxed text-[var(--dim)]">{f.body}</p>
+            </section>
+          ))}
+        </div>
+        <p className="mt-5 text-center text-[14.5px] font-medium text-[var(--text)]">
+          Small steps, every day. That's how grades actually move.
+        </p>
+        <button
+          ref={btnRef} type="button" onClick={onContinue}
+          className="qd-primary mx-auto mt-4 flex min-h-[52px] items-center justify-center rounded-full px-8 text-[16px] font-semibold transition hover:-translate-y-px active:scale-[.98]"
+        >
+          Continue to my desk →
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- main app ---------------- */
 
 /* Student account (Supabase): sign up/in, sign out, sync status.
@@ -1766,6 +1820,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [factsOpen, setFactsOpen] = useState(false);
   const [homeKey, setHomeKey] = useState(0);
   // The board is explicit state tied to the NEWEST reply — never derived
   // by scanning back for any older message with a board (that resurrected
@@ -1904,6 +1959,19 @@ export function App() {
     const t = setTimeout(() => { setView("home"); setTutorialOpen(true); }, 650);
     return () => clearTimeout(t);
   }, [loading, profile, personalizeOpen, tutorialOpen]);
+
+  // First open after personalization + tutorial: facts screen, once.
+  useEffect(() => {
+    if (loading || !profileComplete(profile) || personalizeOpen || tutorialOpen || factsOpen) return;
+    let tourSeen = false; let factsSeen = true;
+    try {
+      tourSeen = window.localStorage.getItem(TOUR_KEY) === "1";
+      factsSeen = window.localStorage.getItem(FACTS_KEY) === "1";
+    } catch { return; }
+    if (!tourSeen || factsSeen) return;
+    const t = setTimeout(() => setFactsOpen(true), 500);
+    return () => clearTimeout(t);
+  }, [loading, profile, personalizeOpen, tutorialOpen, factsOpen]);
 
   const lastChatKeyRef = useRef<string>("");
   const lastMsgCountRef = useRef(0);
@@ -2767,6 +2835,14 @@ export function App() {
 
       {tutorialOpen && !loading && (
         <Tutorial onPrepare={prepareTourStep} onClose={closeTutorial} />
+      )}
+
+      {factsOpen && !loading && !tutorialOpen && !personalizeOpen && (
+        <QuietDeskFacts onContinue={() => {
+          try { window.localStorage.setItem(FACTS_KEY, "1"); } catch { /* private mode */ }
+          setFactsOpen(false);
+          setView("home");
+        }} />
       )}
 
       {personalizeOpen && profile && (

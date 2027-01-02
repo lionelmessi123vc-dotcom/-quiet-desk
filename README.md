@@ -11,8 +11,10 @@ fonts. Only the data layer changed for the public web:
   (RLS: own row only) and merges guest work on first login. Activates
   only when the two `VITE_SUPABASE_*` env vars below are set — without
   them the app stays guest-only and says accounts are being set up.
-- Zion runs through `api/chat.js` (Vercel serverless) calling Google Gemini.
-  The key never reaches the browser.
+- Zion runs through `api/chat.js` (Vercel serverless). Text/reasoning
+  uses DeepSeek (`deepseek-flash`) when `DEEPSEEK_API_KEY` is set;
+  Gemini is the fallback and always handles photos. Keys never reach
+  the browser. No DeepSeek key = Gemini-only, nothing breaks.
 
 ## Deploy on Vercel
 1. Import this repo, framework preset **Vite** (or Other — `vercel.json`
@@ -21,7 +23,10 @@ fonts. Only the data layer changed for the public web:
    - `GEMINI_API_KEY` — free from Google AI Studio (aistudio.google.com),
      no card. Note: Google's free tier may use prompts to improve its
      products; move to a paid tier before a paid plan / sensitive data.
-   - `GEMINI_MODEL` — optional, defaults to `gemini-2.5-flash`.
+   - `GEMINI_MODEL` — optional override.
+   - `DEEPSEEK_API_KEY` — optional, from platform.deepseek.com (API
+     keys; small prepaid top-up). Turns on DeepSeek text/reasoning.
+   - `DEEPSEEK_MODEL` — optional, defaults to `deepseek-flash`.
 3. Deploy. Every push to `main` redeploys automatically.
 
 ## Turn on student accounts (Supabase, free tier)
