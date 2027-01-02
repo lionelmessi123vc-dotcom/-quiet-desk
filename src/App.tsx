@@ -528,17 +528,18 @@ function ZionText({ text, highlight, marks = "full", onFollowUp, followUpDisable
   );
 }
 
-/* ---------------- personalization (5 steps, REQUIRED) ----------------
-   First-time onboarding only: no skip, so name, grade, subject,
-   learning style, and goal must all be answered before the desk
-   can be used. Existing profiles that skipped earlier (onboarded
-   but fields empty) are prompted to finish. */
+/* ---------------- personalization (6 steps, REQUIRED) ----------------
+   First-time onboarding only: no skip, so name, grade, essay level,
+   subject, learning style, and goal must all be answered before the
+   desk can be used. Existing profiles missing a field (including
+   essay level, added later) are prompted to finish just that step. */
 
 const GRADE_OPTS = ["Elementary", "Middle school", "High school", "College", "Just curious"];
 const SUBJECT_OPTS = ["Math", "Science", "English", "History", "Languages", "Something else"];
 const STYLE_OPTS = ["Step by step", "Examples first", "Draw it for me", "Practice questions"];
+const ESSAY_LEVEL_OPTS = ["Regular", "Honors", "AP", "Dual Credit", "College"];
 const profileComplete = (p: Profile | null | undefined): boolean =>
-  Boolean(p && p.name.trim() && p.grade && p.subject && STYLE_OPTS.includes(p.style) && p.goal);
+  Boolean(p && p.name.trim() && p.grade && ESSAY_LEVEL_OPTS.includes(p.essayLevel) && p.subject && STYLE_OPTS.includes(p.style) && p.goal);
 const GOAL_OPTS = ["Pass my class", "Ace the test", "Understand deeply", "Build a daily habit"];
 
 function Personalize({
@@ -551,7 +552,7 @@ function Personalize({
   // Returning students who skipped before start at their first
   // unanswered step instead of redoing everything.
   const [step, setStep] = useState(() => {
-    const done = [Boolean(initial.name.trim()), Boolean(initial.grade), Boolean(initial.subject), STYLE_OPTS.includes(initial.style), Boolean(initial.goal)];
+    const done = [Boolean(initial.name.trim()), Boolean(initial.grade), ESSAY_LEVEL_OPTS.includes(initial.essayLevel), Boolean(initial.subject), STYLE_OPTS.includes(initial.style), Boolean(initial.goal)];
     const first = done.indexOf(false);
     return first === -1 ? 0 : first;
   });
@@ -574,6 +575,11 @@ function Personalize({
       body: <Chips options={GRADE_OPTS} value={draft.grade} pick={(v) => setDraft({ ...draft, grade: v })} label="Grade level" />,
     },
     {
+      title: "What level is your English / essay class?",
+      sub: "So Zion's essay help sounds like your class — Regular won't sound like AP.",
+      body: <Chips options={ESSAY_LEVEL_OPTS} value={draft.essayLevel} pick={(v) => setDraft({ ...draft, essayLevel: v as Profile["essayLevel"] })} label="Essay level" />,
+    },
+    {
       title: "What's your hardest subject?",
       sub: "No judgment. That's exactly what the desk is for.",
       body: <Chips options={SUBJECT_OPTS} value={draft.subject} pick={(v) => setDraft({ ...draft, subject: v })} label="Hardest subject" />,
@@ -592,7 +598,7 @@ function Personalize({
   const current = steps[step];
   if (!current) return null;
   const last = step === steps.length - 1;
-  const answered = [Boolean(draft.name.trim()), Boolean(draft.grade), Boolean(draft.subject), STYLE_OPTS.includes(draft.style), Boolean(draft.goal)];
+  const answered = [Boolean(draft.name.trim()), Boolean(draft.grade), ESSAY_LEVEL_OPTS.includes(draft.essayLevel), Boolean(draft.subject), STYLE_OPTS.includes(draft.style), Boolean(draft.goal)];
   const canContinue = answered[step];
 
   return (
@@ -1680,7 +1686,7 @@ function LegalModal({ kind, onClose }: { kind: "privacy" | "terms"; onClose: () 
   const privacy = kind === "privacy";
   const sections: [string, string][] = privacy ? [
     ["Who this is for", "Quiet Desk is for students age 13 and older. A child under 13 may use it only with verifiable parent or guardian approval and supervision. Do not use Quiet Desk to share another person's private information."],
-    ["What Quiet Desk collects", "Your first name or nickname, grade level, hardest subject, learning style, and goal; messages and photos you send Zion; conversations, boards, flashcards, settings, study time, topics, and progress. If you create an account, your email address and a password handled by Supabase Auth. Quiet Desk does not ask for your home address, school ID, payment card, or precise location."],
+    ["What Quiet Desk collects", "Your first name or nickname, grade level, essay class level, hardest subject, learning style, and goal; messages and photos you send Zion; conversations, boards, flashcards, settings, study time, topics, and progress. If you create an account, your email address and a password handled by Supabase Auth. Quiet Desk does not ask for your home address, school ID, payment card, or precise location."],
     ["Where it is stored", "Guest data is stored in your browser's local storage on your device. If you sign in, your desk (profile, settings, conversations including smaller copies of photos you sent, flashcards, and study log) syncs to a Supabase database row protected by row-level security so your account can read only its own row. Hosting and logs are provided by Vercel."],
     ["AI providers — read this", "Messages, relevant conversation history, your personalization answers, and photos are sent to AI providers to generate Zion's replies. Photos go to Google Gemini. Text may go to Google Gemini or, when enabled by the operator, DeepSeek. On Google's unpaid Gemini tier, Google says submitted content and responses may be used to improve Google products and human reviewers may read them; do not send sensitive, confidential, or personal information. DeepSeek is operated from China, says personal data is collected, processed, and stored in China, and may use de-identified inputs and outputs to improve its services unless the applicable opt-out is used. Quiet Desk cannot control a provider's retention or training after data is sent."],
     ["Photos and images", "Only upload worksheets, notes, or images you have the right to share. Avoid faces, names, addresses, school IDs, medical details, and other private information in photos. Photos shown by Zion may come from Wikimedia Commons, Openverse, Pixabay, or Unsplash and include the credit, license, and source link supplied by the provider."],
@@ -1893,6 +1899,7 @@ export function App() {
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState<"privacy" | "terms" | null>(null);
+  const [essayHelpOpen, setEssayHelpOpen] = useState(false);
   const [homeKey, setHomeKey] = useState(0);
   // The board is explicit state tied to the NEWEST reply — never derived
   // by scanning back for any older message with a board (that resurrected
@@ -2385,6 +2392,10 @@ export function App() {
       photoInputRef.current?.click();
       return;
     }
+    if (kind === "essay") {
+      setEssayHelpOpen((v) => !v);
+      return;
+    }
     const templates: Record<string, string> = {
       explain: "Explain this concept step by step: ",
       solve: "Help me solve this problem, one step at a time: ",
@@ -2536,6 +2547,7 @@ export function App() {
                   { k: "solve", label: "Solve a problem" },
                   { k: "summarize", label: "Summarize my notes" },
                   { k: "practice", label: "Practice with me" },
+                  { k: "essay", label: "Essay help" },
                 ].map((q) => (
                   <button
                     key={q.k} type="button" onClick={() => quickPrompt(q.k)}
@@ -2544,6 +2556,27 @@ export function App() {
                     {q.label}
                   </button>
                 ))}
+              </div>
+            )}
+
+            {essayHelpOpen && profile && (
+              <div className="glass-lite qd-liquid qd-fade-rise mt-3 w-full max-w-[min(700px,100%)] shrink-0 rounded-[24px] p-4 text-left" role="group" aria-label="Essay help">
+                <p className="text-sm font-semibold text-[var(--text)]">Essay level</p>
+                <p className="mt-0.5 text-[13px] text-[var(--dim)]">Zion matches vocabulary, complexity, and feedback to this level — only for essay help.</p>
+                <div className="mt-3">
+                  <Chips options={ESSAY_LEVEL_OPTS} value={profile.essayLevel} label="Essay level"
+                    pick={(v) => saveProfile.mutate({ ...profile, essayLevel: v as Profile["essayLevel"] })} />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className="glass-lite min-h-[44px] rounded-full px-4 text-sm font-semibold text-[var(--text)] transition active:scale-[.97]"
+                    onClick={() => { setMode("work"); setComposer("Write me an essay about: ", "work"); }}>
+                    Write an essay
+                  </button>
+                  <button type="button" className="glass-lite min-h-[44px] rounded-full px-4 text-sm font-semibold text-[var(--text)] transition active:scale-[.97]"
+                    onClick={() => { setMode("work"); setComposer("Fix my essay and show me what's wrong:\n\n", "work"); }}>
+                    Fix my essay
+                  </button>
+                </div>
               </div>
             )}
 
@@ -2845,7 +2878,7 @@ export function App() {
                     {profile?.name?.trim() || "Guest"}
                   </span>
                   <span className="block text-[13px] text-[var(--dim)]">
-                    {[profile?.grade, profile?.subject && `hardest: ${profile.subject}`, streak > 0 && `${streak}-day streak`].filter(Boolean).join(" · ") || "Your quiet little desk"}
+                    {[profile?.grade, profile?.essayLevel && `${profile.essayLevel} essays`, profile?.subject && `hardest: ${profile.subject}`, streak > 0 && `${streak}-day streak`].filter(Boolean).join(" · ") || "Your quiet little desk"}
                   </span>
                 </span>
               </div>
@@ -2898,6 +2931,16 @@ export function App() {
             >
               <Icon d={I.help} size={17} /> Tutorial
             </button>
+            {profile && (
+              <>
+                <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Essay level</h3>
+                <p className="mt-1 text-[13px] text-[var(--dim)]">For essay writing and feedback only. Regular stays regular — not AP-sounding.</p>
+                <div className="mt-2">
+                  <Chips options={ESSAY_LEVEL_OPTS} value={profile.essayLevel} label="Essay level"
+                    pick={(v) => saveProfile.mutate({ ...profile, essayLevel: v as Profile["essayLevel"] })} />
+                </div>
+              </>
+            )}
             <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Your data</h3>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => {

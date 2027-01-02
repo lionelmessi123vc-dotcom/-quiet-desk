@@ -118,7 +118,8 @@ export type Board = {
    photographable subjects. Null/absent for small talk, Work Mode,
    and older stored messages (which may carry only photo). */
 export type ChatImage = { photo: BoardPhoto | null; photos?: BoardPhoto[]; diagram: DiagramKind | null; caption: string; description?: string; question?: string };
-export type Profile = { name: string; grade: string; subject: string; style: string; goal: string; onboarded: boolean };
+export type EssayLevel = "Regular" | "Honors" | "AP" | "Dual Credit" | "College";
+export type Profile = { name: string; grade: string; subject: string; style: string; goal: string; essayLevel: EssayLevel | ""; onboarded: boolean };
 export type Settings = { theme: "auto" | "day" | "night"; focusMode: boolean; quietMode: boolean; showZion: boolean };
 export type Message = {
   id: number; role: "user" | "zion"; text: string; board: Board | null;
@@ -151,7 +152,7 @@ type Store = {
 
 const KEY = "quiet-desk-v1";
 const emptyStore = (): Store => ({
-  profile: { name: "", grade: "", subject: "", style: "", goal: "", onboarded: false },
+  profile: { name: "", grade: "", subject: "", style: "", goal: "", essayLevel: "", onboarded: false },
   settings: { theme: "auto", focusMode: false, quietMode: false, showZion: true },
   conversations: [], flashcards: [], nextId: 1, studyLog: {},
 });
@@ -159,7 +160,8 @@ function load(): Store {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptyStore();
-    return { ...emptyStore(), ...(JSON.parse(raw) as Store) };
+    const parsed = JSON.parse(raw) as Store;
+    return { ...emptyStore(), ...parsed, profile: { ...emptyStore().profile, ...(parsed.profile ?? {}) } };
   } catch { return emptyStore(); }
 }
 let syncHandler: (() => void) | null = null;
@@ -449,7 +451,7 @@ export function importUserData(remote: Partial<UserData> | null): UserData {
     // from either side so a skipped/incomplete profile never erases
     // answers the student already gave (they'll be prompted to finish).
     profile: (() => {
-      const full = (x: Profile) => Boolean(x.name?.trim() && x.grade && x.subject && x.style && x.goal);
+      const full = (x: Profile) => Boolean(x.name?.trim() && x.grade && x.subject && x.style && x.goal && x.essayLevel);
       if (full(r.profile)) return r.profile;
       if (full(guest.profile)) return guest.profile;
       const base = r.profile.onboarded ? r.profile : guest.profile;
@@ -457,7 +459,8 @@ export function importUserData(remote: Partial<UserData> | null): UserData {
       return {
         name: base.name || other.name, grade: base.grade || other.grade,
         subject: base.subject || other.subject, style: base.style || other.style,
-        goal: base.goal || other.goal, onboarded: base.onboarded || other.onboarded,
+        goal: base.goal || other.goal, essayLevel: base.essayLevel || other.essayLevel,
+        onboarded: base.onboarded || other.onboarded,
       };
     })(),
     settings: r.settings,
