@@ -478,7 +478,6 @@ function bestVoice(): SpeechSynthesisVoice | null {
   try {
     const voices = [...window.speechSynthesis.getVoices()]
       .filter((v) => (v.lang || "").toLowerCase().startsWith("en"));
-    const saved = window.localStorage.getItem("qd-voice-uri");
     const score = (v: SpeechSynthesisVoice) => {
       const n = v.name.toLowerCase(); let s = 0;
       if (/natural|neural|premium|enhanced/.test(n)) s += 60;
@@ -488,7 +487,7 @@ function bestVoice(): SpeechSynthesisVoice | null {
       if (/compact|espeak|robot|eloquence/.test(n)) s -= 80;
       return s;
     };
-    return voices.find((v) => v.voiceURI === saved) ?? voices.sort((a, b) => score(b) - score(a))[0] ?? null;
+    return voices.sort((a, b) => score(b) - score(a))[0] ?? null; // auto best female voice, hidden
   } catch { return null; }
 }
 

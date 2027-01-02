@@ -326,18 +326,16 @@ function rankedVoices(): SpeechSynthesisVoice[] {
 }
 function ListenButton({ text, onSentence }: { text: string; onSentence: (i: number) => void }) {
   const [speaking, setSpeaking] = useState(false);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [voiceUri, setVoiceUri] = useState<string>(() => {
-    try { return window.localStorage.getItem("qd-voice-uri") ?? ""; } catch { return ""; }
-  });
   const timerRef = useRef<number | null>(null);
   const sentences = useMemo(() => text.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g) ?? [text], [text]);
+  // No voice picker UI (V): the best natural female voice is picked
+  // automatically and hidden. Warm the voice list so it is ready.
   useEffect(() => {
     if (!("speechSynthesis" in window)) return;
-    const load = () => setVoices(rankedVoices());
-    load();
-    window.speechSynthesis.addEventListener?.("voiceschanged", load);
-    return () => window.speechSynthesis.removeEventListener?.("voiceschanged", load);
+    rankedVoices();
+    const warm = () => rankedVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", warm);
+    return () => window.speechSynthesis.removeEventListener?.("voiceschanged", warm);
   }, []);
   const stop = () => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
@@ -350,8 +348,7 @@ function ListenButton({ text, onSentence }: { text: string; onSentence: (i: numb
     if (!("speechSynthesis" in window)) return;
     if (speaking) { stop(); return; }
     window.speechSynthesis.cancel();
-    const available = voices.length ? voices : rankedVoices();
-    const voice = available.find((v) => v.voiceURI === voiceUri) ?? available[0];
+    const voice = rankedVoices()[0]; // auto best female voice, hidden
     setSpeaking(true);
     let i = 0;
     const speakNext = () => {
@@ -389,15 +386,6 @@ function ListenButton({ text, onSentence }: { text: string; onSentence: (i: numb
         )}
         {speaking ? "Stop" : "Listen"}
       </button>
-      {voices.length > 1 && (
-        <select aria-label="Zion's voice" value={voiceUri || voices[0]!.voiceURI}
-          onChange={(e) => { setVoiceUri(e.target.value); try { window.localStorage.setItem("qd-voice-uri", e.target.value); } catch { /* session */ } if (speaking) stop(); }}
-          className="glass-lite min-h-[44px] max-w-[168px] rounded-full px-3 text-[13px] font-medium text-[var(--text)] outline-none">
-          {voices.slice(0, 8).map((v) => (
-            <option key={v.voiceURI} value={v.voiceURI}>{v.name.replace(/^(Microsoft|Google)\s+/i, "")}</option>
-          ))}
-        </select>
-      )}
     </span>
   );
 }
