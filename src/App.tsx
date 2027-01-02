@@ -303,9 +303,11 @@ function voiceScore(v: SpeechSynthesisVoice): number {
   if (!lang.startsWith("en")) return -100;
   let score = lang === "en-us" ? 30 : lang.startsWith("en-") ? 18 : 10;
   if (/natural|neural|premium|enhanced|wavenet|journey|studio/.test(name)) score += 60;
-  if (/google us english/.test(name)) score += 45;
-  if (/microsoft (aria|jenny|guy|ana|christopher|eric|michelle)/.test(name)) score += 45;
-  if (/samantha|alex|daniel|karen|moira|tessa|fiona/.test(name)) score += 35;
+  // Default: warm natural woman teacher voice (V).
+  if (/aria|jenny|ana|michelle|samantha|karen|moira|tessa|fiona|zira|hazel|susan|catherine|joanna|salli|kendra|kimberly|amy|emma|nicole|victoria|allison|ava|serena|female|woman/.test(name)) score += 55;
+  if (/google us english/.test(name)) score += 45; // female on Chrome
+  if (/microsoft (aria|jenny|ana|michelle)/.test(name)) score += 45;
+  if (/guy|christopher|eric|alex|daniel|david|mark|george|male|man\b/.test(name)) score -= 45;
   if (/google/.test(name)) score += 20;
   if (/microsoft/.test(name)) score += 12;
   if (v.localService) score += 4;
@@ -356,7 +358,7 @@ function ListenButton({ text, onSentence }: { text: string; onSentence: (i: numb
       if (!clean) { speakNext(); return; }
       const u = new SpeechSynthesisUtterance(clean);
       if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = "en-US";
-      u.rate = 0.94; u.pitch = 1.0; u.volume = 1;
+      u.rate = 0.93; u.pitch = 0.98; u.volume = 1;
       u.onstart = () => onSentence(idx);
       u.onend = () => { timerRef.current = window.setTimeout(speakNext, /[?]$/.test(clean) ? 320 : 210); };
       u.onerror = () => { timerRef.current = window.setTimeout(speakNext, 120); };
