@@ -229,6 +229,7 @@ function Composer({
       </button>
       <textarea
         ref={ref}
+        data-qd-composer="true"
         aria-label="Message Zion"
         value={value}
         autoFocus={autoFocus}
@@ -415,7 +416,10 @@ function ZionParagraph({ text, highlight, marks }: { text: string; highlight: nu
   );
 }
 
-function ZionText({ text, highlight, marks = "full" }: { text: string; highlight: number; marks?: MarkMode }) {
+function ZionText({ text, highlight, marks = "full", onFollowUp, followUpDisabled }: {
+  text: string; highlight: number; marks?: MarkMode;
+  onFollowUp?: (question: string) => void; followUpDisabled?: boolean;
+}) {
   const { intro, sections, followUp } = splitZionReply(text);
   let offset = 0;
   const block = (t: string, key: string) => {
@@ -433,12 +437,22 @@ function ZionText({ text, highlight, marks = "full" }: { text: string; highlight
         </section>
       ))}
       {followUp && (
-        <div className="glass-lite qd-liquid mt-0.5 flex items-start gap-2 rounded-2xl px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.4),0_8px_22px_rgba(0,0,0,.16)]">
+        <button
+          type="button"
+          disabled={!onFollowUp || followUpDisabled}
+          onClick={() => onFollowUp?.(followUp)}
+          aria-label={`Ask Zion: ${followUp.replace(/\*\*/g, "")}`}
+          title="Tap to ask Zion this"
+          className="glass-lite qd-liquid group mt-0.5 flex w-full items-start gap-2 rounded-2xl px-3.5 py-2.5 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.4),0_8px_22px_rgba(0,0,0,.16)] transition hover:-translate-y-px hover:shadow-[inset_0_1px_0_rgba(255,255,255,.5),0_12px_28px_rgba(0,0,0,.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(46,125,79,.75)] active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+        >
           <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgba(46,125,79,.85)] text-[12px] font-bold text-white">?</span>
-          <p className="qd-wrap-anywhere min-w-0 text-[15.5px] font-medium leading-snug">
+          <span className="qd-wrap-anywhere min-w-0 flex-1 text-[15.5px] font-medium leading-snug">
             <MarkedText text={followUp} marks={marks} />
-          </p>
-        </div>
+            <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2e7d4f]">
+              {followUpDisabled ? "Zion is answering…" : "Tap to ask →"}
+            </span>
+          </span>
+        </button>
       )}
     </div>
   );
@@ -1961,6 +1975,26 @@ export function App() {
     doSend(HELP_TEXT[kind], mode, conversationId, { keepDraft: true });
   };
 
+  // Clickable follow-up (V): tapping Zion's follow-up glass box sends
+  // that exact question straight back to Zion in the SAME mode and
+  // conversation — no retyping. keepDraft so a half-typed message or
+  // attached photo is never swallowed, and skipWorkPrompt so a
+  // follow-up that mentions a problem does not pop the Work Mode
+  // prompt over a question Zion himself just suggested in Chat.
+  const askFollowUp = (question: string) => {
+    if (send.isPending || photoBusy || conversationId == null) return;
+    const clean = question.replace(/\*\*/g, "").trim();
+    if (!clean) return;
+    doSend(clean, mode, conversationId, { keepDraft: true, skipWorkPrompt: true });
+  };
+
+  // Quick check is for the STUDENT to answer, so clicking it must not
+  // send the question back to Zion to answer himself — it just puts
+  // the cursor in the composer, ready to type the answer.
+  const answerCheck = () => {
+    document.querySelector<HTMLTextAreaElement>('[data-qd-composer="true"]')?.focus();
+  };
+
   const goHome = () => {
     setView("home");
     setConversationId(null, mode);
@@ -2241,7 +2275,9 @@ export function App() {
                   )}
                   {messages.map((m, idx) => (
                     <MessageBubble key={m.id} msg={m} mode={mode} prevUserText={[...messages.slice(0, idx)].reverse().find((x) => x.role === "user")?.text ?? ""} showZion={settings.showZion} onOpenCards={() => setView("cards")}
-                      onHelp={m.id === latestZionId && !pendingText && !send.isPending ? askForHelp : undefined} />
+                      onHelp={m.id === latestZionId && !pendingText && !send.isPending ? askForHelp : undefined}
+                      onFollowUp={askFollowUp} followUpDisabled={send.isPending || !!pendingText || photoBusy}
+                      onAnswerCheck={answerCheck} />
                   ))}
                   {pendingText && (
                     <>
@@ -2682,7 +2718,11 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
   );
 }
 
-const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, onHelp, mode = "work", prevUserText = "" }: { msg: Msg; showZion: boolean; onOpenCards: () => void; onHelp?: (kind: HelpKind) => void; mode?: Mode; prevUserText?: string }) {
+const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, onHelp, onFollowUp, followUpDisabled, onAnswerCheck, mode = "work", prevUserText = "" }: {
+  msg: Msg; showZion: boolean; onOpenCards: () => void; onHelp?: (kind: HelpKind) => void;
+  onFollowUp?: (question: string) => void; followUpDisabled?: boolean; onAnswerCheck?: () => void;
+  mode?: Mode; prevUserText?: string;
+}) {
   const [highlight, setHighlight] = useState(-1);
   if (msg.role === "user") {
     return (
@@ -2704,7 +2744,7 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
       {showZion && <ZionAvatar size={36} />}
       <div className="min-w-0 max-w-[92%] sm:max-w-[90%]">
         <div className="glass-lite qd-wrap-anywhere max-w-full overflow-hidden rounded-[22px] rounded-bl-md px-4 py-3 text-[16px] leading-relaxed text-[var(--text)] sm:text-[17px]">
-          <ZionText text={msg.text} highlight={highlight} marks={mode === "work" ? "full" : (/^\s*\*{0,2}\s*1\s*[.)]\s/m.test(msg.text) && /^\s*\*{0,2}\s*2\s*[.)]\s/m.test(msg.text) ? "info" : problemAsk ? "none" : "info")} />
+          <ZionText text={msg.text} highlight={highlight} onFollowUp={onFollowUp} followUpDisabled={followUpDisabled} marks={mode === "work" ? "full" : (/^\s*\*{0,2}\s*1\s*[.)]\s/m.test(msg.text) && /^\s*\*{0,2}\s*2\s*[.)]\s/m.test(msg.text) ? "info" : problemAsk ? "none" : "info")} />
           {msg.chatImage && mode === "chat" && <ChatImageCard image={msg.chatImage} problem={problemAsk} />}
           {msg.verifyHint && (
             <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[rgba(227,185,78,.2)] px-3.5 py-2.5 text-[13.5px] leading-snug text-[var(--text)]">
@@ -2713,10 +2753,18 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
             </p>
           )}
           {msg.checkQuestion && (
-            <div className="qd-inset-well mt-3 rounded-2xl bg-[rgba(127,168,140,.22)] px-3.5 py-2.5">
+            <button
+              type="button"
+              onClick={onAnswerCheck}
+              disabled={!onAnswerCheck || followUpDisabled}
+              aria-label={`Answer the quick check: ${msg.checkQuestion}`}
+              title="Tap to answer"
+              className="qd-inset-well mt-3 block w-full rounded-2xl bg-[rgba(127,168,140,.22)] px-3.5 py-2.5 text-left transition hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(46,125,79,.75)] active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+            >
               <span className="text-[12px] font-semibold uppercase tracking-[0.2em] text-[#2e7d4f]">Quick check</span>
-              <p className="mt-0.5 text-[15px] font-medium leading-snug"><MathText text={msg.checkQuestion} variant="inline" /></p>
-            </div>
+              <span className="mt-0.5 block text-[15px] font-medium leading-snug"><MathText text={msg.checkQuestion} variant="inline" /></span>
+              <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2e7d4f]">Tap to answer ↓</span>
+            </button>
           )}
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
