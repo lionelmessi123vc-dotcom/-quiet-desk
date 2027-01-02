@@ -275,6 +275,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - Be genuinely useful for ANYTHING they ask — school, games, sports, life. If they ask how to win/do something, tell them exactly how, with specifics. Guide homework with small steps instead of dumping the final answer; everything else, answer directly.
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
 - reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Give FULL info: usually 180-300 words (3-4 short paragraphs) so the student actually learns it — direct answer first, then why/how it works, a concrete example, and one interesting/useful detail. For a person, place, event, or thing they ask about: who/what, when, why they matter, key facts/numbers, and what happened next. Never leave them needing to ask again for basic info. Shorter only for a quick check/practice answer or small talk. Use real numbers/names. For school work the board's middle shows the worked lines (numbers/terms) with step pictures below, so your reply carries the explanation of WHY each line follows, plus a concrete example; do not just read the board lines back. Never describe the board drawing. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
+- SIMPLE FACTUAL IN WORK MODE = SHORT + IMAGE BOARD, NO LONG STEPS: a quick fact ask (capital of US/state/country, what state/city/year, when, how many, who wrote/won, where is X) gets a SHORT left reply: the answer first in bold, then ONLY the one important detail worth remembering, then a follow-up question is fine — about 40-70 words total, never 180-300, no lesson, no history essay. Board = mode "portrait": title = the answer subject, center = 2-3 short identifying lines max (answer; the important detail; one locating fact), steps = exactly ONE fallback drawing (landmark/globe/person as fits, caption = subject name), plugs = [], graph/english/lesson/essayMarkup = null, checkQuestion = null, flashcards = []. board.photoQueries = [{query: exact answer subject, caption: labeled name}] FIRST so the board shows the subject image taped in its box with its label — e.g. capital of the US -> query "Washington, D.C.", caption "Washington, D.C.", center ["Washington, D.C.", "Capital of the United States", "On the Potomac River"]; a city/place photo is perfect (a map only if it is a real labeled map photo, never a faint diagram). One image is enough; add a second only if reply explicitly names another subject. This overrides the full-info reply, every-subject lesson, and 3-6 steps rules below.
 - FIRST DECIDE board.mode — STEPS or PORTRAIT. This choice matters: draw what the student is actually asking to see.
   * mode "portrait" when they ask WHO someone is or WHAT a person/place/animal/object looks like: board.center = 2-4 identifying fact lines (name; dates/role; known for; key fact). steps = 1-3 appearance drawings with visible-feature captions. board.photoQueries = 1-4 EXACT subjects explicitly named/described in your reply or the question, MAIN subject first and mandatory with exact full name/species (Wikipedia exact-title face). Fewer is correct when fewer subjects are mentioned — never pad. NEVER invent context: no habitat/mountain/forest/city/region/location unless that exact named place is explicitly mentioned; never a stadium unless reply names that specific stadium; never generic "Stadium"/"Trophy"/"Laboratory". If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Query the recognizable WHOLE subject (e.g. "Bamboo", not "bamboo shoots") unless the detail itself is the topic. Captions match the exact photo. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy.
   * mode "steps" for everything else: how something works, a process, math, science working, essay structure, strategy, how to do something. Steps mode is exactly as described below (center = worked lines, steps = 3-6 stage pictures in order with arrows/numbers).
@@ -1184,12 +1185,13 @@ function clampZion(z, mode, userText = "") {
   if (z?.board && (z.board.diagram || z.board.graph || z.board.english || z.board.lesson || (Array.isArray(z.board.essayMarkup) && z.board.essayMarkup.length) || (Array.isArray(z.board.diagrams) && z.board.diagrams.length) || (Array.isArray(z.board.steps) && z.board.steps.length) || (Array.isArray(z.board.center) && z.board.center.length) || z.board.equation)) {
     const caption = (s) => String(s ?? "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
       .split(" ").filter(Boolean).slice(0, 6).join(" ").slice(0, 60);
-    const essayMarkup = clampEssayMarkup(z.board.essayMarkup);
+    const simpleFact = isSimpleFactualAsk(userText);
+    const essayMarkup = simpleFact ? [] : clampEssayMarkup(z.board.essayMarkup);
     const essayOutline = (essayMarkup.length || z.board.english) ? clampEssayOutline(z.board.essayOutline) : [];
-    let english = clampEnglish(z.board.english);
-    const lesson = english || essayMarkup.length ? null : clampLesson(z.board.lesson);
-    const boardMode = (essayMarkup.length || english || lesson) ? "steps" : z.board.mode === "portrait" ? "portrait" : "steps";
-    const maxSteps = boardMode === "portrait" ? 3 : 6;
+    let english = simpleFact ? null : clampEnglish(z.board.english);
+    const lesson = simpleFact || english || essayMarkup.length ? null : clampLesson(z.board.lesson);
+    const boardMode = simpleFact ? "portrait" : (essayMarkup.length || english || lesson) ? "steps" : z.board.mode === "portrait" ? "portrait" : "steps";
+    const maxSteps = simpleFact ? 1 : boardMode === "portrait" ? 3 : 6;
     // Preferred: steps[{diagram,caption}] (3-6 steps mode, 1-3 portrait). Fallback: diagrams[] /
     // diagram from older model output, captioned from any step text given.
     let steps = (Array.isArray(z.board.steps) ? z.board.steps : [])
@@ -1205,7 +1207,7 @@ function clampZion(z, mode, userText = "") {
     // lone equation string from older model output.
     let center = (Array.isArray(z.board.center) ? z.board.center : [])
       .map((line) => normalizeMath(String(line ?? "").replace(/\s+/g, " ").trim()).slice(0, 110))
-      .filter(Boolean).slice(0, boardMode === "portrait" ? 4 : 6);
+      .filter(Boolean).slice(0, simpleFact ? 3 : boardMode === "portrait" ? 4 : 6);
     if (!center.length && z.board.equation) center = [normalizeMath(String(z.board.equation).trim()).slice(0, 110)].filter(Boolean);
     // Plug-in arrows: max 3, short labels only (a = 1 -> 2a), deduped.
     const plugSeen = new Set();
@@ -1252,7 +1254,7 @@ function clampZion(z, mode, userText = "") {
     // English: structured board replaces generic step drawings.
     // Derive one from an English center + repeated book steps if
     // Gemini forgot it (the 4-identical-books screenshot bug).
-    if (!english && !essayMarkup.length) {
+    if (!simpleFact && !english && !essayMarkup.length) {
       english = deriveEnglish(center, steps, z.board.title || z.topic);
     }
     if (english) {
@@ -1304,10 +1306,10 @@ function clampZion(z, mode, userText = "") {
       };
     }
   }
-  out.checkQuestion = z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
+  out.checkQuestion = mode === "work" && isSimpleFactualAsk(userText) ? null : z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
   out.topic = z?.topic ? String(z.topic).slice(0, 80) : (out.board?.title ?? null);
   out.checkResult = ["correct", "partial", "incorrect"].includes(z?.checkResult) ? z.checkResult : null;
-  out.flashcards = Array.isArray(z?.flashcards)
+  out.flashcards = mode === "work" && isSimpleFactualAsk(userText) ? [] : Array.isArray(z?.flashcards)
     ? z.flashcards.slice(0, 3).filter((c) => c?.front && c?.back).map((c) => ({
         front: String(c.front).slice(0, 240), back: String(c.back).slice(0, 400),
         topic: String(c.topic || out.topic || "General").slice(0, 80),
