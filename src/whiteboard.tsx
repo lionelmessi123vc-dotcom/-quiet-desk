@@ -948,8 +948,18 @@ const asKind = (d: unknown): IlloKind | null =>
 
 function pickSteps(board: Board): BoardStepView[] {
   // New shape: steps[{diagram, caption}] — the source of truth.
+  const GENERIC_STEP_KINDS = new Set(["spark", "bulb", "target", "stairs", "shield", "gear", "scale"]);
   const fromSteps = (board.steps ?? [])
-    .map((s: any) => ({ kind: asKind(s?.diagram), caption: shortCaption(s.caption), detail: String(s.detail ?? s.description ?? "").replace(/\s+/g," ").trim().slice(0,180) }))
+    .map((s: any) => {
+      let kind = asKind(s?.diagram);
+      const caption = shortCaption(s.caption);
+      const text = `${caption} ${s.detail ?? ""}`.toLowerCase();
+      // Old-history QA: wrong/generic drawings never re-render.
+      if (kind === "bone" && /finger|hand|thumb|palm/.test(text)) kind = "hand";
+      if (kind === "dog" && /panda/.test(text)) kind = "panda";
+      if (kind && GENERIC_STEP_KINDS.has(kind) && !text.includes(kind)) kind = null;
+      return { kind, caption, detail: String(s.detail ?? s.description ?? "").replace(/\s+/g," ").trim().slice(0,180) };
+    })
     .filter((s): s is BoardStepView => !!s.kind);
   if (fromSteps.length) return fromSteps.slice(0, 6);
   // Legacy stored boards: diagrams[] (+ old {label,detail} steps, whose
@@ -1315,7 +1325,7 @@ export function ChatDrawing({ kind }: { kind: string }) {
 function IllustrationRow({ board, baseDelay, compact = false }: { board: Board; baseDelay: number; compact?: boolean }) {
   const steps = pickSteps(board);
   if (!steps.length) return null;
-  const imgW = compact ? 118 : 168;
+  const imgW = compact ? "min(34cqw,118px)" : "min(38cqw,168px)";
   return (
     <div className="mx-auto w-full max-w-[720px] px-3 py-2 sm:px-6" role="img"
       aria-label={`Step by step for ${board.title || "this topic"}: ${steps.map((s, i) => `${i + 1}. ${s.caption || s.kind}${s.detail ? ` — ${s.detail}` : ""}`).join("; ")}`}>
@@ -1347,12 +1357,12 @@ function IllustrationRow({ board, baseDelay, compact = false }: { board: Board; 
               {/* description beside image, wraps fully, never clipped */}
               <div className="qd-board-pop min-w-0 flex-1 py-1" style={vars(delay + 0.35)}>
                 {step.caption && (
-                  <p className="break-words leading-tight" style={{ color, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: compact ? 27 : 31 }}>
+                  <p className="break-words leading-tight" style={{ color, fontFamily: "Caveat, cursive", fontWeight: 700, fontSize: compact ? "clamp(1.15rem,5.4cqw,1.7rem)" : "clamp(1.25rem,6cqw,1.95rem)" }}>
                     {step.caption}
                   </p>
                 )}
                 {step.detail && (
-                  <p className="mt-0.5 break-words leading-snug" style={{ color: INK, fontFamily: "Caveat, cursive", fontWeight: 600, fontSize: compact ? 23 : 25 }}>
+                  <p className="mt-0.5 break-words leading-snug" style={{ color: INK, fontFamily: "Caveat, cursive", fontWeight: 600, fontSize: compact ? "clamp(1rem,4.8cqw,1.45rem)" : "clamp(1.05rem,5.2cqw,1.55rem)" }}>
                     {step.detail}
                   </p>
                 )}

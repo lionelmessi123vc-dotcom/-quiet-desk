@@ -279,52 +279,121 @@ type SpeechRec = {
 
 /* ---------------- listen (opt-in TTS) ---------------- */
 
+/* Natural free TTS: pick the best English voice the device offers
+   (neural/natural/premium first), clean markdown/math into spoken
+   words, natural rate/pitch, real pauses between sentences. */
+function spokenText(raw: string): string {
+  return raw
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/[*_`#>|]/g, " ")
+    .replace(/([A-Za-z0-9])²/g, "$1 squared").replace(/([A-Za-z0-9])³/g, "$1 cubed")
+    .replace(/√\s*\(?([^)\s]+)\)?/g, "square root of $1")
+    .replace(/π/g, " pi ").replace(/θ/g, " theta ").replace(/Δ/g, " delta ")
+    .replace(/(\d+)\s*\/\s*(\d+)/g, "$1 over $2")
+    .replace(/=/g, " equals ").replace(/\+/g, " plus ").replace(/×/g, " times ")
+    .replace(/÷/g, " divided by ").replace(/→/g, " becomes ").replace(/≈/g, " is about ")
+    .replace(/≤/g, " is at most ").replace(/≥/g, " is at least ").replace(/≠/g, " is not ")
+    .replace(/(\d)\s*-\s*(\d)/g, "$1 minus $2").replace(/^-/gm, "")
+    .replace(/[✓✔✗✕•·—–]/g, ", ").replace(/[^\x00-\x7F]/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+function voiceScore(v: SpeechSynthesisVoice): number {
+  const name = v.name.toLowerCase(); const lang = (v.lang || "").toLowerCase();
+  if (!lang.startsWith("en")) return -100;
+  let score = lang === "en-us" ? 30 : lang.startsWith("en-") ? 18 : 10;
+  if (/natural|neural|premium|enhanced|wavenet|journey|studio/.test(name)) score += 60;
+  if (/google us english/.test(name)) score += 45;
+  if (/microsoft (aria|jenny|guy|ana|christopher|eric|michelle)/.test(name)) score += 45;
+  if (/samantha|alex|daniel|karen|moira|tessa|fiona/.test(name)) score += 35;
+  if (/google/.test(name)) score += 20;
+  if (/microsoft/.test(name)) score += 12;
+  if (v.localService) score += 4;
+  if (/compact|espeak|robot|eloquence|fred|albert|zarvox|trinoids|whisper|bad news|good news|bells|boing|bubbles|cellos|deranged|hysterical|pipe organ|superstar/.test(name)) score -= 80;
+  return score;
+}
+function rankedVoices(): SpeechSynthesisVoice[] {
+  try {
+    return [...window.speechSynthesis.getVoices()]
+      .filter((v) => (v.lang || "").toLowerCase().startsWith("en"))
+      .sort((a, b) => voiceScore(b) - voiceScore(a));
+  } catch { return []; }
+}
 function ListenButton({ text, onSentence }: { text: string; onSentence: (i: number) => void }) {
   const [speaking, setSpeaking] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceUri, setVoiceUri] = useState<string>(() => {
+    try { return window.localStorage.getItem("qd-voice-uri") ?? ""; } catch { return ""; }
+  });
+  const timerRef = useRef<number | null>(null);
   const sentences = useMemo(() => text.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g) ?? [text], [text]);
-
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const load = () => setVoices(rankedVoices());
+    load();
+    window.speechSynthesis.addEventListener?.("voiceschanged", load);
+    return () => window.speechSynthesis.removeEventListener?.("voiceschanged", load);
+  }, []);
   const stop = () => {
+    if (timerRef.current) window.clearTimeout(timerRef.current);
     window.speechSynthesis?.cancel();
     setSpeaking(false);
     onSentence(-1);
   };
   useEffect(() => () => { window.speechSynthesis?.cancel(); }, []);
-
   const toggle = () => {
     if (!("speechSynthesis" in window)) return;
     if (speaking) { stop(); return; }
     window.speechSynthesis.cancel();
+    const available = voices.length ? voices : rankedVoices();
+    const voice = available.find((v) => v.voiceURI === voiceUri) ?? available[0];
     setSpeaking(true);
-    sentences.forEach((s, i) => {
-      const u = new SpeechSynthesisUtterance(s.trim());
-      u.rate = 0.96;
-      u.pitch = 1.02;
-      u.onstart = () => onSentence(i);
-      if (i === sentences.length - 1) u.onend = () => { setSpeaking(false); onSentence(-1); };
+    let i = 0;
+    const speakNext = () => {
+      if (i >= sentences.length) { setSpeaking(false); onSentence(-1); return; }
+      const clean = spokenText(sentences[i]!);
+      const idx = i; i += 1;
+      if (!clean) { speakNext(); return; }
+      const u = new SpeechSynthesisUtterance(clean);
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = "en-US";
+      u.rate = 0.94; u.pitch = 1.0; u.volume = 1;
+      u.onstart = () => onSentence(idx);
+      u.onend = () => { timerRef.current = window.setTimeout(speakNext, /[?]$/.test(clean) ? 320 : 210); };
+      u.onerror = () => { timerRef.current = window.setTimeout(speakNext, 120); };
       window.speechSynthesis.speak(u);
-    });
+    };
+    speakNext();
   };
-
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={speaking ? "Stop listening" : "Listen to Zion read this aloud"}
-      className="glass-lite inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]"
-    >
-      {speaking ? (
-        <span className="flex h-4 items-center gap-[3px]" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i} className="w-[3px] rounded-full bg-[#2e7d4f]" style={{ height: 14, animation: `qd-sound-bar .7s ease-in-out ${i * 0.13}s infinite` }} />
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <button
+        type="button" onClick={toggle}
+        aria-label={speaking ? "Stop listening" : "Listen to Zion read this aloud"}
+        className="glass-lite inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]"
+      >
+        {speaking ? (
+          <span className="flex h-4 items-center gap-[3px]" aria-hidden="true">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="w-[3px] rounded-full bg-[#2e7d4f]" style={{ height: 14, animation: `qd-sound-bar .7s ease-in-out ${i * 0.13}s infinite` }} />
+            ))}
+          </span>
+        ) : (
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+          </svg>
+        )}
+        {speaking ? "Stop" : "Listen"}
+      </button>
+      {voices.length > 1 && (
+        <select aria-label="Zion's voice" value={voiceUri || voices[0]!.voiceURI}
+          onChange={(e) => { setVoiceUri(e.target.value); try { window.localStorage.setItem("qd-voice-uri", e.target.value); } catch { /* session */ } if (speaking) stop(); }}
+          className="glass-lite min-h-[44px] max-w-[168px] rounded-full px-3 text-[13px] font-medium text-[var(--text)] outline-none">
+          {voices.slice(0, 8).map((v) => (
+            <option key={v.voiceURI} value={v.voiceURI}>{v.name.replace(/^(Microsoft|Google)\s+/i, "")}</option>
           ))}
-        </span>
-      ) : (
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
-        </svg>
+        </select>
       )}
-      {speaking ? "Stop" : "Listen"}
-    </button>
+    </span>
   );
 }
 
@@ -1643,11 +1712,15 @@ export function App() {
   const setConversationId = useCallback((id: number | null, m?: Mode) => {
     setModeConv((prev) => ({ ...prev, [m ?? mode]: id }));
   }, [mode]);
-  const [modeDraft, setModeDraft] = useState<Record<Mode, string>>({ work: "", chat: "" });
-  const composer = modeDraft[mode];
+  // Drafts belong to a conversation, not just a mode: opening an old
+  // chat must not show another chat's half-typed draft.
+  const [modeDraft, setModeDraft] = useState<Record<string, string>>({});
+  const draftKey = `${mode}:${modeConv[mode] ?? "new"}`;
+  const composer = modeDraft[draftKey] ?? "";
   const setComposer = useCallback((v: string, m?: Mode) => {
-    setModeDraft((prev) => ({ ...prev, [m ?? mode]: v }));
-  }, [mode]);
+    const mm = m ?? mode;
+    setModeDraft((prev) => ({ ...prev, [`${mm}:${modeConv[mm] ?? "new"}`]: v }));
+  }, [mode, modeConv]);
   const [pending, setPending] = useState<{ mode: Mode; text: string; photo: string | null } | null>(null);
   const pendingText = pending && pending.mode === mode ? pending.text : null;
   const setPendingText = (text: string | null, m: Mode = mode) =>
@@ -1719,8 +1792,12 @@ export function App() {
     queryKey: ["conversation", conversationId],
     queryFn: () => api.getConversation({ id: conversationId ?? 0 }),
     enabled: conversationId != null,
+    staleTime: Infinity, // local store; invalidated on send/delete
   });
-  const messages: Msg[] = conversationId != null ? conversation.data?.messages ?? [] : [];
+  // Exact restore: never render another conversation's cached messages
+  // while this one loads (blank/different history bug).
+  const messages: Msg[] = conversationId != null && conversation.data?.conversation?.id === conversationId
+    ? conversation.data.messages : [];
   // Help pills live only under the NEWEST Zion reply: tapping one on an
   // old reply would re-explain the wrong thing, and a row under every
   // reply would crowd the conversation.
@@ -1738,13 +1815,18 @@ export function App() {
       if (m.role === "user") lastQuestion = m.text;
       else if (m.board) out.push({ board: m.board, key: m.id, question: lastQuestion });
     }
-    if (boardView.kind === "board" && !out.some((b) => b.key === boardView.key)) {
+    if (boardView.kind === "board" && boardView.convId === conversationId && !out.some((b) => b.key === boardView.key)) {
       out.push({ board: boardView.board, key: boardView.key, question: lastQuestion });
     }
     return out;
-  }, [messages, boardView]);
+  }, [messages, boardView, conversationId]);
   const boardScrollRef = useRef<HTMLDivElement>(null);
-  const boardScrollPos = useRef<Record<string, number>>({});
+  const boardScrollPos = useRef<Record<string, number>>((() => { try { return JSON.parse(window.localStorage.getItem("qd-board-scroll-v1") ?? "{}"); } catch { return {}; } })());
+  const chatScrollPos = useRef<Record<string, number>>((() => { try { return JSON.parse(window.localStorage.getItem("qd-chat-scroll-v1") ?? "{}"); } catch { return {}; } })());
+  const saveScroll = (store: typeof boardScrollPos, key: string, top: number, lsKey: string) => {
+    store.current[key] = top;
+    try { window.localStorage.setItem(lsKey, JSON.stringify(store.current)); } catch { /* session only */ }
+  };
   const boardScrollKey = `${modeConv.work ?? "new"}`;
   useEffect(() => {
     if (mode !== "work" || view !== "chat") return;
@@ -1802,19 +1884,31 @@ export function App() {
     return () => clearTimeout(t);
   }, [loading, profile, personalizeOpen, tutorialOpen]);
 
+  const lastChatKeyRef = useRef<string>("");
+  const lastMsgCountRef = useRef(0);
   useEffect(() => {
     if (view !== "chat") return;
     const el = scrollRef.current;
     if (!el) return;
-    // Your question (pending) and Zion's newest reply must be ON screen:
-    // scroll after layout paints, again after photos/board settle.
-    // Instant for the question so it never flies to the top unseen.
-    const go = (behavior: ScrollBehavior) => { el.scrollLeft = 0; el.scrollTo({ top: el.scrollHeight, behavior }); };
-    go(pendingText ? "auto" : "smooth");
-    const raf = requestAnimationFrame(() => requestAnimationFrame(() => go("auto")));
-    const t = setTimeout(() => go("auto"), 380);
-    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
-  }, [messages.length, pendingText, view, mode, sendError]);
+    const key = `${mode}:${conversationId ?? "new"}`;
+    const opened = lastChatKeyRef.current !== key;
+    const grew = messages.length > lastMsgCountRef.current;
+    lastChatKeyRef.current = key;
+    lastMsgCountRef.current = messages.length;
+    // Opening an old chat restores ITS scroll (or latest if never
+    // scrolled); only a new question/reply jumps to the bottom.
+    const saved = chatScrollPos.current[key];
+    const go = () => {
+      el.scrollLeft = 0;
+      el.scrollTop = opened && !pendingText && saved != null ? saved : el.scrollHeight;
+    };
+    if (opened || grew || pendingText || sendError) {
+      go();
+      const raf = requestAnimationFrame(() => requestAnimationFrame(go));
+      const t = setTimeout(go, 380);
+      return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+    }
+  }, [messages.length, pendingText, view, mode, sendError, conversationId]);
 
   const saveProfile = useMutation({
     mutationFn: (p: Profile) => api.saveProfile(p),
@@ -2098,8 +2192,16 @@ export function App() {
   };
 
   const openConversation = (id: number, m: Mode) => {
+    // Prefetch the exact stored conversation so restore is instant
+    // and identical: same messages, boards, images, mode.
+    void queryClient.prefetchQuery({
+      queryKey: ["conversation", id],
+      queryFn: () => api.getConversation({ id }),
+      staleTime: Infinity,
+    });
+    removePhoto(); // an attachment from another chat must not leak in
     setConversationId(id, m);
-    if (m === "work") setBoardView({ kind: "derive", convId: id });
+    setBoardView(m === "work" ? { kind: "derive", convId: id } : { kind: "empty", convId: null });
     setMode(m);
     setView("chat");
     setDrawer(false);
@@ -2319,8 +2421,11 @@ export function App() {
             <div className={`grid min-h-0 min-w-0 max-w-full flex-1 gap-3 sm:gap-4 ${mode === "work" ? "grid-rows-[minmax(0,1.02fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-1" : ""}`}>
               {/* conversation column */}
               <section className="flex min-h-0 min-w-0 max-w-full flex-col" aria-label="Conversation with Zion">
-                <div ref={scrollRef} className="qd-scroll min-h-0 min-w-0 max-w-full flex-1 space-y-4 overflow-x-hidden overflow-x-hidden overflow-y-auto px-1 py-2">
-                  {messages.length === 0 && !pendingText && (
+                <div ref={scrollRef} onScroll={(e) => saveScroll(chatScrollPos, `${mode}:${conversationId ?? "new"}`, e.currentTarget.scrollTop, "qd-chat-scroll-v1")} className="qd-scroll min-h-0 min-w-0 max-w-full flex-1 space-y-4 overflow-x-hidden overflow-x-hidden overflow-y-auto px-1 py-2">
+                  {conversationId != null && conversation.isLoading && messages.length === 0 && (
+                    <p role="status" className="py-10 text-center text-sm italic text-[var(--ink-on-scene)]">Restoring this conversation…</p>
+                  )}
+                  {messages.length === 0 && !pendingText && !conversation.isLoading && (
                     <div className="flex h-full flex-col items-center justify-center text-center">
                       <SproutMark size={52} />
                       <p className="mt-3 max-w-[300px] font-[family-name:var(--font-serif)] text-xl text-[var(--ink-on-scene)]">
@@ -2383,7 +2488,7 @@ export function App() {
               {/* whiteboard column */}
               {mode === "work" && (
                 <section data-tour="whiteboard" ref={boardScrollRef}
-                  onScroll={(e) => { boardScrollPos.current[boardScrollKey] = e.currentTarget.scrollTop; }}
+                  onScroll={(e) => saveScroll(boardScrollPos, boardScrollKey, e.currentTarget.scrollTop, "qd-board-scroll-v1")}
                   className="qd-scroll order-first min-h-0 min-w-0 max-w-full space-y-4 overflow-x-hidden overflow-x-hidden overflow-y-auto py-1 lg:order-none lg:py-3" aria-label="Teaching whiteboards">
                   {boardHistory.length === 0 && !pendingText && <EmptyBoard />}
                   {boardHistory.map((b, i) => (
@@ -2674,8 +2779,19 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
   }, [lightbox]);
   const stored = (image.photos ?? []).filter((ph) => ph?.url);
   const all = stored.length ? stored : image.photo?.url ? [image.photo] : [];
-  const photos = all.filter((ph) => !failed.includes(ph.url)).slice(0, 4);
-  const diagram = image.diagram && !GENERIC_CHAT_DIAGRAMS.has(image.diagram) ? image.diagram : null;
+  // Old-history QA: faint diagrams/anatomy plates/maps/logos stored
+  // by older versions never re-render; subject drawing replaces them.
+  const photos = all.filter((ph) => !failed.includes(ph.url)
+    && !/(diagram|anatomy|schematic|labelled|labeled|engraving|map|logo|herbarium|microscop)/i.test(`${ph.url} ${ph.caption ?? ""}`)).slice(0, 4);
+  const subjectText = `${image.caption} ${image.description ?? ""}`.toLowerCase();
+  const subjectDiagram = /finger|hand|thumb|palm/.test(subjectText) ? "hand"
+    : /panda/.test(subjectText) ? "panda"
+    : /computer|laptop/.test(subjectText) ? "computer"
+    : /heart/.test(subjectText) ? "heartpump" : null;
+  const diagram = subjectDiagram
+    ?? (image.diagram && !GENERIC_CHAT_DIAGRAMS.has(image.diagram)
+      && !(image.diagram === "bone" && /finger|hand/.test(subjectText))
+      && !(image.diagram === "dog" && /panda/.test(subjectText)) ? image.diagram : null);
   // Chat math/problem: no card at all unless specific diagram.
   if (problem && !["graph", "triangle", "fraction"].includes(diagram ?? "")) return null;
   if (!photos.length && !diagram) return null;
@@ -2833,7 +2949,7 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
               <Icon d={I.cards} size={16} /> {msg.flashcardsSaved} {msg.flashcardsSaved === 1 ? "flashcard" : "flashcards"} saved
             </button>
           )}
-          <ListenButton text={msg.checkQuestion ? `${msg.text} ${msg.checkQuestion}` : msg.text} onSentence={setHighlight} />
+          <ListenButton text={msg.checkQuestion && !msg.text.includes(msg.checkQuestion) ? `${msg.text} ${msg.checkQuestion}` : msg.text} onSentence={setHighlight} />
         </div>
         {onHelp && (msg.board || msg.checkQuestion || msg.verifyHint || msg.chatImage) && (
           <div className="qd-fade-rise mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Need more help with this?">
