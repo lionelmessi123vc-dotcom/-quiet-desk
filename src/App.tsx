@@ -529,14 +529,14 @@ function ZionText({ text, highlight, marks = "full", onFollowUp, followUpDisable
 }
 
 /* ---------------- personalization (5 steps, REQUIRED) ----------------
-   No skip: Zion actually teaches differently from these answers
-   (especially learning style), so every step must be answered
-   before the desk can be used. Existing profiles that skipped
-   earlier (onboarded but fields empty) are prompted to finish. */
+   First-time onboarding only: no skip, so name, grade, subject,
+   learning style, and goal must all be answered before the desk
+   can be used. Existing profiles that skipped earlier (onboarded
+   but fields empty) are prompted to finish. */
 
 const GRADE_OPTS = ["Elementary", "Middle school", "High school", "College", "Just curious"];
 const SUBJECT_OPTS = ["Math", "Science", "English", "History", "Languages", "Something else"];
-const STYLE_OPTS = ["Step by step", "Examples first", "Draw it for me", "Practice questions", "Direct answer"];
+const STYLE_OPTS = ["Step by step", "Examples first", "Draw it for me", "Practice questions"];
 const profileComplete = (p: Profile | null | undefined): boolean =>
   Boolean(p && p.name.trim() && p.grade && p.subject && STYLE_OPTS.includes(p.style) && p.goal);
 const GOAL_OPTS = ["Pass my class", "Ace the test", "Understand deeply", "Build a daily habit"];
@@ -579,7 +579,7 @@ function Personalize({
     },
     {
       title: "How do you learn best?",
-      sub: "Required — Zion really teaches this way: examples first means a worked example, then your turn on the board.",
+      sub: "Zion will lean into this every time.",
       body: <Chips options={STYLE_OPTS} value={draft.style} pick={(v) => setDraft({ ...draft, style: v })} label="Learning style" />,
     },
     {
@@ -612,7 +612,7 @@ function Personalize({
         <h2 className="mt-5 font-[family-name:var(--font-serif)] text-[28px] font-medium leading-tight text-[var(--text)]">{current.title}</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">{current.sub}</p>
         <div className="mt-5">{current.body}</div>
-        {!canContinue && <p className="mt-4 text-sm font-medium text-[var(--dim)]">Pick one to continue — Zion needs this to teach you your way.</p>}
+        {!canContinue && <p className="mt-4 text-sm font-medium text-[var(--dim)]">Answer this step to continue.</p>}
         <div className="mt-6 flex items-center justify-between">
           <button
             type="button" disabled={step === 0} onClick={() => setStep(step - 1)}
