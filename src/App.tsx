@@ -1624,6 +1624,7 @@ const QD_FACTS: { title: string; body: string }[] = [
   { title: "It remembers how you learn", body: "Your grade, hardest subject, and learning style shape every explanation — examples first, step by step, your way." },
   { title: "Flashcards that stick", body: "Cards save themselves from your lessons and come back right before you'd forget them. A few minutes a day compounds." },
   { title: "See your progress", body: "Weekly, monthly, and yearly recaps show what you studied, how long, and what's getting stronger — proof it's working." },
+  { title: "Music made for focus", body: "Slow, low, no lyrics, no surprises — Piano, Pad, or Brown, built to sit quietly under your thinking and help you lock in. It never starts on its own; you press play when you want it." },
 ];
 function QuietDeskFacts({ onContinue }: { onContinue: () => void }) {
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -1644,8 +1645,8 @@ function QuietDeskFacts({ onContinue }: { onContinue: () => void }) {
           Here's how smart Quiet Desk really is:
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          {QD_FACTS.map((f) => (
-            <section key={f.title} className="glass-lite qd-inset-well rounded-2xl px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_6px_18px_rgba(0,0,0,.14)]">
+          {QD_FACTS.map((f, i) => (
+            <section key={f.title} className={`glass-lite qd-inset-well rounded-2xl px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_6px_18px_rgba(0,0,0,.14)]${i === QD_FACTS.length - 1 ? " sm:col-span-2" : ""}`}>
               <h3 className="text-[15px] font-semibold text-[var(--text)]">{f.title}</h3>
               <p className="mt-1 text-[14px] leading-relaxed text-[var(--dim)]">{f.body}</p>
             </section>
