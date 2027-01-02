@@ -239,7 +239,7 @@ ALWAYS
 - MATH NOTATION — ALL MATHS, reply AND board AND checkQuestion AND verifyHint: write proper symbols, never keyboard math. Exponents x² (never x^2 or x2), roots √(x) / ∛(x) (never sqrt(x)), ± (never +/-), fractions as a/b — the app stacks them big on the board and keeps them inline at full size in your reply text, so write (5 + 1)/2 in prose and never describe a fraction in words, π θ α β Δ, geometry ∠ABC, 90°, △ABC, ∥ ⊥ ≅ ∼, trig sin²x, cos θ, tan⁻¹, log₂, calculus ∫ ∑ ∏ ∞ → lim, dy/dx, comparisons ≠ ≤ ≥ ≈, sets ∈ ∉ ⊂ ∪ ∩ ∅, coordinates (3, -2), units with exponents m/s², cm², kg·m/s. Never write x^2, sqrt(, +/-, pi for π, <=, ->, or '2 times 1' for 2(1) in a formula.
 ${hasPhoto ? `
 THE STUDENT ATTACHED A PHOTO
-- Look at the photo carefully first. Say briefly what you can see so they know you read it right (the topic, the problem number, the key words). If part is blurry or cut off, say exactly which part and ask for a clearer photo of just that part — never guess unreadable text.
+- Look at the photo carefully first. Say briefly what you can see so they know you read it right (the topic, the problem number, the key words). If part is blurry or cut off, say exactly which part and ask for a clearer photo of just that part — never guess unreadable text. EXCEPTION: in Chat Mode, if the screenshot/photo asks one simple factual question (capital/state/date/name), skip the description entirely and just give the short direct answer (see Chat length tiers).
 - If it is notes: summarize the key ideas in plain words in your reply, and put the worked lines in board.center (numbers/terms from the photo) with step pictures and short captions below.
 - If it is a worksheet or homework problem: do NOT just give the final answer. Start from what the problem is asking, teach the first step in your reply, put the problem + setup in board.center ending with a 'Your turn' line (never the final answer), step pictures below, and let them try the next step. If there are several problems, start with the first one they mention (or the first visible one) and say you'll go one at a time.
 - If it is their own worked answer: check each line, find the first line where it goes wrong, and fix just that.
@@ -262,7 +262,10 @@ CHAT MODE — JUST TALK
   * caption = one short line naming the main picture (max 8 words). Never describe the images in your reply text; the captions do that.
 - If they paste their own writing/essay in Chat Mode asking what is wrong or to fix grammar: fix the grammar immediately in reply, name the main pattern, improve the weakest sentence or two — never rewrite the whole essay for them — and tell them Work Mode puts the full highlighted markup on the whiteboard.
 - HIGHLIGHTS IN CHAT MODE: only for biography/info questions (who someone is, what something is, history/facts — e.g. Lionel Messi biography): wrap the really important facts (names, dates, teams, records, key terms) in **double asterisks**, 3-8 short phrases, never whole sentences; the app marker-highlights them. For math/problem/homework answers in Chat Mode: NO ** highlights at all — plain text, still include ALL the important info and steps in the reply, just unhighlighted.
-- Keep reply conversational and short: usually 100-180 words, full but warm, direct, no filler. End with your follow-up question as the last sentence, every time.`;
+- REPLY LENGTH FITS THE ASK — three tiers:
+  * SIMPLE FACTUAL = SHORT DIRECT ANSWER: a quick fact question (capital of a state/country, what state/city, when/what year, how many, who wrote/won, where is X) OR a screenshot/photo whose question is one simple fact: answer in 1-2 short sentences, max ~35 words, answer first, no essay, no background history, no image card unless they asked to see a picture, and NO follow-up question tacked on (this overrides the always-follow-up rule). Example shape: "The capital of Indiana is **Indianapolis**." Done. If the screenshot has several simple questions, one short line per answer.
+  * BIOGRAPHY/INFO (who someone is, tell me about X, what is X like): fuller, usually 100-180 words with the key-fact highlights above, ending with your follow-up question.
+  * Everything else conversational: warm and direct, no filler, follow-up question last.`;
   }
   return `${base}
 
@@ -702,6 +705,17 @@ const IMAGE_REQUEST_RE = /\b(show|give|send|find|get|display|post)\s+(me\s+)?(an
 function isImageRequest(text) { return IMAGE_REQUEST_RE.test(String(text || "")); }
 const SMALL_TALK_RE = /^\s*(hi|hello|hey|yo|good (morning|afternoon|evening|night)|thanks|thank you|how are you|what'?s up|sup)\b|\bi'?m (so |really |very )?(tired|sad|happy|bored|stressed|anxious|overwhelmed|lonely|angry|upset|sleepy|hungry)\b|\bi feel (tired|sad|happy|bored|stressed|anxious|overwhelmed|lonely|angry|upset)\b/i;
 function isSmallTalkAsk(text) { return SMALL_TALK_RE.test(String(text || "")); }
+/* Simple factual Chat ask (capital/state/date/how many/who wrote):
+   SHORT direct answer, no essay, no forced image, no follow-up
+   tacked on. Biography ("who is Messi", "tell me about X") is NOT
+   simple factual — that stays fuller with highlights. */
+const SIMPLE_FACTUAL_RE = /\b(capital of|what (state|city|country|year|date|day)|when (did|was|is)|how many|how much is|who (wrote|won|invented|painted|founded|is the president|is the capital)|where is|which (state|city|country|planet|ocean))\b/i;
+function isSimpleFactualAsk(text) {
+  const t = String(text || "").trim();
+  if (!t || t.length > 140) return false;
+  if (/\b(tell me about|biography|explain|why|how does|how do|describe|history of)\b/i.test(t)) return false;
+  return SIMPLE_FACTUAL_RE.test(t);
+}
 /* Last recognizable subject in the conversation: stored image
    caption/topic first, then exact animal, then what the student
    asked about, then a proper name in Zion's last replies. */
@@ -803,8 +817,8 @@ function fallbackDiagramFor(subject, reply, existing) {
 /* Zion always ends with a follow-up question so the conversation
    keeps going. Prompt asks for it; this enforces it if Gemini
    forgets. Work Mode checkQuestion counts as the follow-up. */
-function ensureFollowUp(zion, mode) {
-  if (zion.checkQuestion) return;
+function ensureFollowUp(zion, mode, skip = false) {
+  if (skip || zion.checkQuestion) return;
   const reply = String(zion.reply || "").trim();
   if (!reply || /\?\s*["')\]]?\s*$/.test(reply)) return;
   const subject = cleanSubject(
@@ -1351,6 +1365,13 @@ export default async function handler(req, res) {
       zion.board.photo = zion.board.photos[0] ?? null;
     }
     if (zion.board) delete zion.board.photoQueries;
+    const simpleFactual = mode === "chat" && !isImageRequest(text)
+      && (isSimpleFactualAsk(text)
+        // Screenshot/photo read as one simple fact: Gemini already
+        // answered short (prompt tier) — don't pad it back out.
+        || (!!image && !zion.verifyHint
+            && String(zion.reply || "").trim().split(/\s+/).length <= 45));
+    if (simpleFactual) zion.chatImage = null;
     if (mode === "chat" && isProblemAsk(text, !!image) && !isImageRequest(text)) {
       // Chat math/problem: NO image card unless specific diagram.
       const keep = specificProblemDiagram(text, zion.chatImage?.diagram);
@@ -1407,7 +1428,7 @@ export default async function handler(req, res) {
           zion.topic || zion.chatImage.caption, zion.reply, zion.chatImage.diagram);
       }
     }
-    ensureFollowUp(zion, mode);
+    ensureFollowUp(zion, mode, simpleFactual);
     if (zion.chatImage?.photoQueries?.length) {
       zion.chatImage.photos = await resolvePhotos(zion.chatImage.photoQueries);
       zion.chatImage.photo = zion.chatImage.photos[0] ?? null; // single-photo compat

@@ -1821,13 +1821,41 @@ export function App() {
   };
 
   const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean; skipWorkPrompt?: boolean }) => {
-    // Chat Mode problem/photo detection: offer the whiteboard first.
+    // Chat Mode problem detection — BEFORE solving. Math/science/
+    // calculus/geometry/physics/chemistry problems (typed or photo)
+    // belong in Work Mode: popup steers there strongly, Solve here
+    // stays available. Essay writing/corrections and simple
+    // questions/biography stay in Chat with NO popup.
     if (m === "chat" && !opts?.skipWorkPrompt && !opts?.keepDraft) {
       const hasPhoto = !!attachment;
-      const isProblem = hasPhoto ||
-        /\b(solve|calculate|homework|worksheet|equation|derivative|integral|essay|paragraph|grammar|conjugate|balance (the|this)|graph|prove|factor|simplify|translate|help me with (this|my) (problem|question|homework|essay))\b/i.test(text) ||
-        /\d\s*[-+*/=x×÷]\s*\d/.test(text) || /[a-z]\s*=\s*[-\d(]/i.test(text);
-      if (isProblem && text.trim()) {
+      const t = text.trim();
+      const writingAsk = /\b(essay|paragraph|thesis|grammar|punctuation|spelling|proofread|proofreading|writing|composition|topic sentence|conclusion|introduction)\b/i.test(t)
+        || /\b(fix|edit|rewrite|revise|correct|improve|check)\b[^.?!]{0,40}\b(my|this|the)?\s*(essay|paragraph|writing|sentence|grammar|draft|paper)\b/i.test(t)
+        || /\b(write|help me write|draft)\b[^.?!]{0,40}\b(essay|paragraph|paper|story|letter)\b/i.test(t);
+      const simpleAsk = /^(who|what|when|where|why|how)\b/i.test(t)
+        && !/\b(solve|calculate|compute|find|determine|prove|graph|balance|homework|worksheet|problem)\b/i.test(t)
+        && !/\d\s*[-+*/=x×÷^]\s*\d/.test(t);
+      const problemWords = /\b(solve|calculate|compute|evaluate|factor|simplify|expand|differentiate|integrate|derive|prove|graph|plot|sketch|homework|worksheet|problem set|equation|inequality|quadratic|polynomial|stoichiometry|molarity|chemical (equation|reaction)|balance (the|this|it)|punnett|is this (right|correct)|check my (work|answer|math|solution)|help me with (this|my) (problem|homework|worksheet|equation))\b/i.test(t)
+        || /\b(derivative|integral|limit|slope|intercept|vertex|area|volume|perimeter|circumference|hypotenuse)\b[^.?!]{0,30}\b(of|is|at|when|=|\d)/i.test(t)
+        || /\b(algebra|geometry|trigonometry|calculus|precalculus|physics|chemistry|biology|science|math)\b[^.?!]{0,40}\b(problem|homework|worksheet|question|help|solve|\d)/i.test(t)
+        || /\b(triangle|circle|angle|parabola|function)\b[^.?!]{0,40}(\d|=|sides?|radius|diameter|degrees?|°)/i.test(t)
+        || /\bfind\b[^.?!]{0,40}\b(x|y|the (value|angle|area|perimeter|volume|slope|derivative|integral|length|measure|solution|roots?|zeros?|vertex|intercept|force|velocity|acceleration|mass|energy|moles?|concentration))\b/i.test(t);
+      const equationLike = /\d\s*[-+*/=×÷^]\s*\d/.test(t)
+        || /\b[a-z]\s*=\s*[-\d(]/i.test(t)
+        || /\bf\s*\(\s*x\s*\)\s*=/i.test(t)
+        || /\b(sin|cos|tan|log|ln|sqrt)\s*\(/i.test(t)
+        || /\b\d+(\.\d+)?\s*(kg|g|mg|m\/s|m\/s²|km\/h|mph|newtons?|joules?|watts?|volts?|amps?|ohms?|moles?|mol|liters?|ml|cm|mm|meters?|feet|ft|inches|in)\b/i.test(t)
+        || /[²³√∫∑πθ°∠△]/.test(t);
+      const strongProblem = problemWords || equationLike;
+      // Writing wins over weak signals; an explicit solve/equation
+      // ask still counts as a problem even if it mentions an essay.
+      const explicitSolve = /\b(solve|calculate|compute|graph|equation|derivative|integral)\b/i.test(t) || equationLike;
+      const isProblem = writingAsk && !explicitSolve
+        ? false
+        : hasPhoto
+          ? !(writingAsk || (simpleAsk && /\b(who|what) is (this|that|he|she)\b/i.test(t)))
+          : strongProblem;
+      if (isProblem && (t || hasPhoto)) {
         setWorkPrompt({ text, convId, hasPhoto });
         return;
       }
@@ -2219,7 +2247,7 @@ export function App() {
 
       {/* Chat problem -> Work Mode offer: liquid glass popup */}
       {workPrompt && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Work this in Work Mode?"
+        <div className="fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Zion spotted a problem"
           style={{ background: "rgba(5,8,18,.45)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}
           onClick={() => setWorkPrompt(null)}>
           <div className="qd-fade-rise w-full max-w-[430px] rounded-[30px] p-6 text-center"
@@ -2231,11 +2259,11 @@ export function App() {
             }}
             onClick={(e) => e.stopPropagation()}>
             <p className="font-[family-name:var(--font-serif)] text-[26px] font-bold leading-tight text-white" style={{ textShadow: "0 2px 14px rgba(0,0,0,.45)" }}>
-              Work this in Work Mode?
+              Zion spotted a problem
             </p>
             <p className="mt-2 text-[15px] leading-relaxed text-white/90" style={{ textShadow: "0 1px 8px rgba(0,0,0,.4)" }}>
-              {workPrompt.hasPhoto ? "That photo looks like a problem. " : "That looks like a problem. "}
-              Zion can solve it step by step on the whiteboard.
+              {workPrompt.hasPhoto ? "That photo is a problem, and problems belong in Work Mode. " : "Problems belong in Work Mode. "}
+              Zion will solve it step by step on the whiteboard — that's where it makes sense.
             </p>
             <div className="mt-5 flex flex-col gap-2.5">
               <button type="button" autoFocus
@@ -2248,7 +2276,7 @@ export function App() {
                   boxShadow: "0 16px 34px rgba(22,163,74,.45), 0 4px 12px rgba(0,0,0,.35), inset 0 1.5px 0 rgba(255,255,255,.9), inset 0 -12px 20px rgba(0,60,25,.35)",
                   textShadow: "0 1px 6px rgba(0,60,25,.5)",
                 }}>
-                Yes — Work Mode
+                Go to Work Mode
               </button>
               <button type="button"
                 onClick={() => { const wp = workPrompt; setWorkPrompt(null); doSend(wp.text, "chat", wp.convId, { skipWorkPrompt: true }); }}
@@ -2260,7 +2288,7 @@ export function App() {
                   boxShadow: "0 16px 34px rgba(0,0,0,.4), inset 0 1.5px 0 rgba(255,255,255,.95), inset 0 -12px 20px rgba(255,255,255,.14)",
                   textShadow: "0 1px 8px rgba(0,0,0,.45)",
                 }}>
-                No — Solve it here
+                Solve here
               </button>
             </div>
           </div>
