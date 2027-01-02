@@ -340,6 +340,9 @@ function MarkedText({ text, marks = "full" }: { text: string; marks?: MarkMode }
     <>
       {parts.map((part, i) => {
         if (part.startsWith("**") && part.endsWith("**")) {
+          if (/^\*\*\s*\d{1,2}\s*[.)]/.test(part)) {
+            return <strong key={i} className="font-bold"><MathText text={part.slice(2, -2)} variant="inline" /></strong>;
+          }
           return (
             <mark key={i} className="rounded-[4px] px-1 font-semibold text-inherit"
               style={{ background: "linear-gradient(100deg, rgba(250,204,21,.55), rgba(250,204,21,.38))", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
@@ -363,20 +366,78 @@ function MarkedText({ text, marks = "full" }: { text: string; marks?: MarkMode }
     </>
   );
 }
-function ZionText({ text, highlight, marks = "full" }: { text: string; highlight: number; marks?: MarkMode }) {
-  const sentences = text.match(/(?:[^.!?]|\.(?=\d))+[.!?]+["']?\s*|(?:[^.!?]|\.(?=\d))+$/g) ?? [text];
+const SENTENCE_RE = /(?:[^.!?]|\.(?=\d))+[.!?]+["']?\s*|(?:[^.!?]|\.(?=\d))+$/g;
+function sentenceCount(t: string) { return (t.match(SENTENCE_RE) ?? [t]).length; }
+
+/* Clean boxes (V): each numbered answer gets its own glass section,
+   and the follow-up question sits in its own little glass box after
+   the text — never buried inside the paragraph. */
+function splitZionReply(text: string): { intro: string; sections: string[]; followUp: string } {
+  let body = text.trim();
+  let followUp = "";
+  // Trailing standalone follow-up paragraph (server appends it this way).
+  const para = body.match(/\n\s*\n([^\n]{8,240}\?\s*["')\]]?)\s*$/);
+  if (para && /^(want|would|what|which|how|can|could|do|did|are|is|shall|ready)\b/i.test(para[1].trim())
+      && !/^\*{0,2}\s*\d{1,2}\s*[.)]/.test(para[1].trim())) {
+    followUp = para[1].trim();
+    body = body.slice(0, para.index).trim();
+  } else {
+    // Follow-up as the last sentence of the final paragraph.
+    const sent = body.match(/(?:^|[.!]\s+)((?:Want|Would you|What part|Which part|Shall we|Ready to)[^.!?]{4,200}\?)\s*$/);
+    if (sent && body.length > sent[1].length + 40) {
+      followUp = sent[1].trim();
+      body = body.slice(0, body.length - sent[1].length).trim();
+    }
+  }
+  const starts = [...body.matchAll(/(?:^|\n)\s*(?=\*{0,2}\s*\d{1,2}\s*[.)]\s+\S)/g)]
+    .map((m) => (m.index ?? 0) + m[0].length);
+  if (starts.length < 2) return { intro: body, sections: [], followUp };
+  const intro = body.slice(0, starts[0]).trim();
+  const sections = starts.map((start, i) =>
+    body.slice(start, i + 1 < starts.length ? starts[i + 1] : undefined).trim()).filter(Boolean);
+  return { intro, sections, followUp };
+}
+
+function ZionParagraph({ text, highlight, marks }: { text: string; highlight: number; marks: MarkMode }) {
+  const sentences = text.match(SENTENCE_RE) ?? [text];
   return (
     <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
       {sentences.map((s, i) => (
-        <span
-          key={i}
-          className="rounded px-0.5 transition-colors duration-300"
-          style={i === highlight ? { background: "rgba(227,185,78,.4)" } : undefined}
-        >
+        <span key={i} className="rounded px-0.5 transition-colors duration-300"
+          style={i === highlight ? { background: "rgba(227,185,78,.4)" } : undefined}>
           <MarkedText text={s} marks={marks} />
         </span>
       ))}
     </p>
+  );
+}
+
+function ZionText({ text, highlight, marks = "full" }: { text: string; highlight: number; marks?: MarkMode }) {
+  const { intro, sections, followUp } = splitZionReply(text);
+  let offset = 0;
+  const block = (t: string, key: string) => {
+    const start = offset;
+    offset += sentenceCount(t);
+    return <ZionParagraph key={key} text={t} highlight={highlight - start} marks={marks} />;
+  };
+  return (
+    <div className="flex flex-col gap-2.5">
+      {intro && block(intro, "intro")}
+      {sections.map((sec, i) => (
+        <section key={i} aria-label={`Answer ${i + 1}`}
+          className="glass-lite qd-inset-well rounded-2xl px-3.5 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_6px_18px_rgba(0,0,0,.14)]">
+          {block(sec, `sec-${i}`)}
+        </section>
+      ))}
+      {followUp && (
+        <div className="glass-lite qd-liquid mt-0.5 flex items-start gap-2 rounded-2xl px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.4),0_8px_22px_rgba(0,0,0,.16)]">
+          <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgba(46,125,79,.85)] text-[12px] font-bold text-white">?</span>
+          <p className="text-[14.5px] font-medium leading-snug">
+            <MarkedText text={followUp} marks={marks} />
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -2631,7 +2692,7 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
       {showZion && <ZionAvatar size={36} />}
       <div className="min-w-0 max-w-[88%]">
         <div className="glass-lite rounded-[22px] rounded-bl-md px-4 py-3 text-[var(--text)]">
-          <ZionText text={msg.text} highlight={highlight} marks={mode === "work" ? "full" : (problemAsk ? "none" : "info")} />
+          <ZionText text={msg.text} highlight={highlight} marks={mode === "work" ? "full" : (/^\s*\*{0,2}\s*1\s*[.)]\s/m.test(msg.text) && /^\s*\*{0,2}\s*2\s*[.)]\s/m.test(msg.text) ? "info" : problemAsk ? "none" : "info")} />
           {msg.chatImage && mode === "chat" && <ChatImageCard image={msg.chatImage} problem={problemAsk} />}
           {msg.verifyHint && (
             <p className="mt-3 flex items-start gap-2 rounded-2xl bg-[rgba(227,185,78,.2)] px-3.5 py-2.5 text-[13.5px] leading-snug text-[var(--text)]">

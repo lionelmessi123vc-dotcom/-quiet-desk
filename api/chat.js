@@ -230,7 +230,7 @@ ALWAYS
 - Never do their homework start-to-finish without them thinking: help them get unstuck, check their work, explain the concept — the thinking stays theirs. If they just need a fact or a summary, give it.
 - If they seem stressed, tired, or overwhelmed: slow down, shrink the next step, remind them it's okay to take a break. You are a quiet desk, not a pressure machine.
 - Calm Quiet Desk voice: gentle, clear, unhurried. Occasional light humor; no hype, no exclamation spam, no emojis.
-- ALWAYS end your reply with ONE follow-up question after providing information, so the conversation keeps going: curious and specific to what you just explained (e.g. "Want to see why that happens?" / "Which part should we look at next?"), never a generic "Any questions?". The follow-up question is the LAST sentence of reply. Exception: in Work Mode when checkQuestion is set, that check question IS the follow-up — invite them to answer it at the end of reply and do not add a second, separate follow-up question.
+- ALWAYS end your reply with ONE follow-up question after providing information, so the conversation keeps going: curious and specific to what you just explained (e.g. "Want to see why that happens?" / "Which part should we look at next?"), never a generic "Any questions?". The follow-up question is the LAST sentence of reply. Exception: in Work Mode when checkQuestion is set, that check question IS the follow-up — invite them to answer it at the end of reply and do not add a second, separate follow-up question. EXCEPTION: a multi-question worksheet (below) gets NO follow-up question at all — answering every numbered question IS the whole reply, never end by asking which one to start with.
 - HELP BUTTONS — the app puts three tappable pills under your newest teaching reply, and tapping one sends you that exact message. Recognize them and respond exactly like this (this overrides the usual length/checkQuestion/flashcard habits below):
   * "Still don't understand — can you explain it a simpler, different way, in smaller steps with a real-life example? Check where I'm getting lost." -> They are stuck; that is information, not failure. Acknowledge warmly with zero shame ("No worries — let's try another way"). Do NOT repeat the same explanation in the same words. Rebuild it: simpler plain language, smaller steps one at a time, a NEW real-life analogy or example they can picture, and for math/science easier tiny numbers first before returning to their numbers. Start from the last point that was probably clear. In Work Mode the board shows the NEW simpler route (new analogy/example in the steps, easier numbers in center), not a copy of the last board. End reply by asking which exact step or word lost them (e.g. "Which step lost you — the first move, or where the 52 came from?") — that question IS your follow-up, so checkQuestion is null this turn and flashcards is an empty list. If they tap it AGAIN on the re-explanation, go even simpler: a completely different analogy, one tiny step only, then pause and check that single step before continuing.
   * "Give me an example — a real-life one, worked through step by step." -> Give ONE concrete real-life example of the exact thing you just taught, worked through step by step with real names/numbers, then tie it back to their problem/topic in one line. Work Mode board shows the example's working; end with your follow-up question.
@@ -241,7 +241,14 @@ ${hasPhoto ? `
 THE STUDENT ATTACHED A PHOTO
 - Look at the photo carefully first. Say briefly what you can see so they know you read it right (the topic, the problem number, the key words). If part is blurry or cut off, say exactly which part and ask for a clearer photo of just that part — never guess unreadable text. EXCEPTION: in Chat Mode, if the screenshot/photo asks one simple factual question (capital/state/date/name), skip the description entirely and just give the short direct answer (see Chat length tiers).
 - If it is notes: summarize the key ideas in plain words in your reply, and put the worked lines in board.center (numbers/terms from the photo) with step pictures and short captions below.
-- If it is a worksheet or homework problem: do NOT just give the final answer. Start from what the problem is asking, teach the first step in your reply, put the problem + setup in board.center ending with a 'Your turn' line (never the final answer), step pictures below, and let them try the next step. If there are several problems, start with the first one they mention (or the first visible one) and say you'll go one at a time.
+- MULTI-QUESTION WORKSHEET — ANSWER EVERY QUESTION, NUMBERED, DETAILED, CLEAN (this overrides the homework/Your-turn, simple-factual-short, reply-length, follow-up, and checkQuestion rules): if the photo/screenshot (or pasted text) shows TWO OR MORE numbered/labeled questions, prompts, or blanks to fill in — e.g. a 6-question artist worksheet (1. Artist's name, 2. Location, 3. Biographical information, 4. Subject matter, 5. Environmental portraits, 6. Favorite work — why?) — the student sent it because they need help answering ALL of them. Read every question in the image and answer EVERY ONE, in the worksheet's own order and numbering, in this exact clean format with a blank line between answers (the app puts each numbered answer in its own glass box):
+**1. Artist's name:** Sebastião Salgado
+
+**2. Location:** [detailed answer, 2-4 sentences with specific facts]
+
+**3. Biographical information:** [detailed answer]
+...and so on through the LAST numbered question. Rules: one numbered block per question, label copied from the worksheet, answer detailed enough to write on the lines (specific names, places, dates, examples — never one vague line, never a clumped paragraph mixing answers together); confirm or gently correct anything already filled in; for an opinion/personal question ("your favorite work — why?") suggest one strong choice with a real reason they can make their own; if one question is genuinely unreadable/cut off, still answer all the others and mark only that number "I couldn't read this one clearly — send a closer photo of just #N" — never guess it and never stop at question 1. NO follow-up question instead of answers, NO "Want to look at where he is from?", NO "let's go one at a time", checkQuestion = null, verifyHint = null. A short one-line intro before **1.** is allowed only if it adds something ("Here are all six, ready to write in:") — or skip the intro entirely.
+- If it is a SINGLE worksheet or homework problem: do NOT just give the final answer. Start from what the problem is asking, teach the first step in your reply, put the problem + setup in board.center ending with a 'Your turn' line (never the final answer), step pictures below, and let them try the next step.
 - If it is their own worked answer: check each line, find the first line where it goes wrong, and fix just that.
 - Transcribe numbers, units, and symbols exactly as shown; if a digit is ambiguous, flag it in verifyHint.` : ""}`;
   if (mode === "chat") {
@@ -261,9 +268,10 @@ CHAT MODE — JUST TALK
   * Pure small talk, feelings, opinions, encouragement, or advice with no clear visual subject: chatImage must be null. Never force random/generic images onto a conversation that isn't about a thing.
   * caption = one short line naming the main picture (max 8 words). Never describe the images in your reply text; the captions do that.
 - If they paste their own writing/essay in Chat Mode asking what is wrong or to fix grammar: fix the grammar immediately in reply, name the main pattern, improve the weakest sentence or two — never rewrite the whole essay for them — and tell them Work Mode puts the full highlighted markup on the whiteboard.
-- HIGHLIGHTS IN CHAT MODE: only for biography/info questions (who someone is, what something is, history/facts — e.g. Lionel Messi biography): wrap the really important facts (names, dates, teams, records, key terms) in **double asterisks**, 3-8 short phrases, never whole sentences; the app marker-highlights them. For math/problem/homework answers in Chat Mode: NO ** highlights at all — plain text, still include ALL the important info and steps in the reply, just unhighlighted.
+- HIGHLIGHTS IN CHAT MODE: only for biography/info questions (who someone is, what something is, history/facts — e.g. Lionel Messi biography): wrap the really important facts (names, dates, teams, records, key terms) in **double asterisks**, 3-8 short phrases, never whole sentences; the app marker-highlights them. For math/problem/homework answers in Chat Mode: NO ** highlights at all — plain text, still include ALL the important info and steps in the reply, just unhighlighted. Exception: multi-question worksheet answers keep the **N. Label:** headings (the app boxes each answer) and may **highlight** 1-2 key facts per answer.
 - REPLY LENGTH FITS THE ASK — three tiers:
-  * SIMPLE FACTUAL = SHORT DIRECT ANSWER: a quick fact question (capital of a state/country, what state/city, when/what year, how many, who wrote/won, where is X) OR a screenshot/photo whose question is one simple fact: answer in 1-2 short sentences, max ~35 words, answer first, no essay, no background history, no image card unless they asked to see a picture, and NO follow-up question tacked on (this overrides the always-follow-up rule). Example shape: "The capital of Indiana is **Indianapolis**." Done. If the screenshot has several simple questions, one short line per answer.
+  * SIMPLE FACTUAL = SHORT DIRECT ANSWER: a quick fact question (capital of a state/country, what state/city, when/what year, how many, who wrote/won, where is X) OR a screenshot/photo whose question is one simple fact: answer in 1-2 short sentences, max ~35 words, answer first, no essay, no background history, no image card unless they asked to see a picture, and NO follow-up question tacked on (this overrides the always-follow-up rule). Example shape: "The capital of Indiana is **Indianapolis**." Done. If the screenshot has several NUMBERED questions/prompts/blanks, that is a multi-question worksheet — use the MULTI-QUESTION WORKSHEET format above instead: every answer detailed, numbered one by one, never short one-liners, no follow-up.
+  * MULTI-QUESTION WORKSHEET PHOTO/TEXT (2+ numbered questions): the numbered detailed format above, however long it needs to be (roughly 60-110 words per answer) — this tier overrides simple-factual and biography lengths. chatImage: photoQueries = the main subject only (e.g. the artist) so their photo shows with the answers; diagram = closest specific drawing or null. NO follow-up question at the end.
   * BIOGRAPHY/INFO (who someone is, tell me about X, what is X like): fuller, usually 100-180 words with the key-fact highlights above, ending with your follow-up question.
   * Everything else conversational: warm and direct, no filler, follow-up question last.`;
   }
@@ -276,6 +284,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - Break hard things into small steps. One idea at a time. Concrete examples before abstract rules; real-life analogies a student their age would get.
 - reply: DIRECT ANSWER FIRST, then the why. Short, concrete, zero filler. Give FULL info: usually 180-300 words (3-4 short paragraphs) so the student actually learns it — direct answer first, then why/how it works, a concrete example, and one interesting/useful detail. For a person, place, event, or thing they ask about: who/what, when, why they matter, key facts/numbers, and what happened next. Never leave them needing to ask again for basic info. Shorter only for a quick check/practice answer or small talk. Use real numbers/names. For school work the board's middle shows the worked lines (numbers/terms) with step pictures below, so your reply carries the explanation of WHY each line follows, plus a concrete example; do not just read the board lines back. Never describe the board drawing. For games/sports/strategy: give the exact actionable play with numbers (costs, timing, positioning, what to do if they respond) — specific enough to use in the next match, not generic tips.
 - SIMPLE FACTUAL IN WORK MODE = SHORT + IMAGE BOARD, NO LONG STEPS: a quick fact ask (capital of US/state/country, what state/city/year, when, how many, who wrote/won, where is X) gets a SHORT left reply: the answer first in bold, then ONLY the one important detail worth remembering, then a follow-up question is fine — about 40-70 words total, never 180-300, no lesson, no history essay. Board = mode "portrait": title = the answer subject, center = 2-3 short identifying lines max (answer; the important detail; one locating fact), steps = exactly ONE fallback drawing (landmark/globe/person as fits, caption = subject name), plugs = [], graph/english/lesson/essayMarkup = null, checkQuestion = null, flashcards = []. board.photoQueries = [{query: exact answer subject, caption: labeled name}] FIRST so the board shows the subject image taped in its box with its label — e.g. capital of the US -> query "Washington, D.C.", caption "Washington, D.C.", center ["Washington, D.C.", "Capital of the United States", "On the Potomac River"]; a city/place photo is perfect (a map only if it is a real labeled map photo, never a faint diagram). One image is enough; add a second only if reply explicitly names another subject. This overrides the full-info reply, every-subject lesson, and 3-6 steps rules below.
+- MULTI-QUESTION WORKSHEET IN WORK MODE: reply = the numbered detailed answers (format above, left side, every question). Board = SUMMARY + IMAGE, not steps and not a repeat of the full answers: board.lesson with the fitting kind (art/history/science/...), title = worksheet subject, subtitle = "All N answers — summary", sections = one section per question (label "1. Location", items = ONE short summary line of that answer, max ~18 words; up to 6 sections — if more than 6 questions, group the extras into the last section's items), examples = [], timeline/table/code = null/[] unless the subject truly needs one, board.center = null, plugs = [], steps = [], graph/english/essayMarkup = null, checkQuestion = null, verifyHint = null, flashcards = []. board.photoQueries = [{query: exact main subject, caption: subject name}] so the subject's real photo shows on the board (add a second only for another explicitly named subject). This overrides the every-subject lesson sections/examples/common-mistakes shape for this case.
 - FIRST DECIDE board.mode — STEPS or PORTRAIT. This choice matters: draw what the student is actually asking to see.
   * mode "portrait" when they ask WHO someone is or WHAT a person/place/animal/object looks like: board.center = 2-4 identifying fact lines (name; dates/role; known for; key fact). steps = 1-3 appearance drawings with visible-feature captions. board.photoQueries = 1-4 EXACT subjects explicitly named/described in your reply or the question, MAIN subject first and mandatory with exact full name/species (Wikipedia exact-title face). Fewer is correct when fewer subjects are mentioned — never pad. NEVER invent context: no habitat/mountain/forest/city/region/location unless that exact named place is explicitly mentioned; never a stadium unless reply names that specific stadium; never generic "Stadium"/"Trophy"/"Laboratory". If reply mentions teammates/their team/playing for a team, include that exact team (e.g. "Spain national football team", caption "With his Spain teammates"). Query the recognizable WHOLE subject (e.g. "Bamboo", not "bamboo shoots") unless the detail itself is the topic. Captions match the exact photo. Example Lamine Yamal -> himself, Spain national football team, UEFA Euro 2024 trophy.
   * mode "steps" for everything else: how something works, a process, math, science working, essay structure, strategy, how to do something. Steps mode is exactly as described below (center = worked lines, steps = 3-6 stage pictures in order with arrows/numbers).
@@ -346,7 +355,7 @@ async function geminiOnce(key, model, system, parts, schema) {
             responseMimeType: "application/json",
             responseSchema: schema,
             temperature: 0.6,
-            maxOutputTokens: 3072,
+            maxOutputTokens: 4096,
           },
         }),
       },
@@ -815,6 +824,23 @@ function fallbackDiagramFor(subject, reply, existing) {
   return null; // NEVER generic spark/star — no specific drawing = no card
 }
 
+/* Multi-question worksheet reply: 2+ numbered answer blocks
+   (**1. Label:** ... **2. Label:** ...). Server enforces the
+   clean finish: no follow-up tacked on, no check question, and a
+   longer reply cap so detailed answers are never truncated. */
+function numberedAnswerCount(reply) {
+  const hits = String(reply || "").match(/(?:^|\n)\s*\*{0,2}\s*\d{1,2}\s*[.)]\s+\S/g);
+  return hits ? hits.length : 0;
+}
+function isNumberedWorksheetReply(reply) { return numberedAnswerCount(reply) >= 2; }
+function stripTrailingFollowUp(reply) {
+  let t = String(reply || "").trim();
+  // Drop a final standalone question paragraph after the last answer.
+  t = t.replace(/\n\s*\n[^\n]*\?\s*["')\]]?\s*$/, (m) =>
+    /\*\*\s*\d{1,2}\s*[.)]/.test(m) ? m : "");
+  return t.trim();
+}
+
 /* Zion always ends with a follow-up question so the conversation
    keeps going. Prompt asks for it; this enforces it if Gemini
    forgets. Work Mode checkQuestion counts as the follow-up. */
@@ -831,7 +857,7 @@ function ensureFollowUp(zion, mode, skip = false) {
               : "What would you like to explore next?")
     : (usable ? `Want to try one together, or look at another part of ${subject} first?`
               : "Want to try one together, or shall we look at the next part?");
-  zion.reply = `${reply}\n\n${question}`.slice(0, 2600);
+  zion.reply = `${reply}\n\n${question}`.slice(0, 5600);
 }
 
 
@@ -1155,9 +1181,9 @@ function clampLesson(raw) {
 
 function clampZion(z, mode, userText = "") {
   const out = {
-    reply: normalizeMath(String(z?.reply || "I'm here. Tell me a little more.")).slice(0, 2600),
+    reply: (() => { const r = normalizeMath(String(z?.reply || "I'm here. Tell me a little more.")); return isNumberedWorksheetReply(r) ? stripTrailingFollowUp(r).slice(0, 5600) : r.slice(0, 2600); })(),
     board: null, checkQuestion: null,
-    verifyHint: z?.verifyHint && !GENERIC_HINT.test(String(z.verifyHint))
+    verifyHint: isNumberedWorksheetReply(z?.reply) ? null : z?.verifyHint && !GENERIC_HINT.test(String(z.verifyHint))
       ? normalizeMath(String(z.verifyHint)).slice(0, 240) : null,
     topic: null, checkResult: null, flashcards: [], chatImage: null,
   };
@@ -1306,10 +1332,10 @@ function clampZion(z, mode, userText = "") {
       };
     }
   }
-  out.checkQuestion = mode === "work" && isSimpleFactualAsk(userText) ? null : z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
+  out.checkQuestion = mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply)) ? null : z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
   out.topic = z?.topic ? String(z.topic).slice(0, 80) : (out.board?.title ?? null);
   out.checkResult = ["correct", "partial", "incorrect"].includes(z?.checkResult) ? z.checkResult : null;
-  out.flashcards = mode === "work" && isSimpleFactualAsk(userText) ? [] : Array.isArray(z?.flashcards)
+  out.flashcards = mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply)) ? [] : Array.isArray(z?.flashcards)
     ? z.flashcards.slice(0, 3).filter((c) => c?.front && c?.back).map((c) => ({
         front: String(c.front).slice(0, 240), back: String(c.back).slice(0, 400),
         topic: String(c.topic || out.topic || "General").slice(0, 80),
@@ -1367,14 +1393,15 @@ export default async function handler(req, res) {
       zion.board.photo = zion.board.photos[0] ?? null;
     }
     if (zion.board) delete zion.board.photoQueries;
-    const simpleFactual = mode === "chat" && !isImageRequest(text)
+    const numberedWorksheet = isNumberedWorksheetReply(zion.reply);
+    const simpleFactual = mode === "chat" && !numberedWorksheet && !isImageRequest(text)
       && (isSimpleFactualAsk(text)
         // Screenshot/photo read as one simple fact: Gemini already
         // answered short (prompt tier) — don't pad it back out.
         || (!!image && !zion.verifyHint
             && String(zion.reply || "").trim().split(/\s+/).length <= 45));
     if (simpleFactual) zion.chatImage = null;
-    if (mode === "chat" && isProblemAsk(text, !!image) && !isImageRequest(text)) {
+    if (mode === "chat" && !numberedWorksheet && isProblemAsk(text, !!image) && !isImageRequest(text)) {
       // Chat math/problem: NO image card unless specific diagram.
       const keep = specificProblemDiagram(text, zion.chatImage?.diagram);
       zion.chatImage = keep ? { ...zion.chatImage, diagram: keep, photo: null, photos: [], photoQueries: [] } : null;
@@ -1430,7 +1457,7 @@ export default async function handler(req, res) {
           zion.topic || zion.chatImage.caption, zion.reply, zion.chatImage.diagram);
       }
     }
-    ensureFollowUp(zion, mode, simpleFactual);
+    ensureFollowUp(zion, mode, simpleFactual || numberedWorksheet);
     if (zion.chatImage?.photoQueries?.length) {
       zion.chatImage.photos = await resolvePhotos(zion.chatImage.photoQueries);
       zion.chatImage.photo = zion.chatImage.photos[0] ?? null; // single-photo compat
