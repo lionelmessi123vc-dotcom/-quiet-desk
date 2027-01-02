@@ -612,3 +612,36 @@ button, [role="button"], select, summary { min-height: 2.75rem; }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .qd-tour-in { animation: qd-tour-in .45s cubic-bezier(.22,.8,.3,1) both; }
+
+/* ---------- stable one-screen layout: NO left-right sliding ----------
+   Root cause of the slide: containers with overflow-y:auto silently
+   compute overflow-x to auto too, so any wide child (440px chat photo,
+   rotated tape, nowrap math, header/music pill) made the whole chat
+   pan sideways with the mouse. Lock every axis explicitly. */
+html, body, #root, .hatch-space-root {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+}
+html, body {
+  overflow-x: clip !important;
+  overflow-y: hidden !important;
+  overscroll-behavior: none;
+}
+body { position: relative; }
+.qd-root {
+  width: 100%;
+  max-width: 100vw;
+  overflow: hidden !important;
+}
+.qd-scroll {
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.qd-root img, .qd-root svg, .qd-root video, .qd-root canvas {
+  max-width: 100%;
+}
+/* flex/grid children must be allowed to shrink below content size */
+.qd-root :where(main, section, header, figure, li) { min-width: 0; }
+.qd-wrap-anywhere { overflow-wrap: anywhere; word-break: break-word; }

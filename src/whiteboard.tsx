@@ -2063,7 +2063,7 @@ function EssayMarkupBoard({ board, embedded = false }: { board: Board; embedded?
     <div
       tabIndex={0}
       aria-label={`Essay markup: ${markups.length} highlighted sentence${markups.length === 1 ? "" : "s"} with better versions${outline.length ? ", plus a stronger structure outline" : ""}. Scroll for more.`}
-      className="relative z-[1] w-full overflow-y-auto overscroll-contain px-1 pr-2 text-left outline-none sm:px-3 sm:pr-4"
+      className="relative z-[1] w-full overflow-x-hidden overflow-y-auto overscroll-contain px-1 pr-2 text-left outline-none sm:px-3 sm:pr-4"
       style={{ minHeight: "clamp(300px, 52svh, 540px)", maxHeight: "min(72svh, 760px)", scrollbarWidth: "thin" }}
     >
       {inner}
@@ -2326,7 +2326,7 @@ function EnglishBoard({ board }: { board: Board }) {
     <div
       tabIndex={0}
       aria-label={`${english ? `${ENGLISH_KIND_LABEL[english.kind]} board: ${english.title}` : "Essay markup"}${markups.length ? `, plus ${markups.length} highlighted sentences` : ""}. Scroll for more.`}
-      className="relative z-[1] w-full overflow-y-auto overscroll-contain px-1 pr-2 text-left outline-none sm:px-3 sm:pr-4"
+      className="relative z-[1] w-full overflow-x-hidden overflow-y-auto overscroll-contain px-1 pr-2 text-left outline-none sm:px-3 sm:pr-4"
       style={{ minHeight: "clamp(300px, 52svh, 540px)", maxHeight: "min(72svh, 760px)", scrollbarWidth: "thin" }}
     >
       <div className="mx-auto w-full max-w-[780px] pb-4 pt-2">
@@ -2348,7 +2348,7 @@ function EnglishBoard({ board }: { board: Board }) {
                 )}
               </div>
               {photo && photoOk && (
-                <div className="flex shrink-0 gap-3">{photos.map((photo, photoIdx) => (
+                <div className="flex max-w-full shrink flex-wrap gap-3">{photos.map((photo, photoIdx) => (
                 <figure key={photoIdx} className="relative w-[118px] shrink-0 sm:w-[142px]" style={{ transform: "rotate(1.6deg)" }}>
                   <span aria-hidden="true" className="absolute -top-2 left-1/2 z-[1] h-5 w-16 -translate-x-1/2 rounded-[2px]"
                     style={{ background: "rgba(245,222,130,.75)", boxShadow: "0 1px 3px rgba(0,0,0,.18)" }} />
@@ -2456,7 +2456,7 @@ function BoardFrame({ children, label }: { children: ReactNode; label?: string }
     <div
       role={label ? "img" : undefined}
       aria-label={label}
-      className="relative mx-auto w-full max-w-[880px]"
+      className="relative mx-auto w-full min-w-0 max-w-[min(880px,100%)]"
     >
       {/* aluminum frame with a liquid-glass edge (board stays always-white) */}
       <div

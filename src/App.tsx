@@ -243,7 +243,7 @@ function Composer({
             if (canSend && !busy) onSend();
           }
         }}
-        className="qd-scroll max-h-32 min-h-[44px] flex-1 resize-none bg-transparent py-2 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]"
+        className="qd-scroll max-h-32 min-h-[44px] min-w-0 flex-1 resize-none bg-transparent py-2 text-base text-[var(--text)] outline-none placeholder:text-[var(--dim)]"
       />
       {speechSupported && (
         <button
@@ -401,7 +401,7 @@ function splitZionReply(text: string): { intro: string; sections: string[]; foll
 function ZionParagraph({ text, highlight, marks }: { text: string; highlight: number; marks: MarkMode }) {
   const sentences = text.match(SENTENCE_RE) ?? [text];
   return (
-    <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
+    <p className="qd-wrap-anywhere whitespace-pre-wrap text-[16px] leading-relaxed sm:text-[17px]">
       {sentences.map((s, i) => (
         <span key={i} className="rounded px-0.5 transition-colors duration-300"
           style={i === highlight ? { background: "rgba(227,185,78,.4)" } : undefined}>
@@ -432,7 +432,7 @@ function ZionText({ text, highlight, marks = "full" }: { text: string; highlight
       {followUp && (
         <div className="glass-lite qd-liquid mt-0.5 flex items-start gap-2 rounded-2xl px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.4),0_8px_22px_rgba(0,0,0,.16)]">
           <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgba(46,125,79,.85)] text-[12px] font-bold text-white">?</span>
-          <p className="text-[14.5px] font-medium leading-snug">
+          <p className="qd-wrap-anywhere min-w-0 text-[15.5px] font-medium leading-snug">
             <MarkedText text={followUp} marks={marks} />
           </p>
         </div>
@@ -870,8 +870,8 @@ function FocusMusic() {
     { k: "brown", label: "Brown" },
   ];
   return (
-    <div data-tour="focus-music" className="glass-lite qd-liquid flex items-center gap-1 rounded-full py-1 pl-2.5 pr-2" role="group" aria-label="Focus music">
-      <span className="hidden text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--dim)] min-[420px]:block">Focus music</span>
+    <div data-tour="focus-music" className="glass-lite qd-liquid flex max-w-full min-w-0 items-center gap-1 overflow-hidden rounded-full py-1 pl-2.5 pr-2" role="group" aria-label="Focus music">
+      <span className="hidden text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--dim)] min-[900px]:block">Focus music</span>
       <button
         type="button" onClick={() => void toggle()}
         aria-label={playing ? "Pause focus music" : "Play focus music"} aria-pressed={playing}
@@ -902,7 +902,7 @@ function FocusMusic() {
         type="range" min={0} max={1} step={0.01} value={volume}
         onChange={(e) => setVolume(Number(e.target.value))}
         aria-label="Focus music volume"
-        className="hidden w-16 accent-[#ffb347] sm:block"
+        className="hidden w-16 shrink accent-[#ffb347] xl:block"
       />
     </div>
   );
@@ -994,7 +994,7 @@ function CardsView({ latestConversationId, onBack, onStudy }: {
   };
 
   return (
-    <main data-tour="flashcards" className="qd-scroll min-h-0 flex-1 overflow-y-auto pb-4" aria-label="Flashcards">
+    <main data-tour="flashcards" className="qd-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-4" aria-label="Flashcards">
       <div className="mx-auto w-full max-w-[640px] px-1 pt-1">
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={onBack} className="glass-lite flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]">
@@ -1264,7 +1264,7 @@ function ProgressView({ onBack, onCards, onStudy }: { onBack: () => void; onCard
     { label: "Cards due now", value: String(totals.cardsDue) },
   ] : [];
   return (
-    <main className="qd-scroll min-h-0 flex-1 overflow-y-auto pb-4" aria-label="My progress">
+    <main className="qd-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-4" aria-label="My progress">
       <div className="mx-auto w-full max-w-[680px] px-1 pt-1">
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={onBack} className="glass-lite flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]">
@@ -1776,9 +1776,18 @@ export function App() {
   }, [loading, profile, personalizeOpen, tutorialOpen]);
 
   useEffect(() => {
+    if (view !== "chat") return;
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages.length, pendingText, view]);
+    if (!el) return;
+    // Your question (pending) and Zion's newest reply must be ON screen:
+    // scroll after layout paints, again after photos/board settle.
+    // Instant for the question so it never flies to the top unseen.
+    const go = (behavior: ScrollBehavior) => { el.scrollLeft = 0; el.scrollTo({ top: el.scrollHeight, behavior }); };
+    go(pendingText ? "auto" : "smooth");
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => go("auto")));
+    const t = setTimeout(() => go("auto"), 380);
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+  }, [messages.length, pendingText, view, mode, sendError]);
 
   const saveProfile = useMutation({
     mutationFn: (p: Profile) => api.saveProfile(p),
@@ -2049,10 +2058,10 @@ export function App() {
         }}
       />
 
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1440px] flex-col px-3 pb-safe sm:px-6">
+      <div className="relative z-10 mx-auto flex h-full w-full min-w-0 max-w-[1560px] flex-col px-3 pb-safe sm:px-6">
         {/* header */}
-        <header className="flex items-start justify-between gap-2 pt-safe">
-          <div className="qd-header-bar flex items-center gap-1.5 py-2">
+        <header className="flex min-w-0 max-w-full items-start justify-between gap-2 pt-safe">
+          <div className="qd-header-bar flex min-w-0 shrink items-center gap-1.5 py-2">
             <button
               type="button" aria-label="Open menu" onClick={() => setDrawer(true)}
               className="glass-lite qd-liquid qd-header-btn flex h-11 w-11 items-center justify-center rounded-full text-[var(--text)] transition hover:-translate-y-px active:scale-95"
@@ -2066,8 +2075,8 @@ export function App() {
               </span>
             </button>
           </div>
-          <div className="qd-header-bar flex flex-col items-end gap-1.5 py-2">
-            <div className="flex items-center gap-2">
+          <div className="qd-header-bar flex min-w-0 shrink flex-col items-end gap-1.5 py-2">
+            <div className="flex min-w-0 max-w-full items-center gap-2">
             <HeaderClock night={night} />
             <div data-tour="day-night" className="glass-lite qd-liquid flex rounded-full p-1" role="group" aria-label="Day or night">
               <button
@@ -2120,7 +2129,7 @@ export function App() {
             </h1>
 
             {/* mode cards */}
-            <div data-tour="modes" className="qd-fade-rise mt-5 grid w-full max-w-[620px] shrink-0 grid-cols-2 gap-3 sm:gap-4" style={{ animationDelay: ".74s" }}>
+            <div data-tour="modes" className="qd-fade-rise mt-5 grid w-full max-w-[min(700px,100%)] shrink-0 grid-cols-2 gap-3 sm:gap-4" style={{ animationDelay: ".74s" }}>
               {([
                 { m: "work" as Mode, icon: I.board, title: "Work Mode", sub: "Learn step by step, with Zion drawing on the whiteboard." },
                 { m: "chat" as Mode, icon: I.chat, title: "Chat Mode", sub: "Just talk it out. No whiteboard, no pressure." },
@@ -2147,7 +2156,7 @@ export function App() {
             </div>
 
             {/* composer */}
-            <div data-tour="ask" className="qd-fade-rise mt-4 w-full max-w-[620px] shrink-0" style={{ animationDelay: ".86s" }}>
+            <div data-tour="ask" className="qd-fade-rise mt-4 w-full max-w-[min(700px,100%)] shrink-0" style={{ animationDelay: ".86s" }}>
               <Composer
                 compact
                 value={composer} setValue={setComposer} busy={send.isPending || photoBusy}
@@ -2163,7 +2172,7 @@ export function App() {
 
             {/* quick prompts */}
             {!settings.quietMode && (
-              <div className="qd-quick-row qd-fade-rise mt-4 flex max-w-[620px] shrink-0 flex-wrap justify-center gap-2" style={{ animationDelay: ".98s" }}>
+              <div className="qd-quick-row qd-fade-rise mt-4 flex max-w-[min(700px,100%)] shrink-0 flex-wrap justify-center gap-2" style={{ animationDelay: ".98s" }}>
                 {[
                   { k: "explain", label: "Explain a concept" },
                   { k: "solve", label: "Solve a problem" },
@@ -2190,8 +2199,8 @@ export function App() {
             )}
           </main>
         ) : (
-          <main className="flex min-h-0 flex-1 flex-col pb-2">
-            <div className="flex items-center justify-between gap-2 pb-2">
+          <main className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col pb-2">
+            <div className="flex min-w-0 max-w-full items-center justify-between gap-2 pb-2">
               <div className="glass-lite flex rounded-full p-1" role="group" aria-label="Mode">
                 {([
                   { m: "work" as Mode, label: "Work Mode", icon: I.board },
@@ -2215,10 +2224,10 @@ export function App() {
               </button>
             </div>
 
-            <div className={`grid min-h-0 flex-1 gap-3 sm:gap-4 ${mode === "work" ? "grid-rows-[minmax(0,1.02fr)_minmax(0,1fr)] lg:grid-cols-[minmax(340px,5fr)_7fr] lg:grid-rows-1" : ""}`}>
+            <div className={`grid min-h-0 min-w-0 max-w-full flex-1 gap-3 sm:gap-4 ${mode === "work" ? "grid-rows-[minmax(0,1.02fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-1" : ""}`}>
               {/* conversation column */}
-              <section className="flex min-h-0 flex-col" aria-label="Conversation with Zion">
-                <div ref={scrollRef} className="qd-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2">
+              <section className="flex min-h-0 min-w-0 max-w-full flex-col" aria-label="Conversation with Zion">
+                <div ref={scrollRef} className="qd-scroll min-h-0 min-w-0 max-w-full flex-1 space-y-4 overflow-x-hidden overflow-x-hidden overflow-y-auto px-1 py-2">
                   {messages.length === 0 && !pendingText && (
                     <div className="flex h-full flex-col items-center justify-center text-center">
                       <SproutMark size={52} />
@@ -2234,7 +2243,7 @@ export function App() {
                   {pendingText && (
                     <>
                       <div className="qd-fade-rise flex justify-end">
-                        <div className="max-w-[85%] qd-user-bubble rounded-[22px] rounded-br-md px-4 py-3 text-[15px] leading-relaxed text-[#f7f2e7]">
+                        <div className="max-w-[88%] qd-wrap-anywhere qd-user-bubble rounded-[22px] rounded-br-md px-4 py-3 text-[16px] sm:text-[17px] leading-relaxed text-[#f7f2e7]">
                           {pendingPhoto && (
                             <img src={pendingPhoto} alt="Photo you sent Zion" className="mb-2 max-h-56 w-full rounded-2xl object-cover" />
                           )}
@@ -2243,7 +2252,7 @@ export function App() {
                       </div>
                       <div className="qd-fade-rise flex items-center gap-3">
                         {settings.showZion && <ZionAvatar size={36} />}
-                        <div className="glass-lite flex items-center gap-2 rounded-[22px] rounded-bl-md px-4 py-3.5" role="status" aria-label="Zion is thinking">
+                        <div className="glass-lite flex min-w-0 max-w-[88%] items-center gap-2 rounded-[22px] rounded-bl-md px-4 py-3.5" role="status" aria-label="Zion is thinking">
                           {[0, 1, 2].map((i) => (
                             <span key={i} className="h-2.5 w-2.5 rounded-full bg-[#2e7d4f]" style={{ animation: `qd-breathe-dot 1.5s ease-in-out ${i * 0.22}s infinite` }} />
                           ))}
@@ -2281,12 +2290,12 @@ export function App() {
               {mode === "work" && (
                 <section data-tour="whiteboard" ref={boardScrollRef}
                   onScroll={(e) => { boardScrollPos.current[boardScrollKey] = e.currentTarget.scrollTop; }}
-                  className="qd-scroll order-first min-h-0 space-y-4 overflow-y-auto py-1 lg:order-none lg:py-3" aria-label="Teaching whiteboards">
+                  className="qd-scroll order-first min-h-0 min-w-0 max-w-full space-y-4 overflow-x-hidden overflow-x-hidden overflow-y-auto py-1 lg:order-none lg:py-3" aria-label="Teaching whiteboards">
                   {boardHistory.length === 0 && !pendingText && <EmptyBoard />}
                   {boardHistory.map((b, i) => (
                     <div key={b.key}>
                       <p className="qd-scene-text px-2 pb-1.5 text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--ink-on-scene)]">
-                        Board {i + 1}{b.question ? <span className="normal-case tracking-normal"> · {b.question.slice(0, 70)}</span> : null}
+                        Board {i + 1}{b.question ? <span className="qd-wrap-anywhere normal-case tracking-normal"> · {b.question.slice(0, 70)}</span> : null}
                       </p>
                       <Whiteboard board={b.board} boardKey={b.key} />
                     </div>
@@ -2406,7 +2415,7 @@ export function App() {
             </div>
 
             <h2 className="mt-5 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Conversations</h2>
-            <div className="qd-scroll mt-2 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
+            <div className="qd-scroll mt-2 min-h-0 flex-1 space-y-1.5 overflow-x-hidden overflow-y-auto pr-1">
               {conversations.length === 0 && (
                 <div className="flex flex-col items-center py-8 text-center">
                   <SproutMark size={40} />
@@ -2451,7 +2460,7 @@ export function App() {
       {settingsOpen && (
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 sm:items-center" onClick={() => setSettingsOpen(false)}>
           <div
-            className="glass-lite qd-liquid qd-fade-rise max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-[32px] p-6"
+            className="glass-lite qd-liquid qd-fade-rise max-h-[88dvh] w-full max-w-md overflow-x-hidden overflow-y-auto rounded-[32px] p-6"
             onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-label="Desk settings"
           >
@@ -2576,18 +2585,18 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
   const description = (image.description || "").trim();
   const question = (image.question || "").trim();
   return (
-    <figure className="glass-lite qd-liquid mt-2.5 overflow-hidden rounded-[18px] p-2">
+    <figure className="glass-lite qd-liquid mt-2.5 max-w-full overflow-hidden rounded-[18px] p-2">
       {photos.length ? (
         <div className={
-          photos.length === 1 ? "mx-auto max-w-[440px]"
-          : photos.length === 2 ? "mx-auto grid max-w-[560px] grid-cols-2 gap-2.5"
-          : "mx-auto grid max-w-[560px] grid-cols-2 gap-2.5"
+          photos.length === 1 ? "mx-auto w-full max-w-[min(520px,100%)]"
+          : photos.length === 2 ? "mx-auto grid w-full max-w-[min(600px,100%)] grid-cols-2 gap-2.5"
+          : "mx-auto grid w-full max-w-[min(600px,100%)] grid-cols-2 gap-2.5"
         }>
           {photos.map((photo, i) => {
             const main = i === 0;
             const caption = photo.caption || (main ? image.caption : "");
             return (
-              <div key={photo.url} style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
+              <div key={photo.url} className="min-w-0 max-w-full" style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
                 <button type="button" aria-label={`View ${caption || "image"} up close`}
                   onClick={() => setLightbox({ url: photo.url, caption: caption || image.caption || "", credit: photo.credit, license: photo.license, sourceUrl: photo.sourceUrl })}
                   className="relative block w-full cursor-zoom-in rounded-[12px] p-[5px] text-left transition hover:scale-[1.015] active:scale-[.99]"
@@ -2600,9 +2609,9 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
                   <img src={photo.url} alt={caption || image.caption || "Photo"} loading="lazy"
                     onError={() => setFailed((f) => [...f, photo.url])}
                     className="block aspect-[4/3] w-full rounded-[8px] object-contain" style={{ background: "#f4f1e8" }} />
-                  <div aria-hidden="true" className="absolute -left-2 -top-1.5 h-3.5 w-9 rounded-[2px]"
+                  <div aria-hidden="true" className="absolute left-1 top-1 h-3.5 w-9 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(-38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
-                  <div aria-hidden="true" className="absolute -right-2 -top-1.5 h-3.5 w-9 rounded-[2px]"
+                  <div aria-hidden="true" className="absolute right-1 top-1 h-3.5 w-9 rounded-[2px]"
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
                   <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">Tap to zoom</span>
                   {caption && (
@@ -2635,13 +2644,13 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
       )}
       {/* detailed description, its own block — not all together */}
       {description && (
-        <p className="mx-auto max-w-[560px] px-2 pb-1 pt-2 text-[14.5px] leading-relaxed text-[var(--text)]">
+        <p className="mx-auto max-w-full px-2 pb-1 pt-2 text-[14.5px] leading-relaxed text-[var(--text)]">
           {description}
         </p>
       )}
       {/* the question under the image, in bold */}
       {question && (
-        <p className="mx-auto max-w-[560px] px-2 pb-1.5 pt-1 text-[15px] font-bold leading-snug text-[var(--text)]">
+        <p className="mx-auto max-w-full px-2 pb-1.5 pt-1 text-[15px] font-bold leading-snug text-[var(--text)]">
           {question}
         </p>
       )}
@@ -2675,7 +2684,7 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
   if (msg.role === "user") {
     return (
       <div className="qd-fade-rise flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap qd-user-bubble rounded-[22px] rounded-br-md px-4 py-3 text-[15px] leading-relaxed text-[#f7f2e7]">
+        <div className="max-w-[88%] whitespace-pre-wrap qd-wrap-anywhere qd-user-bubble rounded-[22px] rounded-br-md px-4 py-3 text-[16px] sm:text-[17px] leading-relaxed text-[#f7f2e7]">
           {msg.imageUrl && (
             <img src={msg.imageUrl} alt="Photo you sent Zion" loading="lazy" className="mb-2 max-h-64 w-full rounded-2xl object-cover" />
           )}
@@ -2690,8 +2699,8 @@ const MessageBubble = memo(function MessageBubble({ msg, showZion, onOpenCards, 
   return (
     <div className="qd-fade-rise flex items-start gap-2.5">
       {showZion && <ZionAvatar size={36} />}
-      <div className="min-w-0 max-w-[88%]">
-        <div className="glass-lite rounded-[22px] rounded-bl-md px-4 py-3 text-[var(--text)]">
+      <div className="min-w-0 max-w-[92%] sm:max-w-[90%]">
+        <div className="glass-lite qd-wrap-anywhere max-w-full overflow-hidden rounded-[22px] rounded-bl-md px-4 py-3 text-[16px] leading-relaxed text-[var(--text)] sm:text-[17px]">
           <ZionText text={msg.text} highlight={highlight} marks={mode === "work" ? "full" : (/^\s*\*{0,2}\s*1\s*[.)]\s/m.test(msg.text) && /^\s*\*{0,2}\s*2\s*[.)]\s/m.test(msg.text) ? "info" : problemAsk ? "none" : "info")} />
           {msg.chatImage && mode === "chat" && <ChatImageCard image={msg.chatImage} problem={problemAsk} />}
           {msg.verifyHint && (
