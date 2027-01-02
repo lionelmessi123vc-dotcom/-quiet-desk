@@ -8,6 +8,7 @@ import {
   deleteSyncedData, getAccountState, initAccounts, onAccountChange, signIn, signOut, signUp, type AccountState,
 } from "./supabase";
 import { Landscape } from "./landscape";
+import { detectEssayAsk } from "./essayDetect";
 import { Whiteboard, EmptyBoard, SketchingBoard, ChatDrawing, MathText, type Board, type QuizAnswerState } from "./whiteboard";
 
 type Mode = "work" | "chat";
@@ -1893,6 +1894,10 @@ export function App() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [workPrompt, setWorkPrompt] = useState<{ text: string; convId: number | null; hasPhoto: boolean } | null>(null);
+  // Essay level popup: fires BEFORE Zion answers on any essay write /
+  // fix / pasted draft / uploaded essay photo. Draft + photo stay put
+  // until a level is tapped (that tap saves the level and sends).
+  const [essayPrompt, setEssayPrompt] = useState<{ text: string; mode: Mode; convId: number | null; uncertain: boolean; explicitLevel: string | null } | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
@@ -2106,8 +2111,8 @@ export function App() {
   });
 
   const send = useMutation({
-    mutationFn: (args: { text: string; mode: Mode; conversationId: number | null; image: { dataBase64: string; mimeType: string; filename: string } | null; epoch: number }) =>
-      api.sendMessage({ text: args.text, mode: args.mode, conversationId: args.conversationId, image: args.image }),
+    mutationFn: (args: { text: string; mode: Mode; conversationId: number | null; image: { dataBase64: string; mimeType: string; filename: string } | null; epoch: number; essayLevel?: string; essayConfirmed?: boolean }) =>
+      api.sendMessage({ text: args.text, mode: args.mode, conversationId: args.conversationId, image: args.image, essayLevel: args.essayLevel, essayConfirmed: args.essayConfirmed }),
     onSuccess: (data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["conversation", data.conversationId] });
       void queryClient.invalidateQueries({ queryKey: ["state"] });
@@ -2179,10 +2184,21 @@ export function App() {
     setAttachment(null);
   };
 
-  const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean; skipWorkPrompt?: boolean }) => {
+  const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean; skipWorkPrompt?: boolean; skipEssayPrompt?: boolean; essayLevel?: string; essayConfirmed?: boolean }) => {
     // Personalization is required before use (modal normally covers
     // the desk; this guards keyboard/programmatic sends too).
     if (!profileComplete(profile)) { setPersonalizeOpen(true); return; }
+    // Essay level popup — BEFORE anything is sent or cleared. Writing,
+    // fixing, a pasted draft, or an uploaded essay photo (even with no
+    // caption) asks Regular/Honors/AP/Dual Credit/College first, so
+    // Zion's recommendations match the student's actual class.
+    if (!opts?.keepDraft && !opts?.skipEssayPrompt && !send.isPending) {
+      const det = detectEssayAsk(text, { hasPhoto: !!attachment, filename: attachment?.filename });
+      if (det.isEssay && (text.trim() || attachment)) {
+        setEssayPrompt({ text, mode: m, convId, uncertain: det.uncertain, explicitLevel: det.explicitLevel });
+        return;
+      }
+    }
     // Typed quiz answer (letter / exact option) while a quiz board is
     // waiting: check it ON that board — no message, no new board.
     if (m === "work" && activeQuiz && !opts?.keepDraft && !attachment) {
@@ -2254,6 +2270,7 @@ export function App() {
       text: trimmed, mode: m, conversationId: convId,
       image: photo ? { dataBase64: photo.dataBase64, mimeType: photo.mimeType, filename: photo.filename } : null,
       epoch: sendEpochRef.current,
+      essayLevel: opts?.essayLevel, essayConfirmed: opts?.essayConfirmed,
     });
   };
 
@@ -2714,6 +2731,82 @@ export function App() {
           </main>
         )}
       </div>
+
+      {/* Essay level popup: choose before Zion answers, remembered */}
+      {essayPrompt && profile && (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="What level is this essay?"
+          style={{ background: "rgba(5,8,18,.45)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}
+          onClick={() => setEssayPrompt(null)}>
+          <div className="qd-fade-rise w-full max-w-[460px] rounded-[30px] p-6"
+            style={{
+              background: "linear-gradient(155deg, rgba(255,255,255,.34), rgba(255,255,255,.13) 45%, rgba(180,220,255,.16))",
+              backdropFilter: "blur(26px) saturate(1.7)", WebkitBackdropFilter: "blur(26px) saturate(1.7)",
+              border: "1px solid rgba(255,255,255,.55)",
+              boxShadow: "0 30px 70px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.4), inset 0 1.5px 0 rgba(255,255,255,.85), inset 0 -18px 30px rgba(255,255,255,.12), inset 1px 0 0 rgba(255,255,255,.35)",
+            }}
+            onClick={(e) => e.stopPropagation()}>
+            <p className="text-center font-[family-name:var(--font-serif)] text-[26px] font-bold leading-tight text-white" style={{ textShadow: "0 2px 14px rgba(0,0,0,.45)" }}>
+              {essayPrompt.uncertain && attachment ? "Is this an essay?" : "What level is this essay?"}
+            </p>
+            <p className="mt-2 text-center text-[15px] leading-relaxed text-white/90" style={{ textShadow: "0 1px 8px rgba(0,0,0,.4)" }}>
+              What level of English do you want Zion's recommendations in?
+              Regular won't sound like AP. Your pick is remembered{profile.grade ? ` · ${profile.grade}` : ""}.
+            </p>
+            <div className="mt-5 flex flex-col gap-2.5" role="group" aria-label="Essay level">
+              {([
+                ["Regular", "Regular English class — clear, everyday writing"],
+                ["Honors", "Honors — stronger analysis, still high-school voice"],
+                ["AP", "AP Lang / Lit — nuanced thesis, rhetorical choices"],
+                ["Dual Credit", "Dual credit — college standard, explained plainly"],
+                ["College", "College — mature academic writing"],
+              ] as const).map(([level, sub]) => {
+                const remembered = (essayPrompt.explicitLevel || profile.essayLevel) === level;
+                return (
+                  <button key={level} type="button" autoFocus={remembered}
+                    onClick={() => {
+                      const ep = essayPrompt;
+                      setEssayPrompt(null);
+                      saveProfile.mutate({ ...profile, essayLevel: level as Profile["essayLevel"] });
+                      doSend(ep.text, ep.mode, ep.convId, { skipEssayPrompt: true, skipWorkPrompt: true, essayLevel: level, essayConfirmed: true });
+                    }}
+                    className="min-h-[54px] rounded-[20px] px-4 py-2.5 text-left transition hover:-translate-y-0.5 active:scale-[.98]"
+                    style={remembered ? {
+                      background: "linear-gradient(155deg, rgba(74,222,128,.85), rgba(22,163,74,.75) 55%, rgba(21,128,61,.8))",
+                      backdropFilter: "blur(18px) saturate(1.6)", WebkitBackdropFilter: "blur(18px) saturate(1.6)",
+                      border: "1px solid rgba(255,255,255,.6)",
+                      boxShadow: "0 16px 34px rgba(22,163,74,.45), 0 4px 12px rgba(0,0,0,.35), inset 0 1.5px 0 rgba(255,255,255,.9), inset 0 -12px 20px rgba(0,60,25,.35)",
+                    } : {
+                      background: "linear-gradient(155deg, rgba(255,255,255,.38), rgba(255,255,255,.14))",
+                      backdropFilter: "blur(20px) saturate(1.6)", WebkitBackdropFilter: "blur(20px) saturate(1.6)",
+                      border: "1px solid rgba(255,255,255,.65)",
+                      boxShadow: "0 16px 34px rgba(0,0,0,.4), inset 0 1.5px 0 rgba(255,255,255,.95), inset 0 -12px 20px rgba(255,255,255,.14)",
+                    }}>
+                    <span className="block text-[16px] font-bold text-white" style={{ textShadow: "0 1px 8px rgba(0,0,0,.45)" }}>
+                      {level}{remembered ? " · remembered" : ""}
+                    </span>
+                    <span className="block text-[13px] text-white/85" style={{ textShadow: "0 1px 6px rgba(0,0,0,.4)" }}>{sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {essayPrompt.uncertain && (
+                <button type="button"
+                  onClick={() => { const ep = essayPrompt; setEssayPrompt(null); doSend(ep.text, ep.mode, ep.convId, { skipEssayPrompt: true }); }}
+                  className="min-h-[44px] rounded-full px-4 text-sm font-semibold text-white transition active:scale-[.97]"
+                  style={{ background: "rgba(255,255,255,.18)", border: "1px solid rgba(255,255,255,.5)", textShadow: "0 1px 6px rgba(0,0,0,.4)" }}>
+                  This isn't an essay — just send it
+                </button>
+              )}
+              <button type="button" onClick={() => setEssayPrompt(null)}
+                className="min-h-[44px] rounded-full px-4 text-sm font-semibold text-white/90 transition active:scale-[.97]"
+                style={{ textShadow: "0 1px 6px rgba(0,0,0,.4)" }}>
+                Keep editing
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Chat problem -> Work Mode offer: liquid glass popup */}
       {workPrompt && (

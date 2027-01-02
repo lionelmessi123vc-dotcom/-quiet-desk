@@ -558,8 +558,15 @@ export const api = {
   async sendMessage(args: {
     conversationId: number | null; mode: "work" | "chat"; text: string;
     image: { dataBase64: string; mimeType: string; filename?: string } | null;
+    essayLevel?: string; essayConfirmed?: boolean;
   }) {
     const s = ensureLog(load());
+    // Level picked in the essay popup: remember it in the profile
+    // (local + Supabase sync) AND use it for THIS answer, even if the
+    // profile save has not landed yet.
+    if (args.essayLevel && ["Regular", "Honors", "AP", "Dual Credit", "College"].includes(args.essayLevel)) {
+      s.profile = { ...s.profile, essayLevel: args.essayLevel as EssayLevel };
+    }
     let conv = args.conversationId != null ? s.conversations.find((c) => c.id === args.conversationId) : undefined;
     const mode = conv?.mode ?? args.mode;
     if (!conv) {
@@ -587,7 +594,7 @@ export const api = {
     dayOf(s, localDayKey(new Date())).questions += 1;
     save(s);
     try {
-      const out = await callChat({ mode, text: args.text, profile: s.profile, history, image: args.image });
+      const out = await callChat({ mode, text: args.text, profile: s.profile, history, image: args.image, essayAsk: !!args.essayConfirmed });
       const z = out?.zion ?? {};
       const board: Board | null = mode === "chat" ? null : (z.board ?? null);
       const zionMessage: Message = {
