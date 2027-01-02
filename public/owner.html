@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="color-scheme" content="dark" />
+<title>Quiet Desk — Owner Tracker</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100svh; color: #f7f2e7;
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -10%, rgba(255,120,71,.55), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 85% 10%, rgba(124,58,237,.45), transparent 65%),
+      linear-gradient(180deg, #241a4d 0%, #171233 42%, #07060f 100%);
+    background-attachment: fixed;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 18px 64px; }
+  .glass {
+    background: linear-gradient(160deg, rgba(255,255,255,.13), rgba(255,255,255,.05));
+    border: 1px solid rgba(255,255,255,.22); border-radius: 26px;
+    box-shadow: 0 18px 44px rgba(0,0,0,.45), inset 0 1.5px 0 rgba(255,255,255,.35);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(30px, 6vw, 44px); margin: 6px 0 4px; letter-spacing: -.01em; }
+  h2 { font-family: Georgia, serif; font-size: 23px; margin: 0 0 4px; }
+  .sub { color: rgba(247,242,231,.78); font-size: 15px; line-height: 1.55; margin: 0; }
+  .eyebrow { display:inline-flex; gap:6px; align-items:center; font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase;
+    color:#3a2a05; background:linear-gradient(150deg,#ffe9a8,#f5c542 60%,#e0a81e); padding:5px 11px; border-radius:999px;
+    box-shadow:0 3px 12px rgba(224,168,30,.45); }
+  .grid { display:grid; gap:14px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top:20px; }
+  .kpi { padding:18px; }
+  .kpi .num { font-family:Georgia,serif; font-size:38px; font-weight:700; line-height:1; }
+  .kpi .label { margin-top:7px; font-weight:700; font-size:14.5px; }
+  .kpi .hint { margin-top:2px; color:rgba(247,242,231,.68); font-size:12.5px; line-height:1.45; }
+  .card { padding:22px; margin-top:14px; }
+  .cols { display:grid; gap:14px; grid-template-columns:1fr; }
+  @media (min-width: 820px){ .cols{ grid-template-columns:1fr 1fr; } .cols .card{ margin-top:14px; } }
+  button, input, select { font: inherit; }
+  .btn { min-height:50px; border:0; border-radius:999px; padding:0 22px; font-weight:800; cursor:pointer;
+    color:#3a2a05; background:linear-gradient(155deg,#ffe9a8,#f5c542 55%,#e0a81e);
+    box-shadow:0 6px 20px rgba(224,168,30,.4), inset 0 1.5px 0 rgba(255,255,255,.9); transition:transform .15s ease; }
+  .btn:active{ transform:scale(.97); } .btn:disabled{ opacity:.55; cursor:default; }
+  .btn-ghost { background:rgba(255,255,255,.1); color:#f7f2e7; border:1px solid rgba(255,255,255,.28); box-shadow:none; }
+  .btn-danger { background:linear-gradient(155deg,#e0655a,#b42318); color:#fff; box-shadow:0 6px 18px rgba(180,35,24,.4); }
+  .btn-small { min-height:44px; padding:0 16px; font-size:14px; }
+  input[type="text"], input[type="password"] { min-height:50px; width:100%; border-radius:16px; padding:0 16px;
+    color:#f7f2e7; background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.28); outline:none; }
+  input::placeholder{ color:rgba(247,242,231,.5); }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .bar-row { display:grid; grid-template-columns:minmax(110px,170px) 1fr 44px; gap:10px; align-items:center; padding:5px 0; font-size:14px; }
+  .bar-track { height:14px; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; }
+  .bar-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#7fc98a,#2e7d4f); transition:width .7s ease; }
+  .bar-fill.gold { background:linear-gradient(90deg,#ffe9a8,#e0a81e); }
+  .bar-fill.sunset { background:linear-gradient(90deg,#ffb347,#ff5e62); }
+  .chart { display:flex; align-items:flex-end; gap:3px; height:170px; margin-top:16px; padding-top:8px; }
+  .col { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:5px; }
+  .col .bars { width:100%; max-width:26px; display:flex; align-items:flex-end; justify-content:center; gap:2px; height:128px; }
+  .col .b1, .col .b2 { flex:1; border-radius:6px 6px 2px 2px; min-height:2px; }
+  .col .b1 { background:linear-gradient(180deg,#ffe9a8,#e0a81e); }
+  .col .b2 { background:linear-gradient(180deg,#7fc98a,#2e7d4f); }
+  .col .day { font-size:10.5px; color:rgba(247,242,231,.62); white-space:nowrap; transform:rotate(-38deg); transform-origin:top left; height:22px; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:rgba(247,242,231,.8); margin-top:6px; }
+  .dot { display:inline-block; width:11px; height:11px; border-radius:4px; margin-right:6px; vertical-align:-1px; }
+  .pill { display:inline-flex; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:800; }
+  .pill-pending{ background:rgba(245,197,66,.25); color:#ffe9a8; } .pill-approved{ background:rgba(127,201,138,.28); color:#c9f2d2; }
+  .pill-denied,.pill-revoked{ background:rgba(224,101,90,.28); color:#ffd3cc; }
+  .list-item { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+    padding:13px 15px; border-radius:18px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); margin-top:10px; }
+  .code { font-family:ui-monospace, Menlo, monospace; font-size:34px; font-weight:800; letter-spacing:.22em; text-align:center;
+    padding:16px; border-radius:20px; background:rgba(0,0,0,.32); border:1px dashed rgba(255,233,168,.6); color:#ffe9a8; }
+  .linkbox { word-break:break-all; font-size:13.5px; background:rgba(0,0,0,.3); border:1px solid rgba(255,255,255,.2);
+    border-radius:14px; padding:12px 14px; }
+  .err { color:#ffb4a8; font-weight:650; } .ok { color:#a9e8b8; font-weight:650; }
+  .hidden { display:none !important; }
+  .seg { display:inline-flex; gap:4px; padding:4px; border-radius:999px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); }
+  .seg button { min-height:42px; border:0; border-radius:999px; padding:0 16px; background:transparent; color:#f7f2e7; font-weight:750; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:linear-gradient(155deg,#426f55,#22392c); box-shadow:inset 0 1px 0 rgba(255,255,255,.4); }
+  footer { margin-top:26px; color:rgba(247,242,231,.6); font-size:13px; line-height:1.6; text-align:center; }
+  a { color:#ffe9a8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="eyebrow">★ Quiet Desk · Owner only</span>
+  <h1>Owner Tracker</h1>
+  <p class="sub">How Quiet Desk is growing — visitors, questions, subjects, features, and Pro interest.
+    Plain numbers only: no names, no emails, and never what a student asked.</p>
+
+  <!-- Owner login -->
+  <section id="login" class="glass card hidden" aria-label="Owner login">
+    <h2>Enter your owner code</h2>
+    <p class="sub">This page is protected. Your code stays in this tab only and is never saved on the site.</p>
+    <form id="login-form" class="row" style="margin-top:16px">
+      <div style="flex:1; min-width:220px">
+        <input id="owner-code" type="password" autocomplete="current-password" placeholder="Owner code" aria-label="Owner code" />
+      </div>
+      <button class="btn" type="submit">Open tracker</button>
+    </form>
+    <p id="login-note" class="sub" style="margin-top:12px"></p>
+  </section>
+
+  <!-- Viewer request access (share link) -->
+  <section id="request" class="glass card hidden" aria-label="Request access">
+    <h2>Request access to the tracker</h2>
+    <p class="sub">The owner has to approve you first. Enter your name, get a code, and show that code to the owner.
+      When they approve it, this page opens by itself.</p>
+    <form id="request-form" class="row" style="margin-top:16px">
+      <div style="flex:1; min-width:220px">
+        <input id="viewer-name" type="text" maxlength="40" placeholder="Your name (so the owner knows it's you)" aria-label="Your name" />
+      </div>
+      <button class="btn" type="submit">Request access</button>
+    </form>
+    <div id="request-code-wrap" class="hidden" style="margin-top:18px">
+      <p class="sub" style="text-align:center; margin-bottom:10px">Show this code to the owner:</p>
+      <div class="code" id="request-code">------</div>
+      <p id="request-status" class="sub" style="text-align:center; margin-top:12px">Waiting for the owner to approve…</p>
+    </div>
+    <p id="request-note" class="sub" style="margin-top:12px"></p>
+  </section>
+
+  <!-- Dashboard -->
+  <main id="dash" class="hidden">
+    <div class="row" style="justify-content:space-between; margin-top:18px">
+      <div class="seg" role="group" aria-label="Time range">
+        <button type="button" data-days="7">7 days</button>
+        <button type="button" data-days="30" aria-pressed="true">30 days</button>
+        <button type="button" data-days="90">90 days</button>
+      </div>
+      <div class="row">
+        <span id="role-pill" class="pill pill-approved"></span>
+        <button id="refresh" class="btn btn-ghost btn-small" type="button">Refresh</button>
+        <button id="signout" class="btn btn-ghost btn-small" type="button">Lock</button>
+      </div>
+    </div>
+    <p id="dash-note" class="sub" style="margin-top:10px"></p>
+
+    <div class="grid kpis" id="kpis"></div>
+
+    <section class="glass card" aria-label="Visitors and questions per day">
+      <h2>Visitors &amp; questions each day</h2>
+      <p class="sub">Gold = people who opened Quiet Desk. Green = questions they asked Zion.</p>
+      <div class="legend">
+        <span><span class="dot" style="background:#f5c542"></span>Visitors</span>
+        <span><span class="dot" style="background:#2e7d4f"></span>Questions</span>
+      </div>
+      <div class="chart" id="chart" role="img" aria-label="Bar chart of visitors and questions per day"></div>
+    </section>
+
+    <div class="cols">
+      <section class="glass card" aria-label="Questions by subject">
+        <h2>What students ask about</h2>
+        <p class="sub">Questions grouped by subject. Bigger bar = more questions.</p>
+        <div id="subjects" style="margin-top:12px"></div>
+      </section>
+      <section class="glass card" aria-label="Features used">
+        <h2>Features people use</h2>
+        <p class="sub">Taps on each part of the desk.</p>
+        <div id="features" style="margin-top:12px"></div>
+      </section>
+    </div>
+
+    <section class="glass card" aria-label="Pro interest">
+      <h2>Pro interest</h2>
+      <p class="sub">How many people looked at Pro, joined the waitlist, or turned on the free preview.</p>
+      <div id="pro-funnel" style="margin-top:12px"></div>
+    </section>
+
+    <!-- Owner-only sharing -->
+    <section id="sharing" class="glass card hidden" aria-label="Share this tracker">
+      <h2>Share this tracker</h2>
+      <p class="sub">Make a share link and send it to someone. They <strong>cannot</strong> see anything until they request
+        access, show you their code, and you approve it here. You can revoke a link or a person anytime.</p>
+      <form id="share-form" class="row" style="margin-top:16px">
+        <div style="flex:1; min-width:200px">
+          <input id="share-label" type="text" maxlength="60" placeholder="Who is it for? (e.g. My brother)" aria-label="Share label" />
+        </div>
+        <button class="btn" type="submit">Create share link</button>
+      </form>
+      <div id="new-link" class="hidden" style="margin-top:14px">
+        <div class="linkbox" id="new-link-text"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="copy-link" class="btn btn-small" type="button">Copy link</button>
+          <span class="sub">Anyone with this link still needs your approval to see numbers.</span>
+        </div>
+      </div>
+      <h2 style="margin-top:24px; font-size:20px">Access requests</h2>
+      <p class="sub">Approve only codes the person shows you in real life or in your own messages.</p>
+      <div id="requests"></div>
+      <h2 style="margin-top:24px; font-size:20px">Share links</h2>
+      <div id="shares"></div>
+    </section>
+  </main>
+
+  <footer>
+    Privacy-safe by design: aggregate counts only. No question text, names, emails, or IP addresses are stored.<br />
+    <a href="/">← Back to Quiet Desk</a>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var shareParam = params.get("share");
+  var days = 30;
+  var pollTimer = null;
+
+  var FEATURE_LABELS = {
+    exam_mode: "Exam Mode", study_plan: "Study Plan", weak_spots: "Weak spots",
+    voice_call: "Voice call", pro_hub: "Pro page", flashcards: "Flashcards",
+    progress: "My progress", essay_help: "Essay help", focus_music: "Focus music",
+    tutorial: "Tutorial", work_mode: "Work Mode", chat_mode: "Chat Mode",
+    photo: "Photo help", quiz: "Quiz me", listen: "Listen", account: "Account"
+  };
+
+  function token() { try { return sessionStorage.getItem("qd-owner-token") || ""; } catch (e) { return ""; } }
+  function setToken(t) { try { t ? sessionStorage.setItem("qd-owner-token", t) : sessionStorage.removeItem("qd-owner-token"); } catch (e) {} }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function fmtDate(iso) {
+    if (!iso) return "";
+    var d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
+    return isNaN(d) ? iso : d.toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+
+  function api(path, opts) {
+    opts = opts || {};
+    return fetch(path, {
+      method: opts.method || "GET",
+      headers: Object.assign({ "content-type": "application/json" },
+        token() ? { authorization: "Bearer " + token() } : {}, opts.headers || {}),
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) { var e = new Error(data.error || ("Error " + res.status)); e.data = data; e.status = res.status; throw e; }
+        return data;
+      });
+    });
+  }
+
+  function show(id) {
+    ["login", "request", "dash"].forEach(function (x) { $(x).classList.toggle("hidden", x !== id); });
+  }
+
+  function bars(el, rows, cls, emptyText) {
+    if (!rows || !rows.length) { el.innerHTML = '<p class="sub">' + esc(emptyText) + "</p>"; return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return r.count; }).concat([1]));
+    el.innerHTML = rows.map(function (r) {
+      return '<div class="bar-row"><span>' + esc(r.name) + '</span>' +
+        '<span class="bar-track"><span class="bar-fill ' + cls + '" style="display:block;width:' +
+        Math.max(3, Math.round((r.count / max) * 100)) + '%"></span></span>' +
+        "<strong>" + r.count + "</strong></div>";
+    }).join("");
+  }
+
+  function render(data) {
+    show("dash");
+    var t = data.totals || {};
+    $("role-pill").textContent = data.role === "owner" ? "Owner" : "Approved viewer" + (data.label ? " · " + data.label : "");
+    $("sharing").classList.toggle("hidden", data.role !== "owner");
+    var kpis = [
+      [t.visitorsToday || 0, "Visitors today", "People who opened Quiet Desk today"],
+      [t.visitors || 0, "Visitors (" + data.days + " days)", "Counted per day, privacy-safe"],
+      [t.questions || 0, "Questions asked", "Messages students sent Zion"],
+      [t.photoQuestions || 0, "Photo questions", "Worksheets & notes snapped"],
+      [t.proClicks || 0, "Pro clicks", "Times someone opened Pro"],
+      [t.waitlist || 0, "Pro waitlist", "People waiting for Pro to open"]
+    ];
+    $("kpis").innerHTML = kpis.map(function (k) {
+      return '<div class="glass kpi"><div class="num">' + k[0] + '</div><div class="label">' + esc(k[1]) +
+        '</div><div class="hint">' + esc(k[2]) + "</div></div>";
+    }).join("");
+
+    var series = data.series || [];
+    var max = Math.max.apply(null, series.flatMap(function (d) { return [d.visitors, d.questions]; }).concat([1]));
+    var step = series.length > 31 ? 7 : series.length > 14 ? 3 : 1;
+    $("chart").innerHTML = series.map(function (d, i) {
+      return '<div class="col" title="' + esc(fmtDate(d.day)) + ": " + d.visitors + " visitors, " + d.questions + ' questions">' +
+        '<div class="bars">' +
+        '<div class="b1" style="height:' + Math.max(2, Math.round((d.visitors / max) * 128)) + 'px"></div>' +
+        '<div class="b2" style="height:' + Math.max(2, Math.round((d.questions / max) * 128)) + 'px"></div>' +
+        '</div><div class="day">' + (i % step === 0 ? esc(fmtDate(d.day)) : "") + "</div></div>";
+    }).join("");
+
+    bars($("subjects"), data.subjects, "", "No questions yet in this range. Share Quiet Desk and check back.");
+    bars($("features"), (data.features || []).map(function (f) {
+      return { name: FEATURE_LABELS[f.name] || f.name, count: f.count };
+    }), "sunset", "No feature taps yet in this range.");
+    bars($("pro-funnel"), [
+      { name: "Opened Pro", count: t.proClicks || 0 },
+      { name: "Joined waitlist", count: t.waitlist || 0 },
+      { name: "Turned on preview", count: t.previews || 0 }
+    ], "gold", "");
+
+    if (data.role === "owner") renderSharing(data);
+  }
+
+  function renderSharing(data) {
+    var requests = data.requests || [];
+    var pending = requests.filter(function (r) { return r.status === "pending"; });
+    var decided = requests.filter(function (r) { return r.status !== "pending"; });
+    function requestRow(r) {
+      var actions = "";
+      if (r.status === "pending") {
+        actions = '<button class="btn btn-small" data-decide="approved" data-id="' + r.id + '">Approve</button>' +
+          '<button class="btn btn-ghost btn-small" data-decide="denied" data-id="' + r.id + '">Deny</button>';
+      } else if (r.status === "approved") {
+        actions = '<button class="btn btn-danger btn-small" data-revoke-viewer="' + r.id + '">Revoke access</button>';
+      }
+      return '<div class="list-item"><span><strong>' + esc(r.viewer_name) + '</strong> ' +
+        '<span class="pill pill-' + esc(r.status) + '">' + esc(r.status) + "</span><br>" +
+        '<span class="sub" style="font-size:13px">Requested ' + esc(fmtDate(r.created_at)) +
+        (r.status === "pending" ? " · ask them for their 6-digit code, then approve" : "") + "</span></span>" +
+        '<span class="row">' + actions + "</span></div>";
+    }
+    $("requests").innerHTML =
+      (pending.length ? pending.map(requestRow).join("") : '<p class="sub" style="margin-top:10px">No one is waiting for approval.</p>') +
+      decided.slice(0, 12).map(requestRow).join("");
+
+    var shares = data.shares || [];
+    $("shares").innerHTML = shares.length ? shares.map(function (s) {
+      var dead = s.revoked_at || (s.expires_at && Date.parse(s.expires_at) < Date.now());
+      return '<div class="list-item"><span><strong>' + esc(s.label) + "</strong> " +
+        (dead ? '<span class="pill pill-revoked">' + (s.revoked_at ? "revoked" : "expired") + "</span>"
+              : '<span class="pill pill-approved">active</span>') +
+        '<br><span class="sub" style="font-size:13px">Made ' + esc(fmtDate(s.created_at)) +
+        (s.expires_at ? " · expires " + esc(fmtDate(s.expires_at)) : "") + "</span></span>" +
+        (dead ? "" : '<button class="btn btn-danger btn-small" data-revoke-share="' + s.id + '">Revoke link</button>') +
+        "</div>";
+    }).join("") : '<p class="sub" style="margin-top:10px">No share links yet.</p>';
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-decide]"), function (btn) {
+      btn.onclick = function () {
+        btn.disabled = true;
+        api("/api/analytics", { method: "POST", body: { action: "share-decide", requestId: btn.dataset.id, decision: btn.dataset.decide } })
+          .then(load).catch(function (e) { alert(e.message); btn.disabled = false; });
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-revoke-share]"), function (btn) {
+      btn.onclick = function () {
+        if (!confirm("Revoke this share link? Everyone approved through it loses access right away.")) return;
+        api("/api/analytics", { method: "POST", body: { action: "share-revoke", shareId: btn.dataset.revokeShare } })
+          .then(load).catch(function (e) { alert(e.message); });
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-revoke-viewer]"), function (btn) {
+      btn.onclick = function () {
+        if (!confirm("Revoke this person's access?")) return;
+        api("/api/analytics", { method: "POST", body: { action: "viewer-revoke", requestId: btn.dataset.revokeViewer } })
+          .then(load).catch(function (e) { alert(e.message); });
+      };
+    });
+  }
+
+  function load() {
+    return api("/api/analytics?days=" + days).then(function (data) {
+      $("dash-note").textContent = "";
+      render(data);
+    }).catch(function (e) {
+      if (shareParam && !token()) { show("request"); return; }
+      show("login");
+      $("login-note").innerHTML = '<span class="err">' + esc(e.message) + "</span>" +
+        (e.data && e.data.setup
+          ? '<br><span class="sub">Setup: run supabase/schema.sql in Supabase, then add SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OWNER_ANALYTICS_TOKEN (and ANALYTICS_SALT) in Vercel → Settings → Environment Variables, and redeploy. Details in the README.</span>'
+          : "");
+    });
+  }
+
+  $("login-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    setToken($("owner-code").value.trim());
+    $("login-note").textContent = "Opening…";
+    load();
+  });
+  $("signout").addEventListener("click", function () { setToken(""); location.href = "/owner.html"; });
+  $("refresh").addEventListener("click", load);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-days]"), function (btn) {
+    btn.addEventListener("click", function () {
+      days = Number(btn.dataset.days);
+      Array.prototype.forEach.call(document.querySelectorAll("[data-days]"), function (b) {
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
+      load();
+    });
+  });
+
+  $("share-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    api("/api/analytics", { method: "POST", body: { action: "share-create", label: $("share-label").value.trim() || "Tracker share", days: 30 } })
+      .then(function (data) {
+        var link = location.origin + data.link;
+        $("new-link").classList.remove("hidden");
+        $("new-link-text").textContent = link;
+        $("copy-link").onclick = function () {
+          (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject())
+            .then(function () { $("copy-link").textContent = "Copied ✓"; })
+            .catch(function () { prompt("Copy this link:", link); });
+        };
+        load();
+      })
+      .catch(function (err) { alert(err.message); });
+  });
+
+  /* Viewer flow: request -> code -> wait for owner approval. */
+  $("request-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    $("request-note").textContent = "Sending request…";
+    api("/api/analytics", { method: "POST", headers: { authorization: "" },
+      body: { action: "share-request", share: shareParam, name: $("viewer-name").value.trim() } })
+      .then(function (data) {
+        $("request-note").textContent = "";
+        $("request-code-wrap").classList.remove("hidden");
+        $("request-code").textContent = data.code;
+        var check = function () {
+          api("/api/analytics", { method: "POST", headers: { authorization: "" },
+            body: { action: "share-status", requestId: data.requestId, code: data.code } })
+            .then(function (s) {
+              if (s.status === "approved" && s.viewerToken) {
+                clearInterval(pollTimer);
+                setToken(s.viewerToken);
+                $("request-status").innerHTML = '<span class="ok">Approved! Opening the tracker…</span>';
+                load();
+              } else if (s.status === "denied" || s.status === "revoked") {
+                clearInterval(pollTimer);
+                $("request-status").innerHTML = '<span class="err">The owner did not approve this request.</span>';
+              }
+            })
+            .catch(function () { /* keep waiting */ });
+        };
+        check();
+        pollTimer = setInterval(check, 4000);
+      })
+      .catch(function (err) {
+        $("request-note").innerHTML = '<span class="err">' + esc(err.message) + "</span>";
+      });
+  });
+
+  if (token()) load();
+  else if (shareParam) show("request");
+  else show("login");
+})();
+</script>
+</body>
+</html>

@@ -3,12 +3,14 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, clearLocalData, exportUserData, fileToBase64, flushStudySync, localDayKey, recordStudySeconds, type ApiResponse, type Recap, type RecapPeriod } from "./api";
+import { api, clearLocalData, exportUserData, fileToBase64, flushStudySync, localDayKey, recordStudySeconds, subjectFor, type ApiResponse, type Recap, type RecapPeriod } from "./api";
 import {
   deleteSyncedData, getAccountState, initAccounts, onAccountChange, signIn, signOut, signUp, type AccountState,
 } from "./supabase";
 import { Landscape } from "./landscape";
 import { detectEssayAsk } from "./essayDetect";
+import { Paywall, ProBadge, ProHub, VoiceCall, type ProFeature } from "./pro";
+import { track, trackPageview } from "./analytics";
 import { Whiteboard, EmptyBoard, SketchingBoard, ChatDrawing, MathText, type Board, type QuizAnswerState } from "./whiteboard";
 
 type Mode = "work" | "chat";
@@ -532,15 +534,16 @@ function ZionText({ text, highlight, marks = "full", onFollowUp, followUpDisable
 /* ---------------- personalization (6 steps, REQUIRED) ----------------
    First-time onboarding only: no skip, so name, grade, essay level,
    subject, learning style, and goal must all be answered before the
-   desk can be used. Existing profiles missing a field (including
-   essay level, added later) are prompted to finish just that step. */
+   desk can be used. Existing profiles missing a field are
+   prompted to finish just that step. (Essay level is NOT a
+   personalization step — it is only asked in the essay popup.) */
 
 const GRADE_OPTS = ["Elementary", "Middle school", "High school", "College", "Just curious"];
 const SUBJECT_OPTS = ["Math", "Science", "English", "History", "Languages", "Something else"];
 const STYLE_OPTS = ["Step by step", "Examples first", "Draw it for me", "Practice questions"];
 const ESSAY_LEVEL_OPTS = ["Regular", "Honors", "AP", "Dual Credit", "College"];
 const profileComplete = (p: Profile | null | undefined): boolean =>
-  Boolean(p && p.name.trim() && p.grade && ESSAY_LEVEL_OPTS.includes(p.essayLevel) && p.subject && STYLE_OPTS.includes(p.style) && p.goal);
+  Boolean(p && p.name.trim() && p.grade && p.subject && STYLE_OPTS.includes(p.style) && p.goal);
 const GOAL_OPTS = ["Pass my class", "Ace the test", "Understand deeply", "Build a daily habit"];
 
 function Personalize({
@@ -553,7 +556,7 @@ function Personalize({
   // Returning students who skipped before start at their first
   // unanswered step instead of redoing everything.
   const [step, setStep] = useState(() => {
-    const done = [Boolean(initial.name.trim()), Boolean(initial.grade), ESSAY_LEVEL_OPTS.includes(initial.essayLevel), Boolean(initial.subject), STYLE_OPTS.includes(initial.style), Boolean(initial.goal)];
+    const done = [Boolean(initial.name.trim()), Boolean(initial.grade), Boolean(initial.subject), STYLE_OPTS.includes(initial.style), Boolean(initial.goal)];
     const first = done.indexOf(false);
     return first === -1 ? 0 : first;
   });
@@ -576,11 +579,6 @@ function Personalize({
       body: <Chips options={GRADE_OPTS} value={draft.grade} pick={(v) => setDraft({ ...draft, grade: v })} label="Grade level" />,
     },
     {
-      title: "What level is your English / essay class?",
-      sub: "So Zion's essay help sounds like your class — Regular won't sound like AP.",
-      body: <Chips options={ESSAY_LEVEL_OPTS} value={draft.essayLevel} pick={(v) => setDraft({ ...draft, essayLevel: v as Profile["essayLevel"] })} label="Essay level" />,
-    },
-    {
       title: "What's your hardest subject?",
       sub: "No judgment. That's exactly what the desk is for.",
       body: <Chips options={SUBJECT_OPTS} value={draft.subject} pick={(v) => setDraft({ ...draft, subject: v })} label="Hardest subject" />,
@@ -599,7 +597,7 @@ function Personalize({
   const current = steps[step];
   if (!current) return null;
   const last = step === steps.length - 1;
-  const answered = [Boolean(draft.name.trim()), Boolean(draft.grade), ESSAY_LEVEL_OPTS.includes(draft.essayLevel), Boolean(draft.subject), STYLE_OPTS.includes(draft.style), Boolean(draft.goal)];
+  const answered = [Boolean(draft.name.trim()), Boolean(draft.grade), Boolean(draft.subject), STYLE_OPTS.includes(draft.style), Boolean(draft.goal)];
   const canContinue = answered[step];
 
   return (
@@ -1687,10 +1685,12 @@ function LegalModal({ kind, onClose }: { kind: "privacy" | "terms"; onClose: () 
   const privacy = kind === "privacy";
   const sections: [string, string][] = privacy ? [
     ["Who this is for", "Quiet Desk is for students age 13 and older. A child under 13 may use it only with verifiable parent or guardian approval and supervision. Do not use Quiet Desk to share another person's private information."],
-    ["What Quiet Desk collects", "Your first name or nickname, grade level, essay class level, hardest subject, learning style, and goal; messages and photos you send Zion; conversations, boards, flashcards, settings, study time, topics, and progress. If you create an account, your email address and a password handled by Supabase Auth. Quiet Desk does not ask for your home address, school ID, payment card, or precise location."],
+    ["What Quiet Desk collects", "Your first name or nickname, grade level, hardest subject, learning style, and goal (essay level only if you pick one in the essay popup); messages and photos you send Zion; conversations, boards, flashcards, settings, study time, topics, and progress. If you create an account, your email address and a password handled by Supabase Auth. Quiet Desk does not ask for your home address, school ID, payment card, or precise location."],
     ["Where it is stored", "Guest data is stored in your browser's local storage on your device. If you sign in, your desk (profile, settings, conversations including smaller copies of photos you sent, flashcards, and study log) syncs to a Supabase database row protected by row-level security so your account can read only its own row. Hosting and logs are provided by Vercel."],
-    ["AI providers — read this", "Messages, relevant conversation history, your personalization answers, and photos are sent to AI providers to generate Zion's replies. Photos go to Google Gemini. Text may go to Google Gemini or, when enabled by the operator, DeepSeek. On Google's unpaid Gemini tier, Google says submitted content and responses may be used to improve Google products and human reviewers may read them; do not send sensitive, confidential, or personal information. DeepSeek is operated from China, says personal data is collected, processed, and stored in China, and may use de-identified inputs and outputs to improve its services unless the applicable opt-out is used. Quiet Desk cannot control a provider's retention or training after data is sent."],
+    ["AI providers — read this", "Messages, relevant conversation history, your personalization answers, and photos are sent to AI providers to generate Zion's replies. Photos go to Google Gemini. Text and photos may go to OpenAI when enabled by the operator; text may also go to Google Gemini or DeepSeek when enabled. On Google's unpaid Gemini tier, Google says submitted content and responses may be used to improve Google products and human reviewers may read them; do not send sensitive, confidential, or personal information. DeepSeek is operated from China, says personal data is collected, processed, and stored in China, and may use de-identified inputs and outputs to improve its services unless the applicable opt-out is used. Quiet Desk cannot control a provider's retention or training after data is sent."],
     ["Photos and images", "Only upload worksheets, notes, or images you have the right to share. Avoid faces, names, addresses, school IDs, medical details, and other private information in photos. Photos shown by Zion may come from Wikimedia Commons, Openverse, Pixabay, or Unsplash and include the credit, license, and source link supplied by the provider."],
+    ["Aggregate analytics", "Quiet Desk counts privacy-safe totals so the operator can see growth: visitors per day, number of questions, broad subject categories (like Math or Biology), features used, and Pro clicks. Analytics never store your name, email, IP address, or the text of your questions — a random visitor id is hashed with the date only to count visitors."],
+    ["Pro preview", "Quiet Desk Pro is not charging money yet: there is no payment form and no card is collected. A free Pro preview or waitlist choice is stored with your desk. If paid plans open later, price, renewal, cancellation, and refund terms will be shown before any purchase."],
     ["How data is used", "To personalize explanations, remember your desk, sync an account, show progress and recaps, operate and secure the service, and prevent abuse. Quiet Desk does not sell personal information and does not use it for targeted advertising."],
     ["Your choices", "You can delete individual conversations, export your desk data, delete data on this device, and delete synced desk data from Desk settings. Deleting synced desk data signs you out and removes the synced row; deleting the login account itself may require contacting the operator. Browser storage can also be cleared in your browser. AI providers and hosting providers may retain logs or submitted content under their own policies."],
     ["Security and limits", "API keys stay on the server and account rows use access controls, but no online service is perfectly secure. Do not send passwords, financial information, government IDs, exact location, or sensitive health information to Zion."],
@@ -1855,7 +1855,7 @@ export function App() {
     };
   }, []);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<"home" | "chat" | "cards" | "progress">("home");
+  const [view, setView] = useState<"home" | "chat" | "cards" | "progress" | "pro">("home");
   const [mode, setMode] = useState<Mode>("work");
   // Each mode keeps its OWN conversation + draft + pending question, so
   // Work -> Chat -> Work returns exactly where the student left off
@@ -1905,6 +1905,17 @@ export function App() {
   const [factsOpen, setFactsOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState<"privacy" | "terms" | null>(null);
   const [essayHelpOpen, setEssayHelpOpen] = useState(false);
+  const [paywallFeature, setPaywallFeature] = useState<ProFeature | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [exam, setExam] = useState<{ subject: string; minutes: number; endsAt: number; convId: number | null } | null>(null);
+  const [examLeft, setExamLeft] = useState(0);
+  useEffect(() => {
+    if (!exam) return;
+    const tick = () => setExamLeft(Math.max(0, Math.round((exam.endsAt - Date.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [exam]);
   const [homeKey, setHomeKey] = useState(0);
   // The board is explicit state tied to the NEWEST reply — never derived
   // by scanning back for any older message with a board (that resurrected
@@ -1941,6 +1952,8 @@ export function App() {
 
   const state = useQuery({ queryKey: ["state"], queryFn: () => api.getState({}) });
   const profile = state.data?.profile;
+  const plan = state.data?.plan ?? { tier: "free" as const, preview: false, waitlistAt: null, since: null };
+  useEffect(() => { if (state.data) trackPageview(plan.tier); }, [state.data, plan.tier]);
   // Settings apply locally the instant they're tapped; the server save
   // happens behind it (waiting on the round-trip made night mode lag).
   const [settingsOverride, setSettingsOverride] = useState<Settings | null>(null);
@@ -2111,9 +2124,15 @@ export function App() {
   });
 
   const send = useMutation({
-    mutationFn: (args: { text: string; mode: Mode; conversationId: number | null; image: { dataBase64: string; mimeType: string; filename: string } | null; epoch: number; essayLevel?: string; essayConfirmed?: boolean }) =>
-      api.sendMessage({ text: args.text, mode: args.mode, conversationId: args.conversationId, image: args.image, essayLevel: args.essayLevel, essayConfirmed: args.essayConfirmed }),
+    mutationFn: (args: { text: string; mode: Mode; conversationId: number | null; image: { dataBase64: string; mimeType: string; filename: string } | null; epoch: number; essayLevel?: string; essayConfirmed?: boolean; proContext?: { exam?: string; voice?: boolean } }) =>
+      api.sendMessage({ text: args.text, mode: args.mode, conversationId: args.conversationId, image: args.image, essayLevel: args.essayLevel, essayConfirmed: args.essayConfirmed, proContext: args.proContext }),
     onSuccess: (data, variables) => {
+      // Privacy-safe aggregate only: broad subject, never the question.
+      track(variables.image ? "photo_question" : "question", {
+        subject: subjectFor(data.zionMessage?.topic, data.zionMessage?.board),
+        plan: plan.tier, mode: variables.mode,
+        feature: variables.image ? "photo" : variables.mode === "work" ? "work_mode" : "chat_mode",
+      });
       void queryClient.invalidateQueries({ queryKey: ["conversation", data.conversationId] });
       void queryClient.invalidateQueries({ queryKey: ["state"] });
       void queryClient.invalidateQueries({ queryKey: ["progress"] });
@@ -2121,6 +2140,7 @@ export function App() {
       // saved in the drawer, but the main page stays put.
       if (variables.epoch !== sendEpochRef.current) return;
       setConversationId(data.conversationId, variables.mode);
+      if (variables.proContext?.exam) setExam((prev) => (prev && prev.convId == null ? { ...prev, convId: data.conversationId } : prev));
       // Newest reply decides the board, full stop: its pictures, or blank
       // if it brought none / could not answer. Never the previous image.
       if (variables.mode === "work") setBoardView(data.zionMessage?.board
@@ -2184,7 +2204,7 @@ export function App() {
     setAttachment(null);
   };
 
-  const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean; skipWorkPrompt?: boolean; skipEssayPrompt?: boolean; essayLevel?: string; essayConfirmed?: boolean }) => {
+  const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean; skipWorkPrompt?: boolean; skipEssayPrompt?: boolean; essayLevel?: string; essayConfirmed?: boolean; proContext?: { exam?: string; voice?: boolean } }) => {
     // Personalization is required before use (modal normally covers
     // the desk; this guards keyboard/programmatic sends too).
     if (!profileComplete(profile)) { setPersonalizeOpen(true); return; }
@@ -2254,6 +2274,12 @@ export function App() {
     // Help pills (keepDraft) send their own message only — they must
     // never swallow a half-typed draft or an attached photo.
     const photo = opts?.keepDraft ? null : attachment;
+    // Free photo limit (Pro = unlimited): paywall BEFORE sending,
+    // draft + photo stay exactly where they are.
+    if (photo && plan.tier !== "pro" && (state.data?.photosToday ?? 0) >= (state.data?.freePhotosPerDay ?? 10)) {
+      setPaywallFeature("photos");
+      return;
+    }
     const trimmed = text.trim() || (photo ? "Can you help me with this photo? Teach me from it step by step." : "");
     if (!trimmed || send.isPending) return;
     if (!opts?.keepDraft) setComposer("", m);
@@ -2271,6 +2297,8 @@ export function App() {
       image: photo ? { dataBase64: photo.dataBase64, mimeType: photo.mimeType, filename: photo.filename } : null,
       epoch: sendEpochRef.current,
       essayLevel: opts?.essayLevel, essayConfirmed: opts?.essayConfirmed,
+      proContext: opts?.proContext ?? (exam && convId != null && exam.convId === convId
+        ? { exam: `${exam.subject} exam, ${exam.minutes} minutes` } : undefined),
     });
   };
 
@@ -2410,7 +2438,12 @@ export function App() {
       return;
     }
     if (kind === "essay") {
+      track("feature", { feature: "essay_help", plan: plan.tier });
       setEssayHelpOpen((v) => !v);
+      return;
+    }
+    if (kind === "pro") {
+      setView("pro");
       return;
     }
     const templates: Record<string, string> = {
@@ -2501,6 +2534,31 @@ export function App() {
           />
         ) : view === "progress" ? (
           <ProgressView onBack={goHome} onCards={() => setView("cards")} onStudy={goHome} />
+        ) : view === "pro" ? (
+          <ProHub
+            plan={plan}
+            studyPlan={state.data?.studyPlan ?? null}
+            weakSpots={state.data?.weakSpots ?? []}
+            photosToday={state.data?.photosToday ?? 0}
+            freePhotosPerDay={state.data?.freePhotosPerDay ?? 10}
+            profileSubject={profile?.subject ?? ""}
+            onBack={goHome}
+            onPlanChange={() => void queryClient.invalidateQueries({ queryKey: ["state"] })}
+            onStudyPlanChange={() => void queryClient.invalidateQueries({ queryKey: ["state"] })}
+            onToggleTask={(date, taskId) => void api.togglePlanTask({ date, taskId })
+              .then(() => queryClient.invalidateQueries({ queryKey: ["state"] }))}
+            onStartExam={({ subject, topic, minutes, questions }) => {
+              const label = topic ? `${subject} — ${topic}` : subject;
+              setExam({ subject: label, minutes, endsAt: Date.now() + minutes * 60000, convId: null });
+              doSend(
+                `EXAM MODE: Give me a timed practice exam on ${label}. ${questions} questions, ${minutes} minutes total. Rules: ask ONE question at a time and wait for my answer. Do not give hints or tell me if I am right until the exam ends. Number each question like "Question 3 of ${questions}". When I say "end exam" or finish, score me, show every mistake with the correct answer and why, and tell me exactly what to review. Start with Question 1 now.`,
+                "work", null, { skipWorkPrompt: true, skipEssayPrompt: true, proContext: { exam: `${label}, ${questions} questions, ${minutes} minutes` } },
+              );
+            }}
+            onAskZion={(text) => doSend(text, "work", null, { skipWorkPrompt: true, skipEssayPrompt: true })}
+            onVoiceCall={() => setVoiceOpen(true)}
+            onOpenCards={() => setView("cards")}
+          />
         ) : view === "home" ? (
           <main key={homeKey} className="qd-home flex min-h-0 flex-1 flex-col items-center justify-center text-center">
             <h1
@@ -2565,10 +2623,12 @@ export function App() {
                   { k: "summarize", label: "Summarize my notes" },
                   { k: "practice", label: "Practice with me" },
                   { k: "essay", label: "Essay help" },
+                  { k: "pro", label: "★ Quiet Desk Pro" },
                 ].map((q) => (
                   <button
                     key={q.k} type="button" onClick={() => quickPrompt(q.k)}
                     className="glass-lite qd-quick-btn rounded-full px-4 py-2 text-sm font-medium text-[var(--text)] transition hover:-translate-y-px active:scale-[.97]"
+                    style={q.k === "pro" ? { background: "linear-gradient(155deg,#ffe9a8,#f5c542 55%,#e0a81e)", color: "#3a2a05", fontWeight: 700 } : undefined}
                   >
                     {q.label}
                   </button>
@@ -2858,6 +2918,48 @@ export function App() {
         </div>
       )}
 
+      {/* Exam Mode banner: countdown + end/score */}
+      {exam && view === "chat" && (
+        <div className="glass-lite qd-liquid qd-fade-rise pointer-events-auto fixed left-1/2 top-[calc(env(safe-area-inset-top,0px)+76px)] z-30 flex -translate-x-1/2 items-center gap-3 rounded-full py-2 pl-4 pr-2" role="status" aria-label="Exam in progress">
+          <span className="whitespace-nowrap text-sm font-bold text-[var(--text)]">
+            ★ Exam · {exam.subject} · {Math.floor(examLeft / 60)}:{String(examLeft % 60).padStart(2, "0")}
+            {examLeft === 0 ? " · time!" : ""}
+          </span>
+          <button type="button" className="min-h-[44px] shrink-0 rounded-full px-4 text-sm font-bold text-[#3a2a05] transition active:scale-[.97]"
+            style={{ background: "linear-gradient(155deg,#ffe9a8,#f5c542 55%,#e0a81e)" }}
+            onClick={() => {
+              const label = exam.subject;
+              setExam(null);
+              doSend(`End exam. Score my ${label} exam now: my score, every mistake with the correct answer and why, what I did well, and exactly what to review next.`,
+                "work", conversationId, { keepDraft: true, skipWorkPrompt: true, skipEssayPrompt: true, proContext: { exam: `${label} — scoring` } });
+            }}>
+            End &amp; score
+          </button>
+        </div>
+      )}
+
+      {paywallFeature && (
+        <Paywall feature={paywallFeature} plan={plan} onClose={() => setPaywallFeature(null)}
+          onPlanChange={() => { void queryClient.invalidateQueries({ queryKey: ["state"] }); setPaywallFeature(null); }} />
+      )}
+      {voiceOpen && (
+        <VoiceCall
+          onClose={() => setVoiceOpen(false)}
+          onAsk={async (text) => {
+            const data = await api.sendMessage({
+              text, mode: "chat", conversationId: modeConv.chat, image: null,
+              proContext: { voice: true },
+            });
+            track("question", { subject: subjectFor(data.zionMessage?.topic, data.zionMessage?.board), plan: plan.tier, mode: "chat", feature: "voice_call" });
+            setConversationId(data.conversationId, "chat");
+            void queryClient.invalidateQueries({ queryKey: ["conversation", data.conversationId] });
+            void queryClient.invalidateQueries({ queryKey: ["state"] });
+            if (data.error && !data.zionMessage) throw new Error(data.error);
+            return data.zionMessage?.text ?? "Hmm, I lost that. Ask me again?";
+          }}
+        />
+      )}
+
       {/* drawer */}
       {drawer && (
         <div className="fixed inset-0 z-40 bg-black/30" onClick={() => setDrawer(false)}>
@@ -2935,6 +3037,10 @@ export function App() {
             </div>
 
             <div className="mt-4 space-y-1 border-t border-[var(--border)] pt-3">
+              <button type="button" onClick={() => { setDrawer(false); setView("pro"); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-semibold text-[var(--text)] transition hover:bg-white/10">
+                <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full text-[13px] text-[#3a2a05]" style={{ background: "linear-gradient(150deg,#ffe9a8,#e0a81e)" }}>★</span>
+                Quiet Desk Pro{plan.tier === "pro" ? " · on" : ""}
+              </button>
               <button type="button" onClick={() => { setDrawer(false); setPersonalizeOpen(true); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/10">
                 <SproutMark size={22} /> Make it yours{profile?.name ? ` (${profile.name})` : ""}
               </button>
@@ -2971,7 +3077,7 @@ export function App() {
                     {profile?.name?.trim() || "Guest"}
                   </span>
                   <span className="block text-[13px] text-[var(--dim)]">
-                    {[profile?.grade, profile?.essayLevel && `${profile.essayLevel} essays`, profile?.subject && `hardest: ${profile.subject}`, streak > 0 && `${streak}-day streak`].filter(Boolean).join(" · ") || "Your quiet little desk"}
+                    {[profile?.grade, profile?.subject && `hardest: ${profile.subject}`, streak > 0 && `${streak}-day streak`].filter(Boolean).join(" · ") || "Your quiet little desk"}
                   </span>
                 </span>
               </div>
@@ -3024,16 +3130,28 @@ export function App() {
             >
               <Icon d={I.help} size={17} /> Tutorial
             </button>
-            {profile && (
-              <>
-                <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Essay level</h3>
-                <p className="mt-1 text-[13px] text-[var(--dim)]">For essay writing and feedback only. Regular stays regular — not AP-sounding.</p>
-                <div className="mt-2">
-                  <Chips options={ESSAY_LEVEL_OPTS} value={profile.essayLevel} label="Essay level"
-                    pick={(v) => saveProfile.mutate({ ...profile, essayLevel: v as Profile["essayLevel"] })} />
-                </div>
-              </>
-            )}
+            <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Quiet Desk Pro</h3>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <ProBadge plan={plan} />
+              <button type="button" onClick={() => { setSettingsOpen(false); setView("pro"); }}
+                className="glass-lite flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+                ★ {plan.tier === "pro" ? "Your Pro desk" : "Exam Mode, plans & voice calls"}
+              </button>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button type="button"
+                onClick={() => {
+                  const shareData = { title: "Quiet Desk — calm AI study companion", text: "Quiet Desk: Zion teaches step by step on a whiteboard, turns photos of worksheets into lessons, and makes flashcards for you.", url: "https://quiet-desk-app.vercel.app/" };
+                  if (navigator.share) void navigator.share(shareData).catch(() => {});
+                  else void navigator.clipboard?.writeText(shareData.url).then(() => window.alert("Link copied — send it to a friend!")).catch(() => window.prompt("Copy this link:", shareData.url));
+                }}
+                className="glass-lite flex min-h-[52px] items-center justify-center rounded-full text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+                Share Quiet Desk
+              </button>
+              <a href="/owner.html" className="glass-lite flex min-h-[52px] items-center justify-center rounded-full text-sm font-semibold text-[var(--text)] transition hover:-translate-y-px active:scale-[.98]">
+                Owner tracker
+              </a>
+            </div>
             <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Your data</h3>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => {

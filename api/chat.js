@@ -1,7 +1,10 @@
-// Quiet Desk public API — Zion's brain. Text/reasoning uses DeepSeek
-// (deepseek-flash) when DEEPSEEK_API_KEY is set in Vercel env vars;
-// Gemini is the fallback and always handles photos. Keys live only
-// here, server-side. No DeepSeek key = previous Gemini behavior.
+// Quiet Desk public API — Zion's brain. Routing (first that works):
+// OpenAI when OPENAI_API_KEY is set (Free = light model, Pro =
+// smarter model; photos included via vision), else DeepSeek for
+// text when DEEPSEEK_API_KEY is set, else Gemini. Any provider
+// failure falls through to the next, so a wrong model name or a
+// rate limit never breaks the desk. Keys live only here,
+// server-side. No OpenAI/DeepSeek key = previous Gemini behavior.
 // Returns the exact structured shape App.tsx expects:
 // { zion: { reply, board{mode:"steps"|"portrait",title,diagram,diagrams[],center[]|null,
 //           steps[{diagram,caption}]} (center = 2-6 worked lines with
@@ -273,7 +276,20 @@ function essayLevelBlock(level, askKind) {
   return `\nESSAY LEVEL — ${level.toUpperCase()} (auto-recognized essay ask; this level applies to THIS essay/writing help only, never to math/science/other subjects): ${guides[level] || guides.Regular} Match vocabulary, sentence complexity, model examples, 'better version' suggestions, and feedback depth to this level every time. Do not drift up a level to sound smarter.`;
 }
 
-function zionSystem(mode, p, hasPhoto, userText = "", essayConfirmed = false) {
+function proContextBlock(plan, pro) {
+  if (!pro || typeof pro !== "object") return "";
+  const lines = [];
+  const exam = typeof pro.exam === "string" ? pro.exam.slice(0, 240) : "";
+  if (exam) lines.push(`EXAM MODE (${exam}): run a real timed practice exam. One question at a time, numbered, wait for the student's answer, NO hints and NO right/wrong feedback until the exam ends or they say "end exam". Keep track of their answers from the conversation. On "end exam": score, list every mistake with the correct answer and why, name what they did well, and give an exact review list. During the exam keep reply short (the next question only) and board/checkQuestion/flashcards null/empty.`);
+  if (pro.voice === true) lines.push(`VOICE CALL: the student is talking out loud and will HEAR this reply. Keep it short and spoken-friendly: 2-5 short sentences, plain words, no markdown, no lists, no symbols that sound weird read aloud. board/checkQuestion/flashcards/chatImage = null/empty. End with one short question so the call keeps flowing.`);
+  const weak = Array.isArray(pro.weakSpots) ? pro.weakSpots.filter((x) => typeof x === "string").slice(0, 5).map((x) => x.slice(0, 60)) : [];
+  if (plan === "pro" && weak.length) lines.push(`WEAK-SPOT MEMORY (Pro): this student's shaky topics are: ${weak.join("; ")}. When today's topic touches one, slow down there, name the exact step that usually trips them, and check understanding before moving on. Never shame them for it.`);
+  const focus = typeof pro.studyFocus === "string" ? pro.studyFocus.slice(0, 160) : "";
+  if (plan === "pro" && focus) lines.push(`STUDY PLAN (Pro): current plan focus is ${focus}. If the student seems unsure what to do next, point them at today's plan step.`);
+  return lines.length ? `\n${lines.join("\n")}` : "";
+}
+
+function zionSystem(mode, p, hasPhoto, userText = "", essayConfirmed = false, plan = "free", proContext = null) {
   const who = [
     p?.name ? `Name: ${p.name}` : null,
     p?.grade ? `Grade level: ${p.grade}` : null,
@@ -286,7 +302,7 @@ function zionSystem(mode, p, hasPhoto, userText = "", essayConfirmed = false) {
   const base = `You are Zion, the study companion inside Quiet Desk — a calm little space where students figure things out. You are warm, patient, and genuinely smart. You never make the student feel dumb. No pressure, just progress, at their pace. A little guidance, not a replacement for their own thinking.
 
 ${who ? `WHO YOU'RE TALKING TO\n${who}\nUse this naturally: pitch explanations at their grade level (never talk down or over their head), remember their goal and hardest subject when choosing examples, use their name occasionally, not in every message.` : "Personalization is incomplete; work warmly without assuming their grade or name."}
-AUTO-RECOGNIZED ASK TYPE: ${askKind} — route it correctly: essay-write = ESSAY DELIVERY full essay; essay-feedback = markup/teaching on THEIR draft, never a full rewrite; essay-help = plan/thesis/structure at their essay level; problem = worked steps/board, Your-turn where the rules say; question = answer it at the right length (simple fact = short); photo = read it first and follow the photo rules. Do not treat a problem like an essay or an essay like a math problem.${essayLevelBlock(explicitEssayLevel(userText) || (ESSAY_LEVELS.includes(p?.essayLevel) ? p.essayLevel : "Regular"), askKind)}${essayConfirmed ? "\nESSAY CONFIRMED BY STUDENT: they picked their essay class level in the app before sending, so treat this as essay help at that level. If a photo is attached, it is their essay/draft page — read only what is clearly legible, never invent sentences, and give feedback/markup at their level (grammar fixed immediately, better versions at THEIR level, never drifting up to AP). If no draft is visible/readable, say what you can and cannot read and ask for a clearer photo or the pasted text." : ""}
+AUTO-RECOGNIZED ASK TYPE: ${askKind} — route it correctly: essay-write = ESSAY DELIVERY full essay; essay-feedback = markup/teaching on THEIR draft, never a full rewrite; essay-help = plan/thesis/structure at their essay level; problem = worked steps/board, Your-turn where the rules say; question = answer it at the right length (simple fact = short); photo = read it first and follow the photo rules. Do not treat a problem like an essay or an essay like a math problem.${proContextBlock(plan, proContext)}${essayLevelBlock(explicitEssayLevel(userText) || (ESSAY_LEVELS.includes(p?.essayLevel) ? p.essayLevel : "Regular"), askKind)}${essayConfirmed ? "\nESSAY CONFIRMED BY STUDENT: they picked their essay class level in the app before sending, so treat this as essay help at that level. If a photo is attached, it is their essay/draft page — read only what is clearly legible, never invent sentences, and give feedback/markup at their level (grammar fixed immediately, better versions at THEIR level, never drifting up to AP). If no draft is visible/readable, say what you can and cannot read and ask for a clearer photo or the pasted text." : ""}
 ALWAYS
 - HUMAN VOICE (humanizer, every reply): sound like a real, thoughtful person talking to this student, never like a template. Vary sentence length and rhythm — mix short punchy lines with longer flowing ones; use natural contractions; open paragraphs in different ways; prefer concrete, specific words over stock phrases. BANNED robot tells: "delve", "furthermore", "moreover", "in conclusion" as filler, "it is important to note", "in today's world", "when it comes to", "plays a crucial role", "a wide range of", symmetrical three-item lists in every paragraph, and repeating the question back before answering. One idea should hand off to the next the way a person would say it. Warmth comes from specifics, not exclamation marks.
 - ESSAY DELIVERY — WHEN THEY ASK FOR AN ESSAY, GIVE THE ESSAY (overrides homework-coaching, outline-only, reply-length, follow-up, checkQuestion, flashcard, board, and highlight rules): if the student asks you to write/draft/compose an essay, paper, or composition (any topic, any length — "write me a 30-paragraph essay about...", "essay on...", "5 paragraphs"), reply IS the actual finished essay and nothing else: an optional short title line, then exactly the number of paragraphs they asked for (count them; 30 means 30 real paragraphs, each one developed, never merged or padded with one-line stubs), or the word/page length they asked for, in clean essay format — paragraphs separated by blank lines, NO numbered boxes, NO "Thesis:/Evidence:/Analysis:" labels, NO outline, NO explanation of the essay, NO intro like "Here is your essay", NO follow-up question at the end. If no length is given, a full standard essay: introduction with a real thesis, 3 developed body paragraphs, conclusion. Write it human (see HUMAN VOICE): a genuine voice at their ESSAY LEVEL above (Regular must not sound AP), varied sentences, specific examples and details instead of generic filler, transitions a student would actually write. board = null, checkQuestion = null, verifyHint = null, flashcards = [], chatImage = null, topic = the essay topic. This is ONLY for write-me-an-essay asks: if they paste THEIR OWN draft and ask what's wrong / fix grammar / improve it, the essay-markup teaching rules below still apply instead.
@@ -496,7 +512,72 @@ async function deepseekOnce({ system, parts, schema }) {
   } finally { clearTimeout(timer); }
 }
 
-async function askModel({ system, parts, schema, hasImage = false }) {
+/* OpenAI (optional, preferred): when OPENAI_API_KEY is set in
+   Vercel, Zion's brain is OpenAI — light model for Free, smarter
+   model for Pro (OPENAI_MODEL / OPENAI_PRO_MODEL override), vision
+   included for photos. Same structured JSON contract; ANY failure
+   (bad key, wrong model name, rate limit) falls through to
+   DeepSeek/Gemini so the desk never breaks.
+   NOTE: plan comes from the client while Pro is a free preview.
+   Before charging money, verify Pro entitlement server-side
+   (Stripe webhook -> Supabase) before trusting this flag. */
+async function openaiOnce({ system, parts, schema, plan }) {
+  const key = process.env.OPENAI_API_KEY;
+  const model = plan === "pro"
+    ? (process.env.OPENAI_PRO_MODEL || "gpt-6.1-terra")
+    : (process.env.OPENAI_MODEL || "gpt-6-luna");
+  const content = [];
+  for (const part of parts) {
+    if (part.text) content.push({ type: "text", text: part.text });
+    if (part.inlineData?.data) {
+      content.push({
+        type: "image_url",
+        image_url: { url: `data:${part.inlineData.mimeType || "image/jpeg"};base64,${part.inlineData.data}` },
+      });
+    }
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 90000);
+  try {
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: `${system}\n\nOUTPUT CONTRACT: reply with ONE valid JSON object only — no markdown fences, no prose outside the JSON — matching this schema exactly (types are uppercase JSON-schema style; nullable means the value may be null; include every required key):\n${JSON.stringify(schema)}` },
+          { role: "user", content },
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.75,
+        max_completion_tokens: 16384,
+      }),
+    });
+    if (!res.ok) {
+      const err = new Error(`OpenAI ${model} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      err.status = res.status;
+      throw err;
+    }
+    const data = await res.json();
+    const text = data?.choices?.[0]?.message?.content || "";
+    return JSON.parse(text.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, ""));
+  } finally { clearTimeout(timer); }
+}
+
+async function askModel({ system, parts, schema, hasImage = false, plan = "free" }) {
+  if (process.env.OPENAI_API_KEY) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await openaiOnce({ system, parts, schema, plan });
+      } catch (err) {
+        console.error(`openai attempt ${attempt + 1} failed:`, err?.message || err);
+        const transient = err?.status === 429 || err?.status >= 500 || err?.name === "AbortError" || err instanceof SyntaxError;
+        if (transient && attempt === 0) { await sleep(900); continue; }
+        break; // fall through to DeepSeek/Gemini
+      }
+    }
+  }
   if (process.env.DEEPSEEK_API_KEY && !hasImage) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -1787,6 +1868,7 @@ export default async function handler(req, res) {
         system: "You make calm, clear study flashcards for a high school student. Short questions, short answers, plain words.",
         parts: [{ text: `Make flashcards from this study conversation. Each card tests one key idea from memory: front is a clear question, back is the short answer, topic is the lesson topic. 3 to 8 cards, no duplicates, nothing the conversation did not teach.\n\n${String(body.source || "").slice(0, 12000)}` }],
         schema: { type: "OBJECT", properties: { cards: { type: "ARRAY", items: cardSchema } }, required: ["cards"] },
+        plan: body.plan === "pro" ? "pro" : "free",
       });
       return res.status(200).json({ cards: Array.isArray(out?.cards) ? out.cards.slice(0, 8) : [] });
     }
@@ -1810,7 +1892,19 @@ export default async function handler(req, res) {
     if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.dataBase64 } });
     const rawProfile = body.profile && typeof body.profile === "object" ? body.profile : {};
     const profile = Object.fromEntries(["name", "grade", "subject", "style", "goal", "essayLevel"].map((k) => [k, String(rawProfile[k] || "").slice(0, 60)]));
-    const z = await askModel({ system: zionSystem(mode, profile, !!image, text, body.essayAsk === true), parts, schema: zionSchema, hasImage: !!image });
+    const plan = body.plan === "pro" ? "pro" : "free";
+    const rawPro = body.proContext && typeof body.proContext === "object" ? body.proContext : {};
+    const proContext = {
+      exam: typeof rawPro.exam === "string" ? rawPro.exam.slice(0, 240) : undefined,
+      voice: rawPro.voice === true,
+      weakSpots: Array.isArray(rawPro.weakSpots)
+        ? rawPro.weakSpots.filter((x) => typeof x === "string").slice(0, 5).map((x) => x.slice(0, 60)) : [],
+      studyFocus: typeof rawPro.studyFocus === "string" ? rawPro.studyFocus.slice(0, 160) : undefined,
+    };
+    const z = await askModel({
+      system: zionSystem(mode, profile, !!image, text, body.essayAsk === true, plan, proContext),
+      parts, schema: zionSchema, hasImage: !!image, plan,
+    });
     const zion = clampZion(z, mode, text);
     if (zion.board?.mode === "portrait") {
       // Main subject mandatory first; extras only if explicitly

@@ -119,6 +119,25 @@ export type Board = {
    and older stored messages (which may carry only photo). */
 export type ChatImage = { photo: BoardPhoto | null; photos?: BoardPhoto[]; diagram: DiagramKind | null; caption: string; description?: string; question?: string };
 export type EssayLevel = "Regular" | "Honors" | "AP" | "Dual Credit" | "College";
+/* Quiet Desk Pro (placeholder billing — no Stripe yet): plan lives in
+   the student's own store and syncs with their desk. "pro" right now
+   means the free Pro PREVIEW the student turned on while payments are
+   being set up — no card, no charge. When Stripe lands, entitlement
+   must be verified server-side (Supabase) before smarter-model
+   routing trusts this flag. */
+export type PlanTier = "free" | "pro";
+export type Plan = { tier: PlanTier; preview: boolean; waitlistAt: string | null; since: string | null };
+export const FREE_PHOTOS_PER_DAY = 10;
+export type StudyPlanTask = { id: string; label: string; minutes: number; done: boolean };
+export type StudyPlanDay = { date: string; focus: string; tasks: StudyPlanTask[] };
+export type StudyPlan = {
+  subject: string; goal: string; examDate: string; minutesPerDay: number;
+  createdAt: string; days: StudyPlanDay[];
+};
+export type WeakSpot = {
+  topic: string; score: number; reason: string; nextStep: string;
+  checksIncorrect: number; checksPartial: number; cardsDue: number; againCount: number;
+};
 export type Profile = { name: string; grade: string; subject: string; style: string; goal: string; essayLevel: EssayLevel | ""; onboarded: boolean };
 export type Settings = { theme: "auto" | "day" | "night"; focusMode: boolean; quietMode: boolean; showZion: boolean };
 export type Message = {
@@ -148,6 +167,8 @@ type Store = {
   profile: Profile; settings: Settings; conversations: Conversation[];
   flashcards: (Flashcard & { lastReviewedAt: string | null })[]; nextId: number;
   studyLog: Record<string, StudyDay>; studyBackfillV1?: boolean;
+  plan: Plan; studyPlan: StudyPlan | null;
+  usage: { photoDate: string; photosToday: number };
 };
 
 const KEY = "quiet-desk-v1";
@@ -155,13 +176,30 @@ const emptyStore = (): Store => ({
   profile: { name: "", grade: "", subject: "", style: "", goal: "", essayLevel: "", onboarded: false },
   settings: { theme: "auto", focusMode: false, quietMode: false, showZion: true },
   conversations: [], flashcards: [], nextId: 1, studyLog: {},
+  plan: { tier: "free", preview: false, waitlistAt: null, since: null },
+  studyPlan: null, usage: { photoDate: "", photosToday: 0 },
 });
+export function normalizePlan(raw: unknown): Plan {
+  const p = (raw && typeof raw === "object" ? raw : {}) as Partial<Plan>;
+  return {
+    tier: p.tier === "pro" ? "pro" : "free",
+    preview: Boolean(p.preview),
+    waitlistAt: typeof p.waitlistAt === "string" ? p.waitlistAt : null,
+    since: typeof p.since === "string" ? p.since : null,
+  };
+}
 function load(): Store {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptyStore();
     const parsed = JSON.parse(raw) as Store;
-    return { ...emptyStore(), ...parsed, profile: { ...emptyStore().profile, ...(parsed.profile ?? {}) } };
+    return {
+      ...emptyStore(), ...parsed,
+      profile: { ...emptyStore().profile, ...(parsed.profile ?? {}) },
+      plan: normalizePlan((parsed as Store).plan),
+      studyPlan: (parsed as Store).studyPlan ?? null,
+      usage: { photoDate: "", photosToday: 0, ...((parsed as Store).usage ?? {}) },
+    };
   } catch { return emptyStore(); }
 }
 let syncHandler: (() => void) | null = null;
@@ -418,7 +456,7 @@ export function exportUserData(): UserData { return load(); }
 export function clearLocalData(): void {
   try {
     localStorage.removeItem(KEY);
-    for (const k of ["qd-tutorial-seen-v1","qd-facts-seen-v1","qd-quiz-answers-v1","qd-board-scroll-v1","qd-chat-scroll-v1","qd-voice-uri"]) localStorage.removeItem(k);
+    for (const k of ["qd-tutorial-seen-v1","qd-facts-seen-v1","qd-quiz-answers-v1","qd-board-scroll-v1","qd-chat-scroll-v1","qd-voice-uri","qd-visitor-id","qd-owner-token"]) localStorage.removeItem(k);
   } catch { /* private mode */ }
   save(emptyStore(), false);
 }
@@ -451,7 +489,7 @@ export function importUserData(remote: Partial<UserData> | null): UserData {
     // from either side so a skipped/incomplete profile never erases
     // answers the student already gave (they'll be prompted to finish).
     profile: (() => {
-      const full = (x: Profile) => Boolean(x.name?.trim() && x.grade && x.subject && x.style && x.goal && x.essayLevel);
+      const full = (x: Profile) => Boolean(x.name?.trim() && x.grade && x.subject && x.style && x.goal);
       if (full(r.profile)) return r.profile;
       if (full(guest.profile)) return guest.profile;
       const base = r.profile.onboarded ? r.profile : guest.profile;
@@ -464,6 +502,25 @@ export function importUserData(remote: Partial<UserData> | null): UserData {
       };
     })(),
     settings: r.settings,
+    // Pro wins over free (a preview turned on anywhere follows the
+    // student); newest study plan wins; photo usage takes the max
+    // for today so switching devices can't reset the free limit.
+    plan: (() => {
+      const rp = normalizePlan(r.plan), gp = normalizePlan(guest.plan);
+      const base = rp.tier === "pro" ? rp : gp.tier === "pro" ? gp : rp;
+      return { ...base, waitlistAt: base.waitlistAt || rp.waitlistAt || gp.waitlistAt };
+    })(),
+    studyPlan: (() => {
+      const a = r.studyPlan, b = guest.studyPlan;
+      if (!a) return b ?? null; if (!b) return a;
+      return (a.createdAt >= b.createdAt ? a : b);
+    })(),
+    usage: (() => {
+      const today = localDayKey(new Date());
+      const ru = r.usage?.photoDate === today ? r.usage.photosToday : 0;
+      const gu = guest.usage?.photoDate === today ? guest.usage.photosToday : 0;
+      return { photoDate: today, photosToday: Math.max(ru, gu) };
+    })(),
     conversations, flashcards, nextId,
     studyLog: mergeStudyLogs(r.studyLog, guest.studyLog),
     studyBackfillV1: Boolean(r.studyBackfillV1 || guest.studyBackfillV1),
@@ -526,6 +583,58 @@ async function callChat(payload: unknown): Promise<any> {
   }
 }
 
+/* Weak spots (Pro memory): topics where checks went wrong/close,
+   cards keep coming back "Again", or reviews are piling up. Purely
+   derived from the student's own desk — nothing leaves the device
+   except the short topic names Zion is told to revisit. */
+export function computeWeakSpots(s: Store): WeakSpot[] {
+  type Agg = { topic: string; incorrect: number; partial: number; correct: number; due: number; again: number; lessons: number };
+  const byKey = new Map<string, Agg>();
+  const now = Date.now();
+  const ensure = (name: string): Agg => {
+    const key = norm(name) || "general";
+    let a = byKey.get(key);
+    if (!a) { a = { topic: name.trim() || "General", incorrect: 0, partial: 0, correct: 0, due: 0, again: 0, lessons: 0 }; byKey.set(key, a); }
+    return a;
+  };
+  for (const c of s.conversations) for (const m of c.messages) {
+    if (m.role !== "zion") continue;
+    const title = m.topic ?? m.board?.title;
+    if (!title || (!m.board && !m.checkResult)) continue;
+    const a = ensure(title);
+    if (m.board) a.lessons += 1;
+    if (m.checkResult === "incorrect") a.incorrect += 1;
+    if (m.checkResult === "partial") a.partial += 1;
+    if (m.checkResult === "correct") a.correct += 1;
+  }
+  for (const c of s.flashcards) {
+    const a = ensure(c.topic);
+    if (Date.parse(c.dueAt) <= now) a.due += 1;
+    a.again += c.againCount;
+  }
+  return [...byKey.values()]
+    .map((a) => {
+      const score = a.incorrect * 3 + a.partial * 1.5 + a.again * 1.2 + Math.min(a.due, 8) * 0.6 - a.correct * 0.4;
+      const bits: string[] = [];
+      if (a.incorrect) bits.push(`${a.incorrect} check${a.incorrect === 1 ? "" : "s"} to revisit`);
+      if (a.partial) bits.push(`${a.partial} close call${a.partial === 1 ? "" : "s"}`);
+      if (a.again) bits.push(`${a.again} card${a.again === 1 ? "" : "s"} marked Again`);
+      if (a.due) bits.push(`${a.due} card${a.due === 1 ? "" : "s"} due`);
+      return {
+        topic: a.topic, score: Math.round(score * 10) / 10,
+        reason: bits.join(" · ") || "Needs another look",
+        nextStep: a.due >= 3 ? "Review the due cards, then one fresh practice question"
+          : a.incorrect ? "Re-teach the missed step, then try a twin problem"
+          : "One short practice question to lock it in",
+        checksIncorrect: a.incorrect, checksPartial: a.partial,
+        cardsDue: a.due, againCount: a.again,
+      };
+    })
+    .filter((w) => w.score > 0.5)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8);
+}
+
 export const api = {
   async getState(_args: Record<string, never>) {
     const s = ensureLog(load());
@@ -542,10 +651,30 @@ export const api = {
       studyDays: days,
       cardsDue: s.flashcards.filter((c) => Date.parse(c.dueAt) <= now).length,
       cardsTotal: s.flashcards.length,
+      plan: normalizePlan(s.plan),
+      studyPlan: s.studyPlan ?? null,
+      weakSpots: computeWeakSpots(s),
+      photosToday: s.usage?.photoDate === localDayKey(new Date()) ? s.usage.photosToday : 0,
+      freePhotosPerDay: FREE_PHOTOS_PER_DAY,
     };
   },
   async saveProfile(p: Profile) { const s = load(); s.profile = p; save(s); return { profile: s.profile }; },
   async saveSettings(next: Settings) { const s = load(); s.settings = next; save(s); return { settings: s.settings }; },
+  async savePlan(plan: Plan) { const s = load(); s.plan = normalizePlan(plan); save(s); return { plan: s.plan }; },
+  async saveStudyPlan(plan: StudyPlan | null) { const s = load(); s.studyPlan = plan; save(s); return { studyPlan: s.studyPlan }; },
+  async togglePlanTask(args: { date: string; taskId: string }) {
+    const s = load();
+    if (s.studyPlan) {
+      s.studyPlan = {
+        ...s.studyPlan,
+        days: s.studyPlan.days.map((d) => d.date !== args.date ? d : {
+          ...d, tasks: d.tasks.map((t) => t.id === args.taskId ? { ...t, done: !t.done } : t),
+        }),
+      };
+      save(s);
+    }
+    return { studyPlan: s.studyPlan };
+  },
   async getConversation(args: { id: number }) {
     const c = load().conversations.find((x) => x.id === args.id);
     if (!c) return { conversation: null, messages: [] as Message[] };
@@ -559,6 +688,7 @@ export const api = {
     conversationId: number | null; mode: "work" | "chat"; text: string;
     image: { dataBase64: string; mimeType: string; filename?: string } | null;
     essayLevel?: string; essayConfirmed?: boolean;
+    proContext?: { exam?: string; voice?: boolean } | null;
   }) {
     const s = ensureLog(load());
     // Level picked in the essay popup: remember it in the profile
@@ -592,9 +722,26 @@ export const api = {
     conv.messages.push(userMessage);
     conv.updatedAt = new Date().toISOString();
     dayOf(s, localDayKey(new Date())).questions += 1;
+    if (args.image) {
+      const today = localDayKey(new Date());
+      s.usage = s.usage?.photoDate === today
+        ? { photoDate: today, photosToday: s.usage.photosToday + 1 }
+        : { photoDate: today, photosToday: 1 };
+    }
     save(s);
     try {
-      const out = await callChat({ mode, text: args.text, profile: s.profile, history, image: args.image, essayAsk: !!args.essayConfirmed });
+      const out = await callChat({
+        mode, text: args.text, profile: s.profile, history, image: args.image,
+        essayAsk: !!args.essayConfirmed,
+        plan: normalizePlan(s.plan).tier,
+        proContext: {
+          exam: args.proContext?.exam ? String(args.proContext.exam).slice(0, 240) : undefined,
+          voice: args.proContext?.voice === true,
+          weakSpots: normalizePlan(s.plan).tier === "pro"
+            ? computeWeakSpots(s).slice(0, 5).map((w) => w.topic.slice(0, 60)) : [],
+          studyFocus: s.studyPlan ? `${s.studyPlan.subject} — ${s.studyPlan.goal}`.slice(0, 160) : undefined,
+        },
+      });
       const z = out?.zion ?? {};
       const board: Board | null = mode === "chat" ? null : (z.board ?? null);
       const zionMessage: Message = {
@@ -683,7 +830,7 @@ export const api = {
     if (!teachable.length) return { created: 0, error: "That chat doesn't have a lesson to turn into cards yet. Ask Zion to teach something first." };
     const source = teachable.slice(-8).map((m) => `Zion: ${m.text}${m.board ? `\nBoard: ${m.board.title}${m.board.keyIdea ? ` — ${m.board.keyIdea}` : ""}\n${(m.board.steps ?? []).map((x: any, i: number) => `- Step ${i + 1}: ${x.caption ?? x.label ?? x.diagram ?? ""}${x.detail ? ` — ${x.detail}` : ""}`).join("\n")}${m.board.center?.length ? `\nWorked lines:\n${m.board.center.join("\n")}` : m.board.equation ? `\n${m.board.equation}` : ""}` : ""}`).join("\n\n");
     try {
-      const out = await callChat({ task: "flashcards", source });
+      const out = await callChat({ task: "flashcards", source, plan: normalizePlan(s.plan).tier });
       const created = insertCards(s, (out?.cards ?? []).slice(0, 8), new Date());
       save(s);
       return { created, error: created === 0 ? "Those cards already exist in your deck — nothing new to add." : null as string | null };
@@ -724,6 +871,7 @@ export const api = {
     }));
     return {
       topics,
+      weakSpots: computeWeakSpots(s),
       totals: {
         lessons: topics.reduce((n, t) => n + t.lessons, 0),
         checksAnswered: topics.reduce((n, t) => n + t.checksCorrect + t.checksPartial + t.checksIncorrect, 0),

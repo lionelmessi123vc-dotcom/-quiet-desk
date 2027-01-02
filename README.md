@@ -11,10 +11,25 @@ fonts. Only the data layer changed for the public web:
   (RLS: own row only) and merges guest work on first login. Activates
   only when the two `VITE_SUPABASE_*` env vars below are set — without
   them the app stays guest-only and says accounts are being set up.
-- Zion runs through `api/chat.js` (Vercel serverless). Text/reasoning
-  uses DeepSeek (`deepseek-flash`) when `DEEPSEEK_API_KEY` is set;
-  Gemini is the fallback and always handles photos. Keys never reach
-  the browser. No DeepSeek key = Gemini-only, nothing breaks.
+- Zion runs through `api/chat.js` (Vercel serverless). Routing:
+  OpenAI when `OPENAI_API_KEY` is set (Free = light model, Pro =
+  smarter model, photos via vision), else DeepSeek text when
+  `DEEPSEEK_API_KEY` is set, else Gemini. Any provider failure
+  falls through to the next. Keys never reach the browser.
+- **Quiet Desk Pro** (`src/pro.tsx`): Free vs Pro, Exam Mode,
+  day-by-day Study Plan, weak-spot memory, free browser voice call,
+  unlimited photos (Free = 10/day). **No Stripe yet** — the paywall
+  is a placeholder with a waitlist + free Pro preview (planned
+  $4.99/month). Set `VITE_PRO_PREVIEW=false` to disable the preview
+  before a real paid launch. Before charging: verify Pro
+  entitlement server-side (Stripe webhook → Supabase) instead of
+  trusting the client plan flag, and move off Vercel Hobby.
+- **Owner tracker** (`/owner.html`, separate page): privacy-safe
+  aggregates only — visitors, questions, broad subjects, features,
+  Pro clicks. No names, emails, IPs, or question text. Protected by
+  `OWNER_ANALYTICS_TOKEN`; share links require the viewer to request
+  access with a 6-digit code and the owner to approve before any
+  numbers show, and the owner can revoke links/viewers anytime.
 
 ## Deploy on Vercel
 1. Import this repo, framework preset **Vite** (or Other — `vercel.json`
@@ -27,6 +42,22 @@ fonts. Only the data layer changed for the public web:
    - `DEEPSEEK_API_KEY` — optional, from platform.deepseek.com (API
      keys; small prepaid top-up). Turns on DeepSeek text/reasoning.
    - `DEEPSEEK_MODEL` — optional, defaults to `deepseek-flash`.
+   - `OPENAI_API_KEY` — optional but recommended (platform.openai.com,
+     prepaid; start ~$5-10 and set a usage limit). Turns on OpenAI
+     as Zion's brain, photos included. Never paste the key in chat.
+   - `OPENAI_MODEL` / `OPENAI_PRO_MODEL` — optional overrides
+     (defaults `gpt-6-luna` for Free, `gpt-6.1-terra` for Pro).
+     If a model name is wrong/unavailable, routing falls back to
+     DeepSeek/Gemini automatically.
+   - Owner tracker (server-only, NEVER `VITE_`):
+     `SUPABASE_URL` (same Project URL), `SUPABASE_SERVICE_ROLE_KEY`
+     (Supabase → Project Settings → API → service_role; secret!),
+     `OWNER_ANALYTICS_TOKEN` (invent a long owner code),
+     `ANALYTICS_SALT` (any long random string). Then run the
+     analytics tables in `supabase/schema.sql` (SQL Editor → Run)
+     and redeploy. Open `/owner.html` and enter the owner code.
+     Without these, events are dropped silently and the desk works
+     normally.
 3. Deploy. Every push to `main` redeploys automatically.
 
 ## Turn on student accounts (Supabase, free tier)

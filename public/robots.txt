@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /owner.html
+
+Sitemap: https://quiet-desk-app.vercel.app/sitemap.xml
