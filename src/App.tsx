@@ -582,15 +582,22 @@ function FocusMusic() {
         last = (last + 0.018 * (Math.random() * 2 - 1)) / 1.018;
         raw[i] = last * 3.2;
       }
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        // wrap-blend the tail into the head so the loop never clicks
-        data[i] = i < fade ? raw[i]! * (i / fade) + raw[len + i]! * (1 - i / fade) : raw[i]!;
+      const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = buf.getChannelData(ch);
+        let l = ch * 0.7;
+        const rawCh = new Float32Array(len + fade);
+        for (let i = 0; i < rawCh.length; i++) {
+          l = (l + 0.016 * (Math.random() * 2 - 1)) / 1.016;
+          rawCh[i] = l * 3.0;
+        }
+        for (let i = 0; i < len; i++) {
+          data[i] = i < fade ? rawCh[i]! * (i / fade) + rawCh[len + i]! * (1 - i / fade) : rawCh[i]!;
+        }
       }
       const src = ctx.createBufferSource();
       src.buffer = buf; src.loop = true;
-      const lp1 = ctx.createBiquadFilter(); lp1.type = "lowpass"; lp1.frequency.value = 260;
+      const lp1 = ctx.createBiquadFilter(); lp1.type = "lowpass"; lp1.frequency.value = 320;
       const lp2 = ctx.createBiquadFilter(); lp2.type = "lowpass"; lp2.frequency.value = 180;
       const g = ctx.createGain(); g.gain.value = 0.5;
       src.connect(lp1).connect(lp2).connect(g).connect(dest);
@@ -608,7 +615,7 @@ function FocusMusic() {
         [98, 146.83, 196, 246.94],    // G6
         [130.81, 164.81, 196, 246.94],// Cmaj7
       ];
-      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520; lp.Q.value = 0.4;
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 760; lp.Q.value = 0.35;
       const g = ctx.createGain(); g.gain.value = 0.1;
       const verb = makeReverb(0.35);
       lp.connect(g); g.connect(dest); g.connect(verb);
@@ -625,7 +632,7 @@ function FocusMusic() {
         (chords[step % chords.length] ?? chords[0]!).forEach((f, i) => {
           [-4, 4].forEach((cents) => {
             const o = ctx.createOscillator();
-            o.type = "sine";
+            o.type = i < 2 ? "sine" : "triangle";
             o.frequency.value = f;
             o.detune.value = cents;
             const og = ctx.createGain();
@@ -645,51 +652,69 @@ function FocusMusic() {
       const timer = window.setInterval(playChord, 11000);
       cleanups.push(() => { window.clearInterval(timer); oscs.forEach((o) => { try { o.stop(); } catch { /* noop */ } }); });
     } else {
-      // Soft generative piano: sparse pentatonic notes with lots of space,
-      // sine + harmonics with a long decay, quiet room reverb.
-      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1900;
-      const g = ctx.createGain(); g.gain.value = 0.85;
-      const verb = makeReverb(0.3);
+      // Warm generative piano: real chord progression (Cmaj7-Am7-Fmaj7-G6),
+      // bass + gentle arpeggio + sparse melody that follows the chords,
+      // inharmonic partials + per-note velocity filter so it feels like
+      // felt piano in a quiet room, not a synth beep. Free, in-browser.
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600;
+      const g = ctx.createGain(); g.gain.value = 0.9;
+      const verb = makeReverb(0.42);
       lp.connect(g); g.connect(dest); g.connect(verb);
-      const roots = [110, 87.31, 98, 130.81]; // A2 F2 G2 C3, one per phrase
-      const scale = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25]; // A minor pentatonic-ish
-      let phrase = 0;
+      // [bass, chord tones (Hz)] — C major / A minor family, always consonant
+      const progression: [number, number[]][] = [
+        [130.81, [261.63, 329.63, 392, 493.88]], // Cmaj7
+        [110, [220, 261.63, 329.63, 392]],       // Am7
+        [87.31, [174.61, 220, 261.63, 329.63]],  // Fmaj7
+        [98, [196, 246.94, 293.66, 329.63]],     // G6
+      ];
+      let bar = 0;
       let alive = true;
-      const note = (freq: number, peak: number, when = 0) => {
+      const note = (freq: number, peak: number, when = 0, decay = 5.5) => {
         const now = ctx.currentTime + when;
         const ng = ctx.createGain();
         ng.gain.setValueAtTime(0, now);
-        ng.gain.linearRampToValueAtTime(peak, now + 0.02);
-        ng.gain.exponentialRampToValueAtTime(0.0001, now + 4.2);
+        ng.gain.linearRampToValueAtTime(peak, now + 0.012); // hammer
+        ng.gain.exponentialRampToValueAtTime(peak * 0.35, now + 0.55); // settle
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + decay); // damper tail
+        const nf = ctx.createBiquadFilter(); nf.type = "lowpass";
+        nf.frequency.setValueAtTime(1400 + peak * 9000, now); // brighter when struck harder
+        nf.frequency.exponentialRampToValueAtTime(700, now + 1.6);
         const pan = ctx.createStereoPanner();
-        pan.pan.value = (Math.random() * 2 - 1) * 0.25;
-        ng.connect(pan).connect(lp);
-        [[1, 1], [2, 0.32], [3, 0.1], [4, 0.04]].forEach(([mult, amp]) => {
+        pan.pan.value = Math.max(-0.45, Math.min(0.45, (Math.log2(freq / 261.63)) * 0.22));
+        ng.connect(nf).connect(pan).connect(lp);
+        // inharmonic partials like a real string + soft hammer noise
+        [[1, 1, "triangle"], [2.001, 0.38, "sine"], [3.01, 0.14, "sine"], [4.02, 0.05, "sine"], [5.4, 0.018, "sine"]].forEach(([mult, amp, type]) => {
           const o = ctx.createOscillator();
-          o.type = "sine";
-          o.frequency.value = freq * mult!;
-          const og = ctx.createGain(); og.gain.value = amp!;
+          o.type = type as OscillatorType;
+          o.frequency.value = freq * (mult as number);
+          const og = ctx.createGain(); og.gain.value = amp as number;
           o.connect(og).connect(ng);
-          o.start(now); o.stop(now + 4.4);
+          o.start(now); o.stop(now + decay + 0.2);
         });
       };
-      const schedulePhrase = () => {
+      const scheduleBar = () => {
         if (!alive) return;
-        const root = roots[phrase % roots.length]!;
-        phrase += 1;
-        note(root, 0.13); // soft low root anchors the phrase
-        const notes = 2 + Math.floor(Math.random() * 3); // 2-4 melody notes
-        let t = 0.7 + Math.random() * 0.8;
-        let idx = 2 + Math.floor(Math.random() * 4);
-        for (let i = 0; i < notes; i++) {
-          idx = Math.max(0, Math.min(scale.length - 1, idx + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]!));
-          note(scale[idx]!, 0.1 + Math.random() * 0.05, t);
-          if (Math.random() < 0.22) note(scale[Math.max(0, idx - 2)]!, 0.05, t + 0.04); // gentle harmony
-          t += 1.4 + Math.random() * 1.8; // lots of space between notes
+        const [bass, tones] = progression[bar % progression.length]!;
+        bar += 1;
+        const barLen = 7.2; // slow, breathing tempo
+        note(bass, 0.16, 0, 7); // warm root
+        note(bass * 2, 0.045, 0.03, 6);
+        // gentle arpeggio up the chord, human timing/velocity
+        tones.forEach((f, i) => {
+          note(f, 0.075 + Math.random() * 0.025, 0.9 + i * 1.15 + (Math.random() - 0.5) * 0.14, 5.5);
+        });
+        // one or two melody notes from chord tones an octave up
+        if (Math.random() < 0.85) {
+          const mel = tones[Math.floor(Math.random() * tones.length)]! * 2;
+          note(mel, 0.055 + Math.random() * 0.02, 2.6 + Math.random() * 2.4, 6);
         }
-        later(schedulePhrase, (t + 2.2 + Math.random() * 2) * 1000);
+        if (Math.random() < 0.4) {
+          const mel2 = tones[Math.floor(Math.random() * tones.length)]! * 2;
+          note(mel2, 0.04, 5.2 + Math.random() * 1.2, 5.5);
+        }
+        later(scheduleBar, barLen * 1000);
       };
-      schedulePhrase();
+      scheduleBar();
       cleanups.push(() => { alive = false; });
     }
     return {
@@ -1559,6 +1584,7 @@ export function App() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [workPrompt, setWorkPrompt] = useState<{ text: string; convId: number | null; hasPhoto: boolean } | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
@@ -1788,7 +1814,18 @@ export function App() {
     setAttachment(null);
   };
 
-  const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean }) => {
+  const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean; skipWorkPrompt?: boolean }) => {
+    // Chat Mode problem/photo detection: offer the whiteboard first.
+    if (m === "chat" && !opts?.skipWorkPrompt && !opts?.keepDraft) {
+      const hasPhoto = !!attachment;
+      const isProblem = hasPhoto ||
+        /\b(solve|calculate|homework|worksheet|equation|derivative|integral|essay|paragraph|grammar|conjugate|balance (the|this)|graph|prove|factor|simplify|translate|help me with (this|my) (problem|question|homework|essay))\b/i.test(text) ||
+        /\d\s*[-+*/=x×÷]\s*\d/.test(text) || /[a-z]\s*=\s*[-\d(]/i.test(text);
+      if (isProblem && text.trim()) {
+        setWorkPrompt({ text, convId, hasPhoto });
+        return;
+      }
+    }
     // Help pills (keepDraft) send their own message only — they must
     // never swallow a half-typed draft or an attached photo.
     const photo = opts?.keepDraft ? null : attachment;
@@ -2173,6 +2210,56 @@ export function App() {
           </main>
         )}
       </div>
+
+      {/* Chat problem -> Work Mode offer: liquid glass popup */}
+      {workPrompt && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Work this in Work Mode?"
+          style={{ background: "rgba(5,8,18,.45)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}
+          onClick={() => setWorkPrompt(null)}>
+          <div className="qd-fade-rise w-full max-w-[430px] rounded-[30px] p-6 text-center"
+            style={{
+              background: "linear-gradient(155deg, rgba(255,255,255,.34), rgba(255,255,255,.13) 45%, rgba(180,220,255,.16))",
+              backdropFilter: "blur(26px) saturate(1.7)", WebkitBackdropFilter: "blur(26px) saturate(1.7)",
+              border: "1px solid rgba(255,255,255,.55)",
+              boxShadow: "0 30px 70px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.4), inset 0 1.5px 0 rgba(255,255,255,.85), inset 0 -18px 30px rgba(255,255,255,.12), inset 1px 0 0 rgba(255,255,255,.35)",
+            }}
+            onClick={(e) => e.stopPropagation()}>
+            <p className="font-[family-name:var(--font-serif)] text-[26px] font-bold leading-tight text-white" style={{ textShadow: "0 2px 14px rgba(0,0,0,.45)" }}>
+              Work this in Work Mode?
+            </p>
+            <p className="mt-2 text-[15px] leading-relaxed text-white/90" style={{ textShadow: "0 1px 8px rgba(0,0,0,.4)" }}>
+              {workPrompt.hasPhoto ? "That photo looks like a problem. " : "That looks like a problem. "}
+              Zion can solve it step by step on the whiteboard.
+            </p>
+            <div className="mt-5 flex flex-col gap-2.5">
+              <button type="button" autoFocus
+                onClick={() => { const wp = workPrompt; setWorkPrompt(null); doSend(wp.text, "work", modeConv.work, { skipWorkPrompt: true }); }}
+                className="min-h-[54px] rounded-full text-[16px] font-bold text-white transition hover:-translate-y-0.5 active:scale-[.98]"
+                style={{
+                  background: "linear-gradient(155deg, rgba(74,222,128,.85), rgba(22,163,74,.75) 55%, rgba(21,128,61,.8))",
+                  backdropFilter: "blur(18px) saturate(1.6)", WebkitBackdropFilter: "blur(18px) saturate(1.6)",
+                  border: "1px solid rgba(255,255,255,.6)",
+                  boxShadow: "0 16px 34px rgba(22,163,74,.45), 0 4px 12px rgba(0,0,0,.35), inset 0 1.5px 0 rgba(255,255,255,.9), inset 0 -12px 20px rgba(0,60,25,.35)",
+                  textShadow: "0 1px 6px rgba(0,60,25,.5)",
+                }}>
+                Yes — Work Mode
+              </button>
+              <button type="button"
+                onClick={() => { const wp = workPrompt; setWorkPrompt(null); doSend(wp.text, "chat", wp.convId, { skipWorkPrompt: true }); }}
+                className="min-h-[54px] rounded-full text-[16px] font-bold text-white transition hover:-translate-y-0.5 active:scale-[.98]"
+                style={{
+                  background: "linear-gradient(155deg, rgba(255,255,255,.38), rgba(255,255,255,.14))",
+                  backdropFilter: "blur(20px) saturate(1.6)", WebkitBackdropFilter: "blur(20px) saturate(1.6)",
+                  border: "1px solid rgba(255,255,255,.65)",
+                  boxShadow: "0 16px 34px rgba(0,0,0,.4), inset 0 1.5px 0 rgba(255,255,255,.95), inset 0 -12px 20px rgba(255,255,255,.14)",
+                  textShadow: "0 1px 8px rgba(0,0,0,.45)",
+                }}>
+                No — Solve it here
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* drawer */}
       {drawer && (
