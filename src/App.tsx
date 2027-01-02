@@ -528,21 +528,32 @@ function ZionText({ text, highlight, marks = "full", onFollowUp, followUpDisable
   );
 }
 
-/* ---------------- personalization (5 steps, skippable) ---------------- */
+/* ---------------- personalization (5 steps, REQUIRED) ----------------
+   No skip: Zion actually teaches differently from these answers
+   (especially learning style), so every step must be answered
+   before the desk can be used. Existing profiles that skipped
+   earlier (onboarded but fields empty) are prompted to finish. */
 
 const GRADE_OPTS = ["Elementary", "Middle school", "High school", "College", "Just curious"];
 const SUBJECT_OPTS = ["Math", "Science", "English", "History", "Languages", "Something else"];
-const STYLE_OPTS = ["Step by step", "Examples first", "Draw it for me", "Practice questions"];
+const STYLE_OPTS = ["Step by step", "Examples first", "Draw it for me", "Practice questions", "Direct answer"];
+const profileComplete = (p: Profile | null | undefined): boolean =>
+  Boolean(p && p.name.trim() && p.grade && p.subject && STYLE_OPTS.includes(p.style) && p.goal);
 const GOAL_OPTS = ["Pass my class", "Ace the test", "Understand deeply", "Build a daily habit"];
 
 function Personalize({
-  initial, onSave, onSkip,
+  initial, onSave,
 }: {
   initial: Profile;
   onSave: (p: Profile) => void;
-  onSkip: () => void;
 }) {
-  const [step, setStep] = useState(0);
+  // Returning students who skipped before start at their first
+  // unanswered step instead of redoing everything.
+  const [step, setStep] = useState(() => {
+    const done = [Boolean(initial.name.trim()), Boolean(initial.grade), Boolean(initial.subject), STYLE_OPTS.includes(initial.style), Boolean(initial.goal)];
+    const first = done.indexOf(false);
+    return first === -1 ? 0 : first;
+  });
   const [draft, setDraft] = useState<Profile>({ ...initial, onboarded: true });
   const steps: { title: string; sub: string; body: ReactNode }[] = [
     {
@@ -568,7 +579,7 @@ function Personalize({
     },
     {
       title: "How do you learn best?",
-      sub: "Zion will lean into this every time.",
+      sub: "Required — Zion really teaches this way: examples first means a worked example, then your turn on the board.",
       body: <Chips options={STYLE_OPTS} value={draft.style} pick={(v) => setDraft({ ...draft, style: v })} label="Learning style" />,
     },
     {
@@ -580,16 +591,19 @@ function Personalize({
   const current = steps[step];
   if (!current) return null;
   const last = step === steps.length - 1;
+  const answered = [Boolean(draft.name.trim()), Boolean(draft.grade), Boolean(draft.subject), STYLE_OPTS.includes(draft.style), Boolean(draft.goal)];
+  const canContinue = answered[step];
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Make Quiet Desk yours">
       <div className="glass-lite qd-liquid qd-fade-rise w-full max-w-md rounded-[32px] p-6">
         <div className="flex items-start justify-between gap-3">
           <SproutMark size={34} />
-          <button type="button" onClick={onSkip} className="min-h-[44px] rounded-full px-3 text-sm font-medium text-[var(--dim)] transition hover:text-[var(--text)]">
-            Skip for now
-          </button>
+          <span className="rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--dim)]">
+            Step {step + 1} of {steps.length} · Required
+          </span>
         </div>
+        <p className="mt-2 text-sm text-[var(--dim)]">Zion uses this to help you your way — that's why there's no skip.</p>
         <div className="mt-3 flex gap-1.5" aria-hidden="true">
           {steps.map((_, i) => (
             <span key={i} className="h-1.5 flex-1 rounded-full transition-all duration-500" style={{ background: i <= step ? "#2e7d4f" : "rgba(127,168,140,.3)" }} />
@@ -598,6 +612,7 @@ function Personalize({
         <h2 className="mt-5 font-[family-name:var(--font-serif)] text-[28px] font-medium leading-tight text-[var(--text)]">{current.title}</h2>
         <p className="mt-1 text-sm text-[var(--dim)]">{current.sub}</p>
         <div className="mt-5">{current.body}</div>
+        {!canContinue && <p className="mt-4 text-sm font-medium text-[var(--dim)]">Pick one to continue — Zion needs this to teach you your way.</p>}
         <div className="mt-6 flex items-center justify-between">
           <button
             type="button" disabled={step === 0} onClick={() => setStep(step - 1)}
@@ -606,9 +621,13 @@ function Personalize({
             Back
           </button>
           <button
-            type="button"
-            onClick={() => (last ? onSave(draft) : setStep(step + 1))}
-            className="min-h-[48px] rounded-full qd-primary px-6 text-[15px] font-semibold transition hover:-translate-y-px active:scale-[.98]"
+            type="button" disabled={!canContinue}
+            onClick={() => {
+              if (!canContinue) return;
+              if (last) { if (answered.every(Boolean)) onSave({ ...draft, name: draft.name.trim(), onboarded: true }); }
+              else setStep(step + 1);
+            }}
+            className="min-h-[48px] rounded-full qd-primary px-6 text-[15px] font-semibold transition enabled:hover:-translate-y-px enabled:active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {last ? "Start learning" : "Continue"}
           </button>
@@ -1870,15 +1889,15 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!loading && profile && !profile.onboarded) {
+    if (!loading && profile && !profileComplete(profile)) {
       const t = setTimeout(() => setPersonalizeOpen(true), 700);
       return () => clearTimeout(t);
     }
   }, [loading, profile]);
 
-  // First visit: guided tour once, after personalization is done/skipped.
+  // First visit: guided tour once, after required personalization.
   useEffect(() => {
-    if (loading || !profile?.onboarded || personalizeOpen || tutorialOpen) return;
+    if (loading || !profileComplete(profile) || personalizeOpen || tutorialOpen) return;
     let seen = true;
     try { seen = window.localStorage.getItem(TOUR_KEY) === "1"; } catch { seen = true; }
     if (seen) return;
@@ -2014,6 +2033,9 @@ export function App() {
   };
 
   const doSend = (text: string, m: Mode = mode, convId: number | null = conversationId, opts?: { keepDraft?: boolean; skipWorkPrompt?: boolean }) => {
+    // Personalization is required before use (modal normally covers
+    // the desk; this guards keyboard/programmatic sends too).
+    if (!profileComplete(profile)) { setPersonalizeOpen(true); return; }
     // Typed quiz answer (letter / exact option) while a quiz board is
     // waiting: check it ON that board — no message, no new board.
     if (m === "work" && activeQuiz && !opts?.keepDraft && !attachment) {
@@ -2751,7 +2773,6 @@ export function App() {
         <Personalize
           initial={profile}
           onSave={(p) => saveProfile.mutate(p)}
-          onSkip={() => saveProfile.mutate({ ...profile, onboarded: true })}
         />
       )}
     </div>

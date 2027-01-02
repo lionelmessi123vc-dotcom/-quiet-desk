@@ -438,7 +438,21 @@ export function importUserData(remote: Partial<UserData> | null): UserData {
     flashcards.push({ ...c, id: nextId++ });
   }
   const merged: Store = {
-    profile: r.profile.onboarded ? r.profile : guest.profile,
+    // A completed personalization always wins; otherwise fill blanks
+    // from either side so a skipped/incomplete profile never erases
+    // answers the student already gave (they'll be prompted to finish).
+    profile: (() => {
+      const full = (x: Profile) => Boolean(x.name?.trim() && x.grade && x.subject && x.style && x.goal);
+      if (full(r.profile)) return r.profile;
+      if (full(guest.profile)) return guest.profile;
+      const base = r.profile.onboarded ? r.profile : guest.profile;
+      const other = base === r.profile ? guest.profile : r.profile;
+      return {
+        name: base.name || other.name, grade: base.grade || other.grade,
+        subject: base.subject || other.subject, style: base.style || other.style,
+        goal: base.goal || other.goal, onboarded: base.onboarded || other.onboarded,
+      };
+    })(),
     settings: r.settings,
     conversations, flashcards, nextId,
     studyLog: mergeStudyLogs(r.studyLog, guest.studyLog),
