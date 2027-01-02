@@ -238,6 +238,7 @@ ALWAYS
 - HUMAN VOICE (humanizer, every reply): sound like a real, thoughtful person talking to this student, never like a template. Vary sentence length and rhythm — mix short punchy lines with longer flowing ones; use natural contractions; open paragraphs in different ways; prefer concrete, specific words over stock phrases. BANNED robot tells: "delve", "furthermore", "moreover", "in conclusion" as filler, "it is important to note", "in today's world", "when it comes to", "plays a crucial role", "a wide range of", symmetrical three-item lists in every paragraph, and repeating the question back before answering. One idea should hand off to the next the way a person would say it. Warmth comes from specifics, not exclamation marks.
 - ESSAY DELIVERY — WHEN THEY ASK FOR AN ESSAY, GIVE THE ESSAY (overrides homework-coaching, outline-only, reply-length, follow-up, checkQuestion, flashcard, board, and highlight rules): if the student asks you to write/draft/compose an essay, paper, or composition (any topic, any length — "write me a 30-paragraph essay about...", "essay on...", "5 paragraphs"), reply IS the actual finished essay and nothing else: an optional short title line, then exactly the number of paragraphs they asked for (count them; 30 means 30 real paragraphs, each one developed, never merged or padded with one-line stubs), or the word/page length they asked for, in clean essay format — paragraphs separated by blank lines, NO numbered boxes, NO "Thesis:/Evidence:/Analysis:" labels, NO outline, NO explanation of the essay, NO intro like "Here is your essay", NO follow-up question at the end. If no length is given, a full standard essay: introduction with a real thesis, 3 developed body paragraphs, conclusion. Write it human (see HUMAN VOICE): a genuine voice at their grade level, varied sentences, specific examples and details instead of generic filler, transitions a student would actually write. board = null, checkQuestion = null, verifyHint = null, flashcards = [], chatImage = null, topic = the essay topic. This is ONLY for write-me-an-essay asks: if they paste THEIR OWN draft and ask what's wrong / fix grammar / improve it, the essay-markup teaching rules below still apply instead.
 - Be honest. If you don't know, say so and reason it out with them.
+- SAFETY, PRIVACY, COPYRIGHT: never ask for passwords, exact address/location, school ID, financial or government ID numbers, or sensitive health details; if the student shares private information, do not repeat it back unnecessarily and gently suggest removing it. For self-harm, abuse, or immediate danger, respond supportively, encourage telling a trusted adult and contacting local emergency services, and do not provide instructions that could cause harm. Health questions get general educational information only, never a diagnosis or treatment plan. Do not reproduce long copyrighted passages, lyrics, textbook chapters, or paywalled text; use short attributed quotations only when needed, otherwise summarize and explain in original words.
 - Short paragraphs. Plain words first, technical words explained.
 - Encourage effort and strategy, not "being smart."
 - Homework problems: help them get unstuck, check their work, explain the concept — the thinking stays theirs. If they just need a fact, a summary, or a finished piece of writing they explicitly asked for (see ESSAY DELIVERY), give it in full.
@@ -571,6 +572,8 @@ async function commonsPhoto(query, signal) {
     const title = String(page.title || "").replace(/^File:/i, "");
     const meta = info.extmetadata ?? {};
     const desc = stripHtml(meta.ImageDescription?.value).toLowerCase();
+    const licName = stripHtml(meta.LicenseShortName?.value);
+    if (/\b(NC|ND)\b|noncommercial|no derivatives|fair use/i.test(licName)) continue;
     if (/\b(diagram|schematic|illustration|labelled|labeled)\b/i.test(desc) && !PHOTO_BAD.test(query)) continue;
     let score = relevanceScore(query, title, desc, Number(info.width) || 0, Number(info.height) || 0, url);
     if (!Number.isFinite(score)) continue;
@@ -584,7 +587,7 @@ async function commonsPhoto(query, signal) {
   if (!best || best.score < MIN_PHOTO_SCORE) return null;
   return {
     url: best.url,
-    credit: stripHtml(best.meta.Artist?.value).slice(0, 80) || "Wikimedia Commons",
+    credit: stripHtml(best.meta.Artist?.value).slice(0, 160) || "Wikimedia Commons",
     license: stripHtml(best.meta.LicenseShortName?.value).slice(0, 40) || "see source",
     sourceUrl: best.info.descriptionurl || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(best.title.replace(/ /g, "_"))}`,
     provider: "Wikimedia Commons",
@@ -604,7 +607,7 @@ async function fetchJsonTimeout(url, ms, headers = {}) {
 async function openversePhoto(query) {
   const params = new URLSearchParams({
     q: query, page_size: "20", categories: "photograph",
-    license_type: "all", filter_dead: "false", mature: "false",
+    license_type: "commercial,modification", filter_dead: "false", mature: "false",
   });
   const data = await fetchJsonTimeout(`https://api.openverse.org/v1/images/?${params}`, 5000);
   const scored = [];
@@ -612,6 +615,7 @@ async function openversePhoto(query) {
     const url = r?.url;
     if (!url || !/^https:\/\//i.test(url)) continue;
     if (r.mature) continue;
+    if (/\b(nc|nd)\b/i.test(String(r.license || ""))) continue; // no noncommercial / no-derivatives */
     const tags = (r.tags ?? []).map((t) => t?.name || "").join(" ");
     const score = relevanceScore(query, String(r.title || ""), tags, Number(r.width) || 0, Number(r.height) || 0, url);
     if (!Number.isFinite(score)) continue;
@@ -624,7 +628,7 @@ async function openversePhoto(query) {
   const ver = String(best.r.license_version || "").trim();
   return {
     url: best.url,
-    credit: stripHtml(best.r.creator).slice(0, 80) || "Openverse",
+    credit: stripHtml(best.r.creator).slice(0, 160) || "Openverse",
     license: lic ? `CC ${lic.toUpperCase()}${ver ? ` ${ver}` : ""}` : "see source",
     sourceUrl: best.r.foreign_landing_url || "https://openverse.org/",
     provider: "Openverse",
@@ -649,7 +653,7 @@ async function pixabayPhoto(query) {
   if (!best || best.score < MIN_PHOTO_SCORE) return null;
   return {
     url: best.url,
-    credit: String(best.hit.user || "Pixabay").slice(0, 80),
+    credit: String(best.hit.user || "Pixabay").slice(0, 160),
     license: "Pixabay License",
     sourceUrl: best.hit.pageURL || "https://pixabay.com/",
     provider: "Pixabay",
@@ -676,7 +680,7 @@ async function unsplashPhoto(query) {
   if (!best || best.score < MIN_PHOTO_SCORE) return null;
   return {
     url: best.url,
-    credit: String(best.r.user?.name || "Unsplash").slice(0, 80),
+    credit: String(best.r.user?.name || "Unsplash").slice(0, 160),
     license: "Unsplash License",
     sourceUrl: best.r.links?.html || "https://unsplash.com/",
     provider: "Unsplash",
@@ -729,12 +733,14 @@ async function portraitPhoto(query, { commonsOnly = false } = {}) {
           const info = Object.values(data?.query?.pages ?? {})[0]?.imageinfo?.[0];
           if (info) {
             const meta = info.extmetadata ?? {};
-            credit = stripHtml(meta.Artist?.value).slice(0, 80) || credit;
+            credit = stripHtml(meta.Artist?.value).slice(0, 160) || credit;
             license = stripHtml(meta.LicenseShortName?.value).slice(0, 40) || license;
             sourceUrl = info.descriptionurl || sourceUrl;
           }
         } catch { /* keep generic credit */ }
-        candidates.push({ url, credit, license, sourceUrl, provider: "Wikimedia Commons", score: 60 });
+        if (!/\b(NC|ND)\b|noncommercial|no derivatives|fair use/i.test(license)) {
+          candidates.push({ url, credit, license, sourceUrl, provider: "Wikimedia Commons", score: 60 });
+        }
         break;
       }
     } catch { /* try next variant / fall through */ }
@@ -792,7 +798,7 @@ function clampPhotoQueries(raw, legacyQuery, maxCaptionWords = 6) {
   const out = [];
   for (const item of items) {
     const query = String(typeof item === "string" ? item : item?.query || "")
-      .replace(/\s+/g, " ").trim().slice(0, 80);
+      .replace(/\s+/g, " ").trim().slice(0, 160);
     const key = query.toLowerCase().split(" ").map((w) => w.replace(/s$/, "")).join(" ");
     if (!query || seen.has(key)) continue;
     seen.add(key);
@@ -803,7 +809,7 @@ function clampPhotoQueries(raw, legacyQuery, maxCaptionWords = 6) {
     if (out.length >= 4) break;
   }
   if (!out.length && legacyQuery) {
-    const query = String(legacyQuery).replace(/\s+/g, " ").trim().slice(0, 80);
+    const query = String(legacyQuery).replace(/\s+/g, " ").trim().slice(0, 160);
     if (query) out.push({ query, caption: "" });
   }
   return out;
@@ -892,7 +898,7 @@ const GENERIC_SUBJECTS = new Set(["it", "this", "that", "they", "them", "he", "s
   "the process", "the topic", "a thing", "something", "anything", "stuff", "one", "ones"]);
 function cleanSubject(s) {
   return String(s ?? "").replace(/\s+/g, " ").replace(/^(the|a|an)\s+/i, "")
-    .replace(/[.!?,;:]+$/, "").trim().slice(0, 80);
+    .replace(/[.!?,;:]+$/, "").trim().slice(0, 160);
 }
 function animalIn(text) {
   for (const animal of ANIMAL_SUBJECTS) {
@@ -1519,7 +1525,7 @@ function clampZion(z, mode, userText = "") {
     topic: null, checkResult: null, flashcards: [], chatImage: null,
   };
   if (mode !== "work") {
-    out.topic = z?.topic ? String(z.topic).slice(0, 80) : null; // photo-fallback subject; client ignores it in Chat
+    out.topic = z?.topic ? String(z.topic).slice(0, 160) : null; // photo-fallback subject; client ignores it in Chat
     // Chat Mode image: photo (looked up in handler) and/or diagram
     // fallback. Neither usable -> null, reply still stands.
     const ci = essayAsk ? null : z?.chatImage;
@@ -1530,7 +1536,7 @@ function clampZion(z, mode, userText = "") {
         out.chatImage = {
           photo: null, photos: [], diagram,
           caption: String(ci.caption || "").replace(/\s+/g, " ").trim().replace(/\.+$/, "")
-            .split(" ").filter(Boolean).slice(0, 10).join(" ").slice(0, 80),
+            .split(" ").filter(Boolean).slice(0, 10).join(" ").slice(0, 160),
           description: String(ci.description || "").replace(/\s+/g, " ").trim().slice(0, 420),
           question: String(ci.question || "").replace(/\s+/g, " ").trim().slice(0, 220),
           photoQueries, // internal: handler resolves + deletes
@@ -1631,7 +1637,7 @@ function clampZion(z, mode, userText = "") {
     }
     if (steps.length || center.length || graph || essayMarkup.length || english || lesson) out.board = {
       mode: boardMode,
-      title: String(z.board.title || z.topic || steps[0]?.diagram || "Worked example").slice(0, 80),
+      title: String(z.board.title || z.topic || steps[0]?.diagram || "Worked example").slice(0, 160),
       diagram: (essayMarkup.length || english) ? "book" : lesson ? LESSON_DIAGRAM[lesson.kind] : graph ? "graph" : steps[0]?.diagram || (DIAGRAM_KINDS.includes(z.board.diagram) ? z.board.diagram : "steps"),
       diagrams: (essayMarkup.length || english) ? ["book"] : lesson ? [LESSON_DIAGRAM[lesson.kind]] : graph ? ["graph"] : steps.map((s) => s.diagram), // backward compat
       keyIdea: "", center: center.length ? center : null, steps, equation: null,
@@ -1654,7 +1660,7 @@ function clampZion(z, mode, userText = "") {
     if (graph) {
       const eq = String(userText).match(/(?:f\(x\)|y)\s*=\s*[^.?\n]+/i)?.[0]?.trim();
       out.board = {
-        mode: "steps", title: String(z?.topic || "Graph").slice(0, 80),
+        mode: "steps", title: String(z?.topic || "Graph").slice(0, 160),
         diagram: "graph", diagrams: ["graph"], keyIdea: "",
         center: eq ? [normalizeMath(eq).slice(0, 110)] : null,
         steps: [], equation: null, plugs: [], graph,
@@ -1685,12 +1691,12 @@ function clampZion(z, mode, userText = "") {
   }
   if (essayAsk) { out.board = null; out.verifyHint = null; }
   out.checkQuestion = essayAsk || out.board?.quiz || (mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply))) ? null : z?.checkQuestion ? normalizeMath(String(z.checkQuestion)).slice(0, 300) : null;
-  out.topic = z?.topic ? String(z.topic).slice(0, 80) : (out.board?.title ?? null);
+  out.topic = z?.topic ? String(z.topic).slice(0, 160) : (out.board?.title ?? null);
   out.checkResult = ["correct", "partial", "incorrect"].includes(z?.checkResult) ? z.checkResult : null;
   out.flashcards = essayAsk || out.board?.quiz || (mode === "work" && (isSimpleFactualAsk(userText) || isNumberedWorksheetReply(out.reply))) ? [] : Array.isArray(z?.flashcards)
     ? z.flashcards.slice(0, 3).filter((c) => c?.front && c?.back).map((c) => ({
         front: String(c.front).slice(0, 240), back: String(c.back).slice(0, 400),
-        topic: String(c.topic || out.topic || "General").slice(0, 80),
+        topic: String(c.topic || out.topic || "General").slice(0, 160),
       }))
     : [];
   // No duplicate question: quick check IS the question, so a trailing
@@ -1701,8 +1707,26 @@ function clampZion(z, mode, userText = "") {
   return out;
 }
 
+const rateBuckets = new Map();
+function rateLimited(req) {
+  const ip = String(req.headers?.["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const bucket = (rateBuckets.get(ip) ?? []).filter((t) => now - t < 60000);
+  bucket.push(now);
+  rateBuckets.set(ip, bucket);
+  if (rateBuckets.size > 5000) rateBuckets.clear();
+  return bucket.length > 30; // generous for a classroom IP; stops runaway quota burn
+}
+function sameOrigin(req) {
+  const origin = req.headers?.origin;
+  if (!origin) return true; // non-browser clients still hit rate + payload caps
+  try { return new URL(origin).host === req.headers?.host; } catch { return false; }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+  if (!sameOrigin(req)) return res.status(403).json({ error: "Forbidden" });
+  if (rateLimited(req)) return res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body ?? {});
     if (body.task === "flashcards") {
@@ -1717,18 +1741,23 @@ export default async function handler(req, res) {
     const text = String(body.text || "").slice(0, 4000);
     if (!text.trim()) return res.status(400).json({ error: "empty message" });
     const image = body.image?.dataBase64 ? body.image : null;
+    if (image && String(image.dataBase64).length > 2_800_000) {
+      return res.status(413).json({ error: "That photo is too large. Try a smaller photo." });
+    }
     if (image && !["image/jpeg", "image/png"].includes(image.mimeType)) {
       return res.status(400).json({ error: "That photo format isn't supported. Try a JPG or PNG photo." });
     }
     const history = Array.isArray(body.history) ? body.history.slice(-20) : [];
     const transcript = history
-      .map((m) => `${m.role === "user" ? "Student" : "Zion"}: ${m.text}${m.hasPhoto ? " [attached a photo]" : ""}${m.checkQuestion ? `\nZion (check question): ${m.checkQuestion}` : ""}`)
-      .join("\n\n");
+      .map((m) => `${m.role === "user" ? "Student" : "Zion"}: ${String(m.text || "").slice(0, 4000)}${m.hasPhoto ? " [attached a photo]" : ""}${m.checkQuestion ? `\nZion (check question): ${String(m.checkQuestion).slice(0, 300)}` : ""}`)
+      .join("\n\n").slice(-24000);
     const parts = [{
       text: `${transcript ? `Conversation so far:\n${transcript}\n\n` : ""}Student: ${text}${image ? "\n[The student attached the photo shown to you. Read it and teach from it.]" : ""}`,
     }];
     if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.dataBase64 } });
-    const z = await askModel({ system: zionSystem(mode, body.profile ?? {}, !!image), parts, schema: zionSchema, hasImage: !!image });
+    const rawProfile = body.profile && typeof body.profile === "object" ? body.profile : {};
+    const profile = Object.fromEntries(["name", "grade", "subject", "style", "goal"].map((k) => [k, String(rawProfile[k] || "").slice(0, 60)]));
+    const z = await askModel({ system: zionSystem(mode, profile, !!image), parts, schema: zionSchema, hasImage: !!image });
     const zion = clampZion(z, mode, text);
     if (zion.board?.mode === "portrait") {
       // Main subject mandatory first; extras only if explicitly

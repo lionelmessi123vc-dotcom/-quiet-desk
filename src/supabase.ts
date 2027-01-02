@@ -126,6 +126,18 @@ export async function signIn(email: string, password: string): Promise<string | 
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   return error ? error.message : null;
 }
+export async function deleteSyncedData(): Promise<string | null> {
+  const supabase = await getClient();
+  if (!supabase || !state.user) return "You are not signed in.";
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  setSyncHandler(null);
+  const { error } = await supabase.from("user_data").delete().eq("user_id", state.user.id);
+  if (error) { setSyncHandler(schedulePush); return error.message; }
+  await supabase.auth.signOut();
+  emit({ user: null, syncStatus: "guest", syncError: null });
+  syncingFor = null;
+  return null;
+}
 export async function signOut(): Promise<void> {
   const supabase = await getClient();
   if (!supabase) return;

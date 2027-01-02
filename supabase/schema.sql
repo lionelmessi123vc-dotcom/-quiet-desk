@@ -28,3 +28,6 @@ create policy "own row update" on public.user_data
 drop policy if exists "own row delete" on public.user_data;
 create policy "own row delete" on public.user_data
   for delete using (auth.uid() = user_id);
+
+-- Required table privileges (RLS above still limits each user to their own row).
+grant select, insert, update, delete on public.user_data to authenticated;

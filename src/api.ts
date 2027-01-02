@@ -413,6 +413,13 @@ function buildRecap(s: Store, period: RecapPeriod): Recap {
    streak derive from those). ---- */
 export type UserData = Store;
 export function exportUserData(): UserData { return load(); }
+export function clearLocalData(): void {
+  try {
+    localStorage.removeItem(KEY);
+    for (const k of ["qd-tutorial-seen-v1","qd-facts-seen-v1","qd-quiz-answers-v1","qd-board-scroll-v1","qd-chat-scroll-v1","qd-voice-uri"]) localStorage.removeItem(k);
+  } catch { /* private mode */ }
+  save(emptyStore(), false);
+}
 export function importUserData(remote: Partial<UserData> | null): UserData {
   const guest = load();
   if (!remote || typeof remote !== "object") return guest;

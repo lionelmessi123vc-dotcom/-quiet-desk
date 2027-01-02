@@ -56,3 +56,10 @@ fonts. Only the data layer changed for the public web:
 ## Local
 `npm install && npm run build` (output in `dist/`).
 For Zion locally, run `vercel dev` with `GEMINI_API_KEY` in `.env.local`.
+
+## Legal / platform launch checklist (not legal advice)
+- **Gemini age terms:** Google's Gemini API terms say the API must not be part of a site/app directed toward or likely to be accessed by under-18s, and unpaid-tier content may be used to improve Google products with possible human review. Quiet Desk is a student app, so resolve this before public/school launch: get written permission, use a provider/plan whose terms allow minors, or restrict the Gemini-backed service accordingly. A privacy policy does not cure a provider-terms conflict.
+- **DeepSeek:** operated from China; its policy says personal data is processed/stored in China and de-identified inputs/outputs may improve services unless the applicable opt-out is used. Disclose this (the in-app Privacy Policy does) and decide whether that is acceptable for students/schools.
+- **Children:** in-app policy is 13+ (under-13 only with parent/guardian approval + supervision). If marketing to or knowingly collecting data from under-13s, COPPA verifiable parental consent, parent review/deletion, retention, and security-program duties apply. Publish a working privacy contact before public/paid launch.
+- **Vercel Hobby:** personal/non-commercial only; move to Pro (or another host) before charging, ads, or other commercial use.
+- **Claims:** do not promise grade/test improvement without competent evidence. **School use:** a custom domain does not guarantee filter passage; ask school IT for categorization/allowlisting. **Paid plan:** add pricing/renewal/cancellation/refund, tax, and consumer terms before charging.

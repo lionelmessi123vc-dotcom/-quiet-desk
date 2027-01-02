@@ -3,9 +3,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, fileToBase64, flushStudySync, localDayKey, recordStudySeconds, type ApiResponse, type Recap, type RecapPeriod } from "./api";
+import { api, clearLocalData, exportUserData, fileToBase64, flushStudySync, localDayKey, recordStudySeconds, type ApiResponse, type Recap, type RecapPeriod } from "./api";
 import {
-  getAccountState, initAccounts, onAccountChange, signIn, signOut, signUp, type AccountState,
+  deleteSyncedData, getAccountState, initAccounts, onAccountChange, signIn, signOut, signUp, type AccountState,
 } from "./supabase";
 import { Landscape } from "./landscape";
 import { Whiteboard, EmptyBoard, SketchingBoard, ChatDrawing, MathText, type Board, type QuizAnswerState } from "./whiteboard";
@@ -542,10 +542,11 @@ const profileComplete = (p: Profile | null | undefined): boolean =>
 const GOAL_OPTS = ["Pass my class", "Ace the test", "Understand deeply", "Build a daily habit"];
 
 function Personalize({
-  initial, onSave,
+  initial, onSave, onLegal,
 }: {
   initial: Profile;
   onSave: (p: Profile) => void;
+  onLegal: (kind: "privacy" | "terms") => void;
 }) {
   // Returning students who skipped before start at their first
   // unanswered step instead of redoing everything.
@@ -603,7 +604,7 @@ function Personalize({
             Step {step + 1} of {steps.length} · Required
           </span>
         </div>
-        <p className="mt-2 text-sm text-[var(--dim)]">Zion uses this to help you your way — that's why there's no skip.</p>
+        <p className="mt-2 text-sm text-[var(--dim)]">Zion uses this to help you your way — that's why there's no skip. Use a first name or nickname only — never your full name, address, school ID, or passwords.</p>
         <div className="mt-3 flex gap-1.5" aria-hidden="true">
           {steps.map((_, i) => (
             <span key={i} className="h-1.5 flex-1 rounded-full transition-all duration-500" style={{ background: i <= step ? "#2e7d4f" : "rgba(127,168,140,.3)" }} />
@@ -632,6 +633,12 @@ function Personalize({
             {last ? "Start learning" : "Continue"}
           </button>
         </div>
+        <p className="mt-4 text-center text-[12.5px] leading-relaxed text-[var(--dim)]">
+          Quiet Desk is for ages 13+. If you are under 13, a parent or guardian must approve and supervise use. By continuing you agree to the{" "}
+          <button type="button" onClick={() => onLegal("terms")} className="font-semibold underline underline-offset-2">Terms</button>{" "}
+          and{" "}
+          <button type="button" onClick={() => onLegal("privacy")} className="font-semibold underline underline-offset-2">Privacy Policy</button>.
+        </p>
       </div>
     </div>
   );
@@ -1622,8 +1629,8 @@ const QD_FACTS: { title: string; body: string }[] = [
   { title: "The whiteboard shows the work", body: "Numbers in the middle, arrows where they plug in, real graphs plotted, essay sentences marked up. You see it happen." },
   { title: "Snap a photo, get taught", body: "Worksheets and notes: Zion reads your actual page and answers every numbered question, clean and in order." },
   { title: "It remembers how you learn", body: "Your grade, hardest subject, and learning style shape every explanation — examples first, step by step, your way." },
-  { title: "Flashcards that stick", body: "Cards save themselves from your lessons and come back right before you'd forget them. A few minutes a day compounds." },
-  { title: "See your progress", body: "Weekly, monthly, and yearly recaps show what you studied, how long, and what's getting stronger — proof it's working." },
+  { title: "Flashcards that stick", body: "Cards save from your lessons and return for spaced review. A few minutes a day can help practice add up." },
+  { title: "See your progress", body: "Weekly, monthly, and yearly recaps show what you studied, how long, and what's getting stronger — so you can spot patterns." },
   { title: "Music made for focus", body: "Slow, low, no lyrics, no surprises — Piano, Pad, or Brown, built to sit quietly under your thinking and help you lock in. It never starts on its own; you press play when you want it." },
 ];
 function QuietDeskFacts({ onContinue }: { onContinue: () => void }) {
@@ -1638,11 +1645,10 @@ function QuietDeskFacts({ onContinue }: { onContinue: () => void }) {
           <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--dim)]">Before you start</span>
         </span>
         <h2 className="mt-2 font-[family-name:var(--font-serif)] text-[30px] font-semibold leading-tight text-[var(--text)] sm:text-[34px]">
-          This desk is built to raise your grades.
+          This desk is built to help you learn.
         </h2>
         <p className="mt-2 text-[15.5px] leading-relaxed text-[var(--dim)]">
-          Not by doing the thinking for you — by making every hard thing click, then making it stick.
-          Here's how smart Quiet Desk really is:
+          Not by doing the thinking for you — by helping hard things click, then helping them stick. Results depend on practice and your classes; no grade is guaranteed. Here is what Quiet Desk can do:
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {QD_FACTS.map((f, i) => (
@@ -1653,7 +1659,7 @@ function QuietDeskFacts({ onContinue }: { onContinue: () => void }) {
           ))}
         </div>
         <p className="mt-5 text-center text-[14.5px] font-medium text-[var(--text)]">
-          Small steps, every day. That's how grades actually move.
+          Small steps, every day. That is how learning adds up.
         </p>
         <button
           ref={btnRef} type="button" onClick={onContinue}
@@ -1668,15 +1674,64 @@ function QuietDeskFacts({ onContinue }: { onContinue: () => void }) {
 
 /* ---------------- main app ---------------- */
 
+
+/* ---------------- privacy + terms ---------------- */
+function LegalModal({ kind, onClose }: { kind: "privacy" | "terms"; onClose: () => void }) {
+  const privacy = kind === "privacy";
+  const sections: [string, string][] = privacy ? [
+    ["Who this is for", "Quiet Desk is for students age 13 and older. A child under 13 may use it only with verifiable parent or guardian approval and supervision. Do not use Quiet Desk to share another person's private information."],
+    ["What Quiet Desk collects", "Your first name or nickname, grade level, hardest subject, learning style, and goal; messages and photos you send Zion; conversations, boards, flashcards, settings, study time, topics, and progress. If you create an account, your email address and a password handled by Supabase Auth. Quiet Desk does not ask for your home address, school ID, payment card, or precise location."],
+    ["Where it is stored", "Guest data is stored in your browser's local storage on your device. If you sign in, your desk (profile, settings, conversations including smaller copies of photos you sent, flashcards, and study log) syncs to a Supabase database row protected by row-level security so your account can read only its own row. Hosting and logs are provided by Vercel."],
+    ["AI providers — read this", "Messages, relevant conversation history, your personalization answers, and photos are sent to AI providers to generate Zion's replies. Photos go to Google Gemini. Text may go to Google Gemini or, when enabled by the operator, DeepSeek. On Google's unpaid Gemini tier, Google says submitted content and responses may be used to improve Google products and human reviewers may read them; do not send sensitive, confidential, or personal information. DeepSeek is operated from China, says personal data is collected, processed, and stored in China, and may use de-identified inputs and outputs to improve its services unless the applicable opt-out is used. Quiet Desk cannot control a provider's retention or training after data is sent."],
+    ["Photos and images", "Only upload worksheets, notes, or images you have the right to share. Avoid faces, names, addresses, school IDs, medical details, and other private information in photos. Photos shown by Zion may come from Wikimedia Commons, Openverse, Pixabay, or Unsplash and include the credit, license, and source link supplied by the provider."],
+    ["How data is used", "To personalize explanations, remember your desk, sync an account, show progress and recaps, operate and secure the service, and prevent abuse. Quiet Desk does not sell personal information and does not use it for targeted advertising."],
+    ["Your choices", "You can delete individual conversations, export your desk data, delete data on this device, and delete synced desk data from Desk settings. Deleting synced desk data signs you out and removes the synced row; deleting the login account itself may require contacting the operator. Browser storage can also be cleared in your browser. AI providers and hosting providers may retain logs or submitted content under their own policies."],
+    ["Security and limits", "API keys stay on the server and account rows use access controls, but no online service is perfectly secure. Do not send passwords, financial information, government IDs, exact location, or sensitive health information to Zion."],
+    ["Changes and contact", "This policy may change as Quiet Desk grows; the date below will update. Before a public or paid launch, the operator must publish a working privacy contact here and keep provider settings consistent with this policy."],
+  ] : [
+    ["Using Quiet Desk", "Quiet Desk is a study aid for ages 13 and older; under-13 use requires parent or guardian approval and supervision. You are responsible for following your school's rules, including rules about AI help, citations, exams, and submitting work. If your teacher requires disclosure of AI help, disclose it."],
+    ["Zion can be wrong", "Zion is AI, not a teacher, doctor, lawyer, counselor, or emergency service. Answers, boards, images, flashcards, and essays can be incomplete or wrong. Check important work against your class materials and ask a teacher or qualified professional when it matters. In an emergency or if you might hurt yourself, contact local emergency services or a trusted adult right away."],
+    ["No grade guarantee", "Quiet Desk is designed to support studying and practice. It does not guarantee grades, test scores, admissions, or any other result."],
+    ["Your content", "You keep ownership of content you submit. You give Quiet Desk and its service providers permission to process, store, transmit, and display it only as needed to operate, secure, and improve Quiet Desk and generate replies. Only submit content you have the right to share."],
+    ["Copyright", "Do not ask Zion to reproduce long copyrighted text, song lyrics, textbook chapters, or other protected work. Short quotations for study, summaries, and original explanations are the intended use. Images are credited to their providers and remain subject to their licenses."],
+    ["Acceptable use", "Do not use Quiet Desk for harassment, threats, fraud, impersonation, illegal activity, malware, attempts to extract API keys or other users' data, or automated abuse that overloads the service. Access may be limited or stopped for abuse, security risk, provider requirements, or legal reasons."],
+    ["Accounts and availability", "Keep your password private and use an email you control. Quiet Desk may change, pause, or discontinue features, models, or the service. Free services and AI providers can be slow, unavailable, or rate-limited."],
+    ["Paid features", "If paid plans are offered later, price, renewal, cancellation, and refund terms will be shown before purchase. Do not buy a plan unless the payment terms are clear."],
+    ["Changes", "These terms may change as Quiet Desk grows; the date below will update. Continuing to use Quiet Desk after a change means you accept the updated terms."],
+  ];
+  return (
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={privacy ? "Privacy Policy" : "Terms of Use"} onClick={onClose}>
+      <div className="glass-lite qd-liquid qd-fade-rise max-h-[88dvh] w-full max-w-2xl overflow-y-auto rounded-[32px] p-6 sm:p-8" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="font-[family-name:var(--font-serif)] text-[30px] font-semibold leading-tight text-[var(--text)]">{privacy ? "Privacy Policy" : "Terms of Use"}</h2>
+            <p className="mt-1 text-[13px] text-[var(--dim)]">Last updated January 2, 2027 · Plain-language summary for Quiet Desk students and families.</p>
+          </div>
+          <button type="button" autoFocus aria-label="Close" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--dim)] transition hover:text-[var(--text)] active:scale-95"><Icon d={I.x} /></button>
+        </div>
+        <div className="mt-5 space-y-5">
+          {sections.map(([title, body]) => (
+            <section key={title}>
+              <h3 className="text-[15px] font-semibold text-[var(--text)]">{title}</h3>
+              <p className="mt-1 text-[14.5px] leading-relaxed text-[var(--dim)]">{body}</p>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* Student account (Supabase): sign up/in, sign out, sync status.
    Guest mode is untouched when env vars are missing — this just says
    accounts are being set up. Liquid glass to match Desk settings. */
-function AccountSection() {
+function AccountSection({ onLegal }: { onLegal: (kind: "privacy" | "terms") => void }) {
   const [account, setAccount] = useState<AccountState>(getAccountState());
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
   useEffect(() => onAccountChange(setAccount), []);
   const run = async (fn: () => Promise<string | null>) => {
     setBusy(true); setNote(null);
@@ -1710,6 +1765,14 @@ function AccountSection() {
             className="glass-lite mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full text-sm font-semibold text-[var(--text)] transition active:scale-[.98] disabled:opacity-60">
             Sign out
           </button>
+          <button type="button" disabled={busy}
+            onClick={() => {
+              if (!window.confirm("Delete your synced desk data and sign out? This cannot be undone.")) return;
+              void run(async () => { const err = await deleteSyncedData(); if (!err) { clearLocalData(); window.location.reload(); } return err; });
+            }}
+            className="mt-2 flex min-h-[48px] w-full items-center justify-center rounded-full text-sm font-semibold text-[#b42318] transition active:scale-[.98] disabled:opacity-60">
+            Delete synced desk data
+          </button>
         </div>
       ) : (
         <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void run(() => signIn(email, password)); }}>
@@ -1720,13 +1783,20 @@ function AccountSection() {
             onChange={(e) => setEmail(e.target.value)} className={inputCls} aria-label="Email" />
           <input type="password" required minLength={6} autoComplete="current-password" placeholder="Password (6+ characters)" value={password}
             onChange={(e) => setPassword(e.target.value)} className={inputCls} aria-label="Password" />
+          <label className="flex items-start gap-2.5 rounded-2xl px-1 py-1 text-[13px] leading-relaxed text-[var(--dim)]">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>I am 13 or older (or a parent/guardian approves and supervises my use) and I agree to the{" "}
+              <button type="button" onClick={() => onLegal("terms")} className="font-semibold underline underline-offset-2">Terms</button>{" "}and{" "}
+              <button type="button" onClick={() => onLegal("privacy")} className="font-semibold underline underline-offset-2">Privacy Policy</button>.
+            </span>
+          </label>
           {note && <p className="text-[13px] font-medium text-[var(--text)]" role="status">{note}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button type="submit" disabled={busy}
               className="flex min-h-[52px] items-center justify-center rounded-full qd-primary text-[15px] font-semibold transition active:scale-[.98] disabled:opacity-60">
               {busy ? "One sec…" : "Sign in"}
             </button>
-            <button type="button" disabled={busy}
+            <button type="button" disabled={busy || !agreed}
               onClick={() => void run(() => signUp(email, password))}
               className="glass-lite flex min-h-[52px] items-center justify-center rounded-full text-[15px] font-semibold text-[var(--text)] transition active:scale-[.98] disabled:opacity-60">
               Create account
@@ -1822,6 +1892,7 @@ export function App() {
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [factsOpen, setFactsOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState<"privacy" | "terms" | null>(null);
   const [homeKey, setHomeKey] = useState(0);
   // The board is explicit state tied to the NEWEST reply — never derived
   // by scanning back for any older message with a board (that resurrected
@@ -2573,7 +2644,7 @@ export function App() {
                   {photoBusy && <p role="status" className="qd-scene-text mt-1.5 text-center text-[13px] italic text-[var(--ink-on-scene)]">Preparing your photo…</p>}
                   {attachError && <p role="alert" className="glass-lite mt-2 rounded-2xl px-4 py-2.5 text-sm text-[var(--text)]">{attachError}</p>}
                   <p className="qd-chat-caption qd-scene-text mt-1.5 text-center text-[13px] italic text-[var(--ink-on-scene)] opacity-80">
-                    A little guidance, not a replacement for your own thinking.
+                    Zion is AI and can make mistakes. Check important work. Don't share private information.
                   </p>
                 </div>
               </section>
@@ -2747,6 +2818,10 @@ export function App() {
               <button type="button" onClick={replayTutorial} className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-[var(--text)] transition hover:bg-white/10">
                 <Icon d={I.help} size={20} /> Tutorial
               </button>
+              <div className="flex gap-2 px-3 pt-1 text-[13px] font-medium text-[var(--dim)]">
+                <button type="button" onClick={() => setLegalOpen("privacy")} className="min-h-[44px] underline underline-offset-2">Privacy</button>
+                <button type="button" onClick={() => setLegalOpen("terms")} className="min-h-[44px] underline underline-offset-2">Terms</button>
+              </div>
             </div>
           </aside>
         </div>
@@ -2779,7 +2854,7 @@ export function App() {
               </button>
             </div>
 
-            <AccountSection />
+            <AccountSection onLegal={setLegalOpen} />
 
             <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Environment</h3>
             <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Environment">
@@ -2823,6 +2898,30 @@ export function App() {
             >
               <Icon d={I.help} size={17} /> Tutorial
             </button>
+            <h3 className="mt-6 text-[12px] font-semibold uppercase tracking-[0.24em] text-[var(--dim)]">Your data</h3>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => {
+                  const blob = new Blob([JSON.stringify(exportUserData(), null, 2)], { type: "application/json" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url; a.download = "quiet-desk-data.json"; a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="glass-lite flex min-h-[52px] items-center justify-center rounded-full text-sm font-semibold text-[var(--text)] transition active:scale-[.98]">
+                Export my data
+              </button>
+              <button type="button" onClick={() => {
+                  if (!window.confirm("Delete Quiet Desk data on this device? If you are signed in, use Delete synced desk data above too. This cannot be undone.")) return;
+                  clearLocalData(); window.location.reload();
+                }}
+                className="glass-lite flex min-h-[52px] items-center justify-center rounded-full text-sm font-semibold text-[#b42318] transition active:scale-[.98]">
+                Delete device data
+              </button>
+            </div>
+            <div className="mt-2 flex gap-4 px-1 text-[13px] font-medium text-[var(--dim)]">
+              <button type="button" onClick={() => setLegalOpen("privacy")} className="min-h-[44px] underline underline-offset-2">Privacy Policy</button>
+              <button type="button" onClick={() => setLegalOpen("terms")} className="min-h-[44px] underline underline-offset-2">Terms of Use</button>
+            </div>
             <button
               type="button"
               onClick={() => { setSettingsOpen(false); setPersonalizeOpen(true); }}
@@ -2846,10 +2945,13 @@ export function App() {
         }} />
       )}
 
+      {legalOpen && <LegalModal kind={legalOpen} onClose={() => setLegalOpen(null)} />}
+
       {personalizeOpen && profile && (
         <Personalize
           initial={profile}
           onSave={(p) => saveProfile.mutate(p)}
+          onLegal={setLegalOpen}
         />
       )}
     </div>
