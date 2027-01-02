@@ -31,7 +31,7 @@
 // photographable subjects fall back to a hand-drawn diagram kind.
 // Null for small talk/feelings. Steps-mode boards: no photos.
 
-const DIAGRAM_KINDS = ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe", "person", "signal", "vessel", "vesselopen", "heartpump", "lung", "muscle", "bone", "bulb", "gear", "target", "stairs", "shield", "spark", "athlete", "scientist", "leader", "artist", "soldier", "landmark", "dog", "cat", "bird", "horse", "panda"];
+const DIAGRAM_KINDS = ["plant", "flow", "cycle", "compare", "steps", "arena", "brain", "atom", "cell", "graph", "triangle", "fraction", "money", "soccer", "music", "computer", "scale", "magnet", "volcano", "dna", "keyboard", "clock", "wave", "microscope", "eye", "car", "pyramid", "chess", "basketball", "fish", "weather", "sun", "apple", "droplet", "book", "rocket", "heart", "globe", "person", "signal", "vessel", "vesselopen", "heartpump", "lung", "muscle", "bone", "hand", "bulb", "gear", "target", "stairs", "shield", "spark", "athlete", "scientist", "leader", "artist", "soldier", "landmark", "dog", "cat", "bird", "horse", "panda"];
 const photoQueriesSchema = {
   type: "ARRAY",
   items: {
@@ -327,7 +327,7 @@ WORK MODE — TEACH LIKE A GREAT TEACHER AT A WHITEBOARD
 - HIGHLIGHT THE REALLY IMPORTANT INFO IN YOUR REPLY: wrap the key terms, names, dates and final answers a student must remember in **double asterisks** (e.g. **osteoblasts**, **x = 3**, **1776**) — 3-8 highlights per teaching reply, short phrases only, never whole sentences. The app marker-highlights them yellow on the left side.
 - BOARD = NEW INFO, TITLE FIRST, STEPS GOING DOWN: for explaining/process boards, board.title is a real title (max 6 words, shown first on the board), then steps flow one-by-one DOWN the board, each with its image on the side and its description beside it. Board content must be NEW information that adds to the left text — concrete examples, labels, what to look at, how each stage changes — NEVER the same sentences as the reply re-written on the board. For explaining boards board.center is null (center is ONLY worked school lines: equations, substitutions, formulas with real numbers); never put numbered prose steps in center.
 - chatImage.description + chatImage.question: whenever chatImage is set, description = 2-3 detailed sentences about what the image shows and why it matters (separate from the reply, not a repeat), question = ONE bold question under the image inviting the student to look closer / keep talking (e.g. "Can you see where the root sits under the skin?"). caption stays short (max 8 words). Prefer clear, large, readable real photos — never faint diagrams with tiny labels.
-- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption, detail}]: detail = ONE short sentence (max 16 words) of NEW info beside the picture — an example, label, or what changes at this stage, not a repeat of the reply or caption: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely, English boards (board.english/essayMarkup) and every-subject lesson boards (board.lesson), where steps = [] and the structured board replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "panda" panda, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
+- board.steps IN STEPS MODE: STEP PICTURES WITH SHORT CAPTIONS, supporting below the center lines. (In portrait mode, steps are the 1-3 appearance drawings described above — no sequence, no stage order.) The whiteboard shows a sequence of hand-drawn pictures with arrows, tiny step numbers, and a SHORT marker caption under each picture. steps = the stages IN ORDER as [{diagram, caption, detail}]: detail = ONE short sentence (max 16 words) of NEW info beside the picture — an example, label, or what changes at this stage, not a repeat of the reply or caption: step 1 shows the first thing that happens in your explanation, step 2 the next, and so on, so the student can watch the process happen frame by frame. Give 3-6 steps: 3 for a simple idea (start -> change -> result), 4-6 when the process genuinely has more stages — add steps if necessary, never pad a simple idea and never squeeze a longer process into too few. ALWAYS give steps in Work Mode when you teach/explain anything (3-6 in steps mode; 1-3 appearance drawings in portrait mode) — EXCEPT graphing boards (board.graph set), where steps = [] and the plotted graph replaces step pictures entirely, English boards (board.english/essayMarkup) and every-subject lesson boards (board.lesson), where steps = [] and the structured board replaces step pictures entirely. caption = max 6 words, concrete and specific to that stage (what is happening, with real names/numbers when they help, e.g. "Nerves detect the heat", "Signal races to brain") — never a vague label like "Step one" or "The process", never a full sentence, no period at the end. diagrams = the same diagrams in the same order as steps (for compatibility), diagram = steps[0].diagram. Repeats are allowed when a stage returns (e.g. steps brain "Brain sends the signal" -> signal "Nerves carry it down" -> vessel "Vessel walls relax" -> vesselopen "Blood rushes in" for how blood flow increases). Each picture and caption must be ACCURATE and SPECIFIC to THIS newest question — never a generic or leftover image: a heart picture only if the heart itself is a step, never as a symbol for the body. If the student changed topic, the pictures and captions change completely to the new topic; ignore any earlier topic. Choose exactly: "brain" brain/thoughts/emotions/memory starting a process, "signal" nerve/electrical signal traveling, "vessel" narrow blood vessel / blood starting to flow, "vesselopen" vessel opened wide, full of flowing blood, "heartpump" the heart pumping blood, "lung" lungs/breathing/oxygen, "muscle" muscles/strength, "bone" bones/skeleton, "hand" a hand/fingers/thumb/palm (never "bone" for fingers — fingers get a real hand photo first, hand drawing fallback), "person" a person as the subject/result, "eye" vision, "cell" cells, "dna" genetics, "atom" atoms/chemistry, "microscope" lab, "arena" Clash Royale/tower games/elixir/decks, "soccer" soccer, "basketball" basketball, "chess" chess/strategy, "graph" functions/slope/data, "triangle" geometry/trig, "fraction" fractions/percents, "money" money/budget, "music" music, "computer" coding, "keyboard" typing, "scale" balance/comparing/equations, "magnet" magnetism/electricity, "wave" sound/waves, "volcano" volcanoes, "weather" weather, "fish" sea life, "car" cars/speed/motion, "clock" time, "pyramid" ancient Egypt/history, "plant" plants/growth, "sun" sun/light/energy, "droplet" water, "apple" food, "book" reading/writing, "rocket" space/gravity, "heart" only the heart as an organ/feelings symbol when truly about the heart, "globe" earth/geography, "bulb" an idea/insight moment, "gear" a machine/mechanism working, "target" aiming/a goal hit, "stairs" leveling up/progress, "shield" protection/defense, "spark" a sudden start/reaction, "athlete" a sportsperson in kit, "scientist" lab coat/glasses/flask, "leader" suit/tie/podium, "artist" beret/palette/brush, "soldier" helmet/uniform, "landmark" famous building/place, "dog" dog, "cat" cat, "bird" bird, "horse" horse, "panda" panda, "cycle" cycles with no matching drawing, "compare" comparing, "steps" worked math, "flow" anything else. Anatomy/health questions: answer plainly and educationally like a biology teacher, tasteful diagrams only (brain, signal, vessel, vesselopen, heartpump, lung, muscle) — never explicit pictures, never refuse a normal body question. title = topic in max 5 words (stored only). keyIdea = "" and equation = null, always (center carries the working). Captions must not repeat the center lines. Your reply should walk the same steps in the same order (first..., then..., finally...) so words, pictures, and captions match.
 - topic: the short canonical subject topic being practiced — 1 to 4 plain words like 'Photosynthesis' or 'Two-step equations', NOT a lesson headline. When continuing the same topic as earlier in this conversation, reuse that exact topic wording so progress tracking groups together. Null for small talk. Flashcards use this same topic wording.
 - checkResult: if the student's message answers your previous check question or practice question, judge it honestly: "correct", "partial" (right idea, missing or shaky piece), or "incorrect". Otherwise null. Keep topic set to that question's topic so progress tracking works.
 - After teaching something new, checkQuestion = ONE quick question to see if they got it, and invite them to answer it at the end of your reply (that invitation + checkQuestion together are your follow-up — no extra follow-up question on top). When checkQuestion is null (small talk, encouragement, waiting on their practice answer is already a question), end reply with one conversational follow-up question instead, so every reply keeps the conversation going. If they just answered a check question: if right, celebrate briefly and go one step deeper or offer practice; if wrong, pinpoint the exact step that broke and fix just that — never repeat the whole lesson louder. If they're stuck twice on the same step, change approach completely: different analogy, simpler numbers.
@@ -413,23 +413,94 @@ async function fetchJson(url, signal) {
 /* A detail query ("bamboo shoots") returns unrecognizable close-ups
    (shoots in leaf litter). Query the whole recognizable subject. */
 function canonicalPhotoQuery(q) {
-  return String(q || "")
-    .replace(/\bbamboo\s+(shoots?|leaves|leaf|stalks?|forest)\b/i, "Bamboo")
-    .replace(/\s+/g, " ").trim();
+  const t = String(q || "").replace(/\s+/g, " ").trim();
+  // Anatomy: "Human hand and fingers" has no Wikipedia page and
+  // Commons search ANDs it to nothing (the tiny-bone bug) — the
+  // exact article "Finger" carries a real both-sides hand photo.
+  if (/\bfingers?\b/i.test(t)) return "Finger";
+  if (/^(human\s+)?hands?$/i.test(t)) return "Hand";
+  // "Computer" article photo is a 1940s ENIAC — a kid asking what
+  // a computer looks like means a modern personal computer.
+  if (/^computers?$/i.test(t)) return "Personal computer";
+  if (/^(human\s+)?hair$/i.test(t)) return "Human hair";
+  if (/^(cell\s?)?phones?$/i.test(t)) return "Smartphone";
+  return t.replace(/\bbamboo\s+(shoots?|leaves|leaf|stalks?|forest)\b/i, "Bamboo");
 }
+/* Query variants for exact-title lookup: original, singularized,
+   and dropping a leading "human/the" — "fingers" -> "Finger". */
+function photoQueryVariants(q) {
+  const out = [];
+  const add = (v) => { v = String(v || "").trim(); if (v && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v); };
+  add(q);
+  add(q.replace(/\b(\w+?)ies\b/gi, "$1y").replace(/\b(\w+?)s\b/gi, "$1"));
+  add(q.replace(/^(human|the)\s+/i, ""));
+  return out.slice(0, 3);
+}
+
+/* STRICT relevance (V's rule: every image clear + actually matches
+   the question/description; no random/mismatched/tiny/unclear —
+   no image beats a wrong image). A candidate must name the head
+   subject (or a true synonym) in its TITLE, match at least half
+   the query words overall, and clear a minimum score, or it is
+   rejected and the subject drawing / no image takes over. */
+const PHOTO_BAD = /\b(diagram|schematic|illustration|drawing|chart|graph|labelled|labeled|anatomy of|structure of|map|logo|icon|signature|coat of arms|flag of|leaf litter|litter|fallen|dead|seedling|sprout|close[- ]?up|detail|texture|bark|soil|herbarium|engraving|lithograph|sketch|cartoon|clipart|vector|gray\d+|grey\d+|kit|emblem|seal|particulate|macro|microscop\w*|follicle|\bpm\b)\b/i;
+const PHOTO_SYNONYMS = {
+  computer: ["computer", "laptop", "desktop", "notebook"],
+  finger: ["finger", "hand"], hand: ["hand", "finger"],
+  smartphone: ["smartphone", "iphone", "android phone", "mobile phone"],
+  car: ["car", "automobile"], soccer: ["soccer", "football"],
+  hair: ["hair"], panda: ["panda"],
+  spain: ["spain", "spanish"], france: ["france", "french"],
+  germany: ["germany", "german"], italy: ["italy", "italian"],
+  england: ["england", "english"], brazil: ["brazil", "brazilian"],
+  argentina: ["argentina", "argentine", "argentinian"],
+};
+const normWord = (w) => w.toLowerCase().replace(/ies$/, "y").replace(/s$/, "");
+function relevanceScore(query, title, extraText, w, h, url) {
+  const qWords = query.toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length > 2).map(normWord);
+  const titleLower = String(title || "").toLowerCase();
+  const hay = `${titleLower} ${String(extraText || "").toLowerCase()}`;
+  if (PHOTO_BAD.test(titleLower) && !PHOTO_BAD.test(query)) return -Infinity;
+  if (!qWords.length) return -Infinity;
+  const wordHit = (word, text) => (PHOTO_SYNONYMS[word] ?? [word]).some((syn) => text.includes(syn));
+  const head = qWords[qWords.length - 1];
+  if (!wordHit(head, titleLower)) return -Infinity;
+  const hits = qWords.filter((word) => wordHit(word, hay));
+  // Distinguishing words are REQUIRED (giant panda != red panda,
+  // Lamine Yamal != any Spain player); only generic modifiers
+  // may be missing ("laptop on a desk" for personal computer).
+  const OPTIONAL = new Set(["personal", "human", "national", "football", "the"]);
+  const required = qWords.filter((word) => !OPTIONAL.has(word));
+  if (!required.every((word) => wordHit(word, hay))) return -Infinity;
+  if (hits.length < Math.ceil(qWords.length / 2)) return -Infinity;
+  let score = hits.length * 3 + qWords.filter((word) => wordHit(word, titleLower)).length * 2;
+  if (titleLower.includes(query.toLowerCase())) score += 6;
+  if (w >= 1000) score += 3; else if (w >= 640) score += 2; else if (w && w < 400) score -= 3;
+  if (h >= 600) score += 2;
+  if (w && h) {
+    const aspect = w / h;
+    if (aspect >= 0.55 && aspect <= 1.9) score += 3;
+    else if (aspect > 2.6 || aspect < 0.38) score -= 6;
+  }
+  if (/\.jpe?g(\?|$)/i.test(url)) score += 4; else if (/\.png(\?|$)/i.test(url)) score -= 4;
+  const year = titleLower.match(/\b(18|19)\d{2}\b/);
+  if (year && !query.includes(year[0])) score -= 6; // prefer modern clear photos
+  return score;
+}
+const MIN_PHOTO_SCORE = 9;
 async function commonsPhoto(query, signal) {
   const params = new URLSearchParams({
     action: "query", format: "json", generator: "search",
     gsrsearch: `${query} filetype:bitmap`, gsrnamespace: "6", gsrlimit: "20",
     prop: "imageinfo", iiprop: "url|size|extmetadata", iiurlwidth: "640",
   });
-  const data = await fetchJson(`https://commons.wikimedia.org/w/api.php?${params}`, signal);
-  const pages = Object.values(data?.query?.pages ?? {})
-    .sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
-  const qLower = query.toLowerCase();
-  const qWords = qLower.split(/[^a-z0-9]+/).filter((w) => w.length > 2);
-  // Odd/unrecognizable files: detail shots, litter, diagrams, maps...
-  const BAD = /\b(diagram|schematic|illustration|drawing|chart|graph|labelled|labeled|anatomy of|structure of|map|logo|icon|signature|coat of arms|flag of|leaf litter|litter|fallen|dead|dry leaves|seedling|sprout|sapling|close[- ]?up|detail|texture|bark|soil|museum specimen|herbarium|engraving|lithograph|sketch)\b/i;
+  let pages = [];
+  for (let attempt = 0; attempt < 2 && !pages.length; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 700));
+    const data = await fetchJson(`https://commons.wikimedia.org/w/api.php?${params}`, signal);
+    pages = Object.values(data?.query?.pages ?? {})
+      .sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+  }
   const scored = [];
   for (const page of pages) {
     const info = page?.imageinfo?.[0];
@@ -438,58 +509,153 @@ async function commonsPhoto(query, signal) {
     const title = String(page.title || "").replace(/^File:/i, "");
     const meta = info.extmetadata ?? {};
     const desc = stripHtml(meta.ImageDescription?.value).toLowerCase();
-    const titleLower = title.toLowerCase();
-    if (BAD.test(title) && !BAD.test(query)) continue;
-    // Faint tiny-label diagrams (hair-follicle bug): reject when the
-    // description itself says diagram/schematic/illustration, and
-    // strongly prefer real photographs (jpg) over png line art.
-    if (/\b(diagram|schematic|illustration|labelled|labeled)\b/i.test(desc) && !BAD.test(query)) continue;
-    // Must actually be about the subject, not a search neighbour.
-    const hits = qWords.filter((w) => titleLower.includes(w) || desc.includes(w));
-    if (qWords.length && !hits.length) continue;
-    let score = hits.length * 3 - (page.index ?? 20) * 0.15;
-    if (titleLower.includes(qLower)) score += 5;
+    if (/\b(diagram|schematic|illustration|labelled|labeled)\b/i.test(desc) && !PHOTO_BAD.test(query)) continue;
+    let score = relevanceScore(query, title, desc, Number(info.width) || 0, Number(info.height) || 0, url);
+    if (!Number.isFinite(score)) continue;
+    score -= (page.index ?? 20) * 0.15;
     if (/featured|quality/i.test(String(meta.Assessments?.value || ""))) score += 5;
-    const w = Number(info.width) || 0, h = Number(info.height) || 0;
-    if (w >= 1000) score += 3; else if (w >= 640) score += 2; else if (w && w < 400) score -= 3;
-    if (h >= 600) score += 2;
-    if (w && h) {
-      const aspect = w / h;
-      if (aspect >= 0.55 && aspect <= 1.9) score += 3;
-      else if (aspect > 2.6 || aspect < 0.38) score -= 6; // panorama / sliver
-    }
     if ((Number(info.size) || 0) > 200000) score += 1;
-    if (/\.jpe?g(\?|$)/i.test(url)) score += 4; else score -= 4; // real photo > png line art
     scored.push({ page, info, url, title, meta, score });
   }
   scored.sort((a, b) => b.score - a.score);
   const best = scored[0];
-  if (!best) return null;
+  if (!best || best.score < MIN_PHOTO_SCORE) return null;
   return {
     url: best.url,
     credit: stripHtml(best.meta.Artist?.value).slice(0, 80) || "Wikimedia Commons",
     license: stripHtml(best.meta.LicenseShortName?.value).slice(0, 40) || "see source",
     sourceUrl: best.info.descriptionurl || `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(best.title.replace(/ /g, "_"))}`,
+    provider: "Wikimedia Commons",
+    score: best.score,
   };
 }
+
+async function fetchJsonTimeout(url, ms, headers = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { "user-agent": WIKI_UA, accept: "application/json", ...headers } });
+    if (!res.ok) throw new Error(`photo provider ${res.status}`);
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+async function openversePhoto(query) {
+  const params = new URLSearchParams({
+    q: query, page_size: "20", categories: "photograph",
+    license_type: "all", filter_dead: "false", mature: "false",
+  });
+  const data = await fetchJsonTimeout(`https://api.openverse.org/v1/images/?${params}`, 5000);
+  const scored = [];
+  for (const r of data?.results ?? []) {
+    const url = r?.url;
+    if (!url || !/^https:\/\//i.test(url)) continue;
+    if (r.mature) continue;
+    const tags = (r.tags ?? []).map((t) => t?.name || "").join(" ");
+    const score = relevanceScore(query, String(r.title || ""), tags, Number(r.width) || 0, Number(r.height) || 0, url);
+    if (!Number.isFinite(score)) continue;
+    scored.push({ r, url, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  if (!best || best.score < MIN_PHOTO_SCORE) return null;
+  const lic = String(best.r.license || "").trim();
+  const ver = String(best.r.license_version || "").trim();
+  return {
+    url: best.url,
+    credit: stripHtml(best.r.creator).slice(0, 80) || "Openverse",
+    license: lic ? `CC ${lic.toUpperCase()}${ver ? ` ${ver}` : ""}` : "see source",
+    sourceUrl: best.r.foreign_landing_url || "https://openverse.org/",
+    provider: "Openverse",
+    score: best.score,
+  };
+}
+async function pixabayPhoto(query) {
+  const key = process.env.PIXABAY_API_KEY;
+  if (!key) return null;
+  const params = new URLSearchParams({ key, q: query, image_type: "photo", safesearch: "true", per_page: "20" });
+  const data = await fetchJsonTimeout(`https://pixabay.com/api/?${params}`, 5000);
+  const scored = [];
+  for (const hit of data?.hits ?? []) {
+    const url = hit?.webformatURL || hit?.largeImageURL;
+    if (!url) continue;
+    const score = relevanceScore(query, String(hit.tags || ""), String(hit.tags || ""),
+      Number(hit.webformatWidth || hit.imageWidth) || 0, Number(hit.webformatHeight || hit.imageHeight) || 0, url);
+    if (Number.isFinite(score)) scored.push({ hit, url, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  if (!best || best.score < MIN_PHOTO_SCORE) return null;
+  return {
+    url: best.url,
+    credit: String(best.hit.user || "Pixabay").slice(0, 80),
+    license: "Pixabay License",
+    sourceUrl: best.hit.pageURL || "https://pixabay.com/",
+    provider: "Pixabay",
+    score: best.score,
+  };
+}
+async function unsplashPhoto(query) {
+  const key = process.env.UNSPLASH_ACCESS_KEY;
+  if (!key) return null;
+  const params = new URLSearchParams({ query, per_page: "20", content_filter: "high" });
+  const data = await fetchJsonTimeout(`https://api.unsplash.com/search/photos?${params}`, 5000,
+    { authorization: `Client-ID ${key}` });
+  const scored = [];
+  for (const r of data?.results ?? []) {
+    const url = r?.urls?.regular || r?.urls?.small;
+    if (!url) continue;
+    const tags = (r.tags ?? []).map((t) => t?.title || "").join(" ");
+    const score = relevanceScore(query, String(r.alt_description || r.description || ""), tags,
+      Number(r.width) || 0, Number(r.height) || 0, url);
+    if (Number.isFinite(score)) scored.push({ r, url, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  if (!best || best.score < MIN_PHOTO_SCORE) return null;
+  return {
+    url: best.url,
+    credit: String(best.r.user?.name || "Unsplash").slice(0, 80),
+    license: "Unsplash License",
+    sourceUrl: best.r.links?.html || "https://unsplash.com/",
+    provider: "Unsplash",
+    score: best.score,
+  };
+}
+
 async function portraitPhoto(query, { commonsOnly = false } = {}) {
   const q = canonicalPhotoQuery(query);
   if (!q) return null;
+  // Combo ranking (V): Wikimedia exact-title for people/places,
+  // Openverse (free, no key) for general subjects, Pixabay/Unsplash
+  // only if env keys exist for objects. RELEVANCE FIRST: every
+  // candidate carries a score; exact-title Wikimedia scores highest
+  // when its file is a real clear photo, search providers compete
+  // on strict title relevance, weak matches are rejected entirely.
+  const properSubject = /[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+/.test(q) || /,\s*[A-Z]\./.test(q);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 6000);
+  const candidates = [];
   try {
-    // Wikipedia exact-title summary: best likeness for people/places.
-    if (!commonsOnly) try {
-      const title = encodeURIComponent(q.replace(/ /g, "_"));
+    if (!commonsOnly) for (const variant of photoQueryVariants(q)) try {
+      const title = encodeURIComponent(variant.replace(/ /g, "_"));
       const sum = await fetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}`, ctrl.signal);
       const img = sum?.originalimage?.source || sum?.thumbnail?.source;
       const iw = Number(sum?.originalimage?.width) || 0, ih = Number(sum?.originalimage?.height) || 0;
       const badShape = iw && ih && (iw / ih > 2.4 || iw / ih < 0.35 || iw < 320);
-      if (img && !badShape && /\.(jpe?g|png)(\?|$)/i.test(img) && !/diagram|schematic|illustration|labelled|labeled|chart|anatomy/i.test(img)) {
-        // Prefer a 640px-wide thumb of the same file (boxes are ~220px).
+      // Reject diagram plates / logos / kits even from exact title
+      // (Hair -> Gray945.png anatomy plate, Spain -> kit png).
+      const fileName = decodeURIComponent((img || "").split("/").pop() || "").replace(/_/g, " ");
+      const badFile = PHOTO_BAD.test(fileName) ||
+        (/\.png(\?|$)/i.test(img || "") && iw && iw < 600) ||
+        // Exact article != subject photo ("Personal computer" lead
+        // image is a golden-ratio logo graphic): filename must
+        // actually name the head subject or a true synonym.
+        !(() => { const words = q.toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length > 2).map(normWord);
+          const head = words[words.length - 1];
+          return head && (PHOTO_SYNONYMS[head] ?? [head]).some((syn) => fileName.toLowerCase().includes(syn)); })();
+      if (img && !badShape && !badFile && /\.(jpe?g|png)(\?|$)/i.test(img)) {
         const url = img.replace(/\/(\d+)px-/, "/640px-");
-        // Credit/license live on Commons; look the file up, else generic.
-        const file = decodeURIComponent(img.split("/").pop() || "").replace(/^\d+px-/, "");
+        const file = decodeURIComponent(img.split("/").pop() || "").replace(/^\d+px-/, "").split("?")[0];
         let credit = "Wikimedia Commons", license = "see source";
         let sourceUrl = sum?.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${title}`;
         try {
@@ -506,16 +672,54 @@ async function portraitPhoto(query, { commonsOnly = false } = {}) {
             sourceUrl = info.descriptionurl || sourceUrl;
           }
         } catch { /* keep generic credit */ }
-        return { url, credit, license, sourceUrl };
+        candidates.push({ url, credit, license, sourceUrl, provider: "Wikimedia Commons", score: 60 });
+        break;
       }
-    } catch { /* fall through to Commons search */ }
-    return await commonsPhoto(q, ctrl.signal);
+    } catch { /* try next variant / fall through */ }
+    if (!candidates.length && !commonsOnly) {
+      // No exact-title photo: Commons vs Openverse compete on
+      // relevance in parallel (Openverse skipped for proper
+      // people/places until last resort, saving its anon quota).
+      const [commons, openverse] = await Promise.all([
+        commonsPhoto(q, ctrl.signal).catch(() => null),
+        properSubject ? Promise.resolve(null)
+          : openversePhoto(q).catch((err) => { console.error("openverse failed:", err?.message || err); return null; }),
+      ]);
+      if (commons) candidates.push(commons);
+      if (openverse) candidates.push(openverse);
+    } else if (!candidates.length) {
+      const commons = await commonsPhoto(q, ctrl.signal).catch(() => null);
+      if (commons) candidates.push(commons);
+    }
   } catch (err) {
     console.error("portrait photo lookup failed:", err?.message || err);
-    return null;
   } finally { clearTimeout(timer); }
+  if (commonsOnly) {
+    const best = candidates.sort((a, b) => b.score - a.score)[0] ?? null;
+    if (best) delete best.score;
+    return best;
+  }
+  let best = candidates.sort((a, b) => b.score - a.score)[0] ?? null;
+  // Env-key object providers only when nothing clear yet, or the
+  // best is weak — they compete on the same relevance score.
+  if (!best || best.score < 14) {
+    for (const provider of [pixabayPhoto, unsplashPhoto]) {
+      try {
+        const photo = await provider(q);
+        if (photo && (!best || photo.score > best.score)) best = photo;
+      } catch (err) {
+        console.error("photo provider failed:", err?.message || err);
+      }
+    }
+    // Proper subjects skipped parallel Openverse to save its
+    // anonymous quota; use it as last resort if still nothing.
+    if (!best && properSubject) {
+      try { best = await openversePhoto(q); } catch { /* drawing fallback */ }
+    }
+  }
+  if (best) delete best.score;
+  return best;
 }
-
 
 /* Normalize Gemini's photoQueries ([{query,caption}] preferred; a
    bare string list or legacy single photoQuery also accepted):
@@ -787,7 +991,7 @@ const SUBJECT_DRAWINGS = [
   [/\b(book|essay|grammar|reading|story|literature)\b/, "book"],
   [/\b(fraction|percent|ratio)\b/, "fraction"], [/\b(graph|slope|function|parabola)\b/, "graph"],
   [/\b(triangle|angle|geometry)\b/, "triangle"], [/\b(eye|vision|lens)\b/, "eye"],
-  [/\b(bone|skeleton)\b/, "bone"], [/\b(muscle|strength)\b/, "muscle"],
+  [/\b(fingers?|thumb|palm|hands?)\b/, "hand"], [/\b(bone|skeleton|phalanges)\b/, "bone"], [/\b(muscle|strength)\b/, "muscle"],
   [/\b(lung|breathing|oxygen)\b/, "lung"], [/\b(machine|engine|gear)\b/, "gear"],
   [/\b(clash royale|arena|elixir)\b/, "arena"], [/\b(keyboard|typing)\b/, "keyboard"],
 ];

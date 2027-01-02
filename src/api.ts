@@ -5,7 +5,7 @@
 // the student's own device (no accounts yet), and Zion is reached through
 // the /api/chat serverless function, which calls Gemini server-side.
 
-export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark" | "athlete" | "scientist" | "leader" | "artist" | "soldier" | "landmark" | "dog" | "cat" | "bird" | "horse" | "panda";
+export type DiagramKind = "plant" | "flow" | "cycle" | "compare" | "steps" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "hand" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark" | "athlete" | "scientist" | "leader" | "artist" | "soldier" | "landmark" | "dog" | "cat" | "bird" | "horse" | "panda";
 /* Board mode: "steps" = process/working sequence; "portrait" = how a
    person/place/animal/thing LOOKS (one large central appearance
    drawing + feature captions, center = identifying facts). Absent on
@@ -23,7 +23,7 @@ export type BoardStep = { diagram: DiagramKind; caption: string; detail?: string
    reply mentions (main first), each with its own caption and tiny
    credit/license under it. photo = photos[0] for backward compat
    with older stored boards/messages that only carry one. */
-export type BoardPhoto = { url: string; credit: string; license: string; sourceUrl: string; caption?: string };
+export type BoardPhoto = { url: string; credit: string; license: string; sourceUrl: string; caption?: string; provider?: string };
 /* Plug-in arrows on the board: where each number goes in the formula
    (a = 1 into 2a). Max 3; absent on older stored boards, where the
    whiteboard derives them from an assignments line when it can. */

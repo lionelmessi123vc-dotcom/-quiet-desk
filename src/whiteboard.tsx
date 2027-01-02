@@ -659,6 +659,42 @@ function BoneIllo({ x, y, s, delay }: IlloProps) {
     <SketchPath d="M -58 -18 A 20 20 0 1 1 -58 18 L 58 18 A 20 20 0 1 1 58 -18 Z" delay={delay} stroke={INK} width={4.2} len={380} dur={1} />
   </g>);
 }
+function HandIllo({ x, y, s, delay }: IlloProps) {
+  // Big open hand, palm facing you: four fingers + thumb, nails,
+  // knuckle creases, palm lines. Fills its box — never a tiny bone.
+  const fingers = [
+    { cx: -54, top: -58, w: 25, label: "index" },
+    { cx: -18, top: -84, w: 26, label: "middle" },
+    { cx: 18, top: -72, w: 25, label: "ring" },
+    { cx: 52, top: -44, w: 22, label: "pinky" },
+  ];
+  return (<g transform={`translate(${x} ${y}) scale(${s})`}>
+    {/* thumb, angled out from the palm */}
+    <path d="M -58 34 Q -96 18, -92 -22 Q -90 -40, -74 -38 Q -58 -36, -52 2 Q -48 26, -58 34 Z"
+      fill="#f2c9a4" opacity="0.97" className="qd-board-pop" style={vars(delay + 0.5)} />
+    <SketchPath d="M -58 34 Q -96 18, -92 -22 Q -90 -40, -74 -38 Q -58 -36, -52 2" delay={delay} stroke={INK} width={4} len={260} dur={0.8} />
+    <ellipse cx="-80" cy="-26" rx="8" ry="11" fill="#fdf0e2" transform="rotate(18 -80 -26)" className="qd-board-pop" style={vars(delay + 1.1)} />
+    {/* palm + wrist */}
+    <path d="M -66 -6 L 64 -6 Q 70 44, 58 74 L 34 96 L -34 96 L -56 70 Q -70 36, -66 -6 Z"
+      fill="#f2c9a4" opacity="0.97" className="qd-board-pop" style={vars(delay + 0.65)} />
+    <SketchPath d="M -66 -6 Q -70 36, -56 70 L -34 96 M 64 -6 Q 70 44, 58 74 L 34 96 M -34 96 L 34 96"
+      delay={delay + 0.3} stroke={INK} width={4} len={340} dur={0.9} />
+    {/* fingers */}
+    {fingers.map((f, i) => (
+      <g key={f.label}>
+        <rect x={f.cx - f.w / 2} y={f.top} width={f.w} height={-f.top + 6} rx={f.w / 2}
+          fill="#f2c9a4" opacity="0.97" className="qd-board-pop" style={vars(delay + 0.55 + i * 0.14)} />
+        <SketchPath d={`M ${f.cx - f.w / 2} 4 L ${f.cx - f.w / 2} ${f.top + f.w / 2} A ${f.w / 2} ${f.w / 2} 0 0 1 ${f.cx + f.w / 2} ${f.top + f.w / 2} L ${f.cx + f.w / 2} 4`}
+          delay={delay + 0.25 + i * 0.14} stroke={INK} width={4} len={240} dur={0.7} />
+        <ellipse cx={f.cx} cy={f.top + 15} rx={f.w * 0.3} ry="9" fill="#fdf0e2" className="qd-board-pop" style={vars(delay + 1.05 + i * 0.12)} />
+        <SketchPath d={`M ${f.cx - f.w / 2 + 4} ${f.top + 38} Q ${f.cx} ${f.top + 43}, ${f.cx + f.w / 2 - 4} ${f.top + 38}`}
+          delay={delay + 1.15 + i * 0.12} stroke="#c98d5e" width={2.8} len={40} dur={0.35} />
+      </g>
+    ))}
+    {/* palm lines */}
+    <SketchPath d="M -48 30 Q -8 16, 44 28 M -44 56 Q 0 44, 40 58" delay={delay + 1.5} stroke="#c98d5e" width={3} len={180} dur={0.6} />
+  </g>);
+}
 function BulbIllo({ x, y, s, delay }: IlloProps) {
   return (<g transform={`translate(${x} ${y}) scale(${s})`}>
     <circle cx="0" cy="-18" r="46" fill="#ffe98a" opacity="0.9" className="qd-board-pop" style={vars(delay+0.5)} />
@@ -896,9 +932,9 @@ function PandaIllo({ x, y, s, delay }: IlloProps) {
   </g>);
 }
 
-type IlloKind = "plant" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "sprout" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark" | "athlete" | "scientist" | "leader" | "artist" | "soldier" | "landmark" | "dog" | "cat" | "bird" | "horse" | "panda";
+type IlloKind = "plant" | "sun" | "apple" | "droplet" | "book" | "rocket" | "heart" | "globe" | "sprout" | "arena" | "brain" | "atom" | "cell" | "graph" | "triangle" | "fraction" | "money" | "soccer" | "music" | "computer" | "scale" | "magnet" | "volcano" | "dna" | "keyboard" | "clock" | "wave" | "microscope" | "eye" | "car" | "pyramid" | "chess" | "basketball" | "fish" | "weather" | "person" | "signal" | "vessel" | "vesselopen" | "heartpump" | "lung" | "muscle" | "bone" | "hand" | "bulb" | "gear" | "target" | "stairs" | "shield" | "spark" | "athlete" | "scientist" | "leader" | "artist" | "soldier" | "landmark" | "dog" | "cat" | "bird" | "horse" | "panda";
 
-const DIAGRAM_KINDS: IlloKind[] = ["arena","brain","atom","cell","graph","triangle","fraction","money","soccer","music","computer","scale","magnet","volcano","dna","keyboard","clock","wave","microscope","eye","car","pyramid","chess","basketball","fish","weather","person","signal","vessel","vesselopen","heartpump","lung","muscle","bone","bulb","gear","target","stairs","shield","spark","athlete","scientist","leader","artist","soldier","landmark","dog","cat","bird","horse","panda","plant","sun","apple","droplet","book","rocket","heart","globe"];
+const DIAGRAM_KINDS: IlloKind[] = ["arena","brain","atom","cell","graph","triangle","fraction","money","soccer","music","computer","scale","magnet","volcano","dna","keyboard","clock","wave","microscope","eye","car","pyramid","chess","basketball","fish","weather","person","signal","vessel","vesselopen","heartpump","lung","muscle","bone","hand","bulb","gear","target","stairs","shield","spark","athlete","scientist","leader","artist","soldier","landmark","dog","cat","bird","horse","panda","plant","sun","apple","droplet","book","rocket","heart","globe"];
 
 type BoardStepView = { kind: IlloKind; caption: string; detail: string };
 
@@ -983,7 +1019,7 @@ function pickSteps(board: Board): BoardStepView[] {
   test("person", ["person", "human", "man ", "men ", "woman", "body"]);
   test("lung", ["lung", "breath", "oxygen", "respir"]);
   test("muscle", ["muscle", "strength", "exercise", "workout"]);
-  test("bone", ["bone", "skeleton", "fracture"]);
+  test("hand", ["finger", "thumb", "palm", " hand"]); test("bone", ["bone", "skeleton", "fracture"]);
   test("bulb", ["idea", "invent", "light bulb", "understand"]);
   test("gear", ["machine", "engine", "mechanism", "how it works"]);
   test("target", ["goal", "aim", "target", "accuracy"]);
@@ -1035,6 +1071,7 @@ function Illustration({ kind, x, y, s, delay }: { kind: IlloKind; x: number; y: 
     case "lung": return <LungIllo x={x} y={y} s={s} delay={delay} />;
     case "muscle": return <MuscleIllo x={x} y={y} s={s} delay={delay} />;
     case "bone": return <BoneIllo x={x} y={y} s={s} delay={delay} />;
+    case "hand": return <HandIllo x={x} y={y} s={s} delay={delay} />;
     case "bulb": return <BulbIllo x={x} y={y} s={s} delay={delay} />;
     case "gear": return <GearIllo x={x} y={y} s={s} delay={delay} />;
     case "target": return <TargetIllo x={x} y={y} s={s} delay={delay} />;
@@ -1237,7 +1274,7 @@ const CAPTION_COLORS = [GREEN, AMBER, BLUE, PURPLE, RED, GREEN];
 /* Rough half-width of each drawing in its own units, so wide art
    (arena, soccer field) shrinks to fit its cell instead of overlapping. */
 const ILLO_HALF_WIDTH: Partial<Record<IlloKind, number>> = {
-  arena: 182, soccer: 136, dog: 98, horse: 98, panda: 104, bird: 94, artist: 92, scale: 112, keyboard: 96, vessel: 82,
+  arena: 182, soccer: 136, hand: 96, bone: 84, dog: 98, horse: 98, panda: 104, bird: 94, artist: 92, scale: 112, keyboard: 96, vessel: 82,
   vesselopen: 82, car: 94, weather: 82, fish: 84, chess: 78,
 };
 
@@ -1264,9 +1301,11 @@ export function ChatDrawing({ kind }: { kind: string }) {
     ? (kind as IlloKind)
     : (CHAT_KIND_MAP[kind] ?? "bulb");
   const half = ILLO_HALF_WIDTH[illo] ?? 88;
-  const s = Math.min(0.82, 108 / half);
+  // Fill the box: tight viewBox + scale up (tiny-bone bug was
+  // s=0.82 inside a 360-wide viewBox — drawing lost in white).
+  const s = Math.min(1.3, 138 / half);
   return (
-    <svg viewBox="-180 -140 360 280" preserveAspectRatio="xMidYMid meet" className="mx-auto block aspect-[9/7] h-auto max-h-[200px] w-full" role="img"
+    <svg viewBox="-152 -128 304 256" preserveAspectRatio="xMidYMid meet" className="mx-auto block aspect-[6/5] h-auto max-h-[280px] w-full" role="img"
       aria-label={`Hand-drawn illustration: ${kind}`}>
       <Illustration kind={illo} x={0} y={0} s={s} delay={0.15} />
     </svg>
@@ -1889,10 +1928,10 @@ function PortraitPhoto({ board, baseDelay }: { board: Board; baseDelay: number }
                 {caption}
               </figcaption>
             )}
-            <div className="mt-0.5 max-w-full truncate text-center text-[11px] leading-snug" style={{ color: "#6b7a6d" }}
+            <div className="mt-0.5 max-w-full break-words text-center text-[11px] leading-snug" style={{ color: "#6b7a6d" }}
               title={`${photo.credit} · ${photo.license}`}>
               Photo: {photo.credit} · {photo.license} ·{" "}
-              <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Wikimedia Commons</a>
+              <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">{photo.provider || "Wikimedia Commons"}</a>
             </div>
           </figure>
         );
@@ -2366,7 +2405,7 @@ function EnglishBoard({ board }: { board: Board }) {
                     )}
                     <span className="block text-[10px] leading-tight" style={{ color: "#6b7686" }}>
                       Photo: {photo.credit} · {photo.license} ·{" "}
-                      <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline">Wikimedia Commons</a>
+                      <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline">{photo.provider || "Wikimedia Commons"}</a>
                     </span>
                   </figcaption>
                 </figure>))}</div>

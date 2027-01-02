@@ -381,10 +381,13 @@ function splitZionReply(text: string): { intro: string; sections: string[]; foll
       && !/^\*{0,2}\s*\d{1,2}\s*[.)]/.test(para[1].trim())) {
     followUp = para[1].trim();
     body = body.slice(0, para.index).trim();
-  } else {
-    // Follow-up as the last sentence of the final paragraph.
-    const sent = body.match(/(?:^|[.!]\s+)((?:Want|Would you|What part|Which part|Shall we|Ready to)[^.!?]{4,200}\?)\s*$/);
-    if (sent && body.length > sent[1].length + 40) {
+  } else if (!/(?:^|\n)\s*\*{0,2}\s*\d{1,2}\s*[.)]\s+\S[\s\S]*\n\s*\*{0,2}\s*\d{1,2}\s*[.)]\s+\S/.test(body)) {
+    // Follow-up as the last sentence of the final paragraph — ANY
+    // interrogative opener ("Which finger is your strongest one?"
+    // was buried in the paragraph: only Want/Would matched before).
+    // Numbered worksheet answers keep their text untouched.
+    const sent = body.match(/(?:^|[.!]\s+)((?:Want|Would|What|Which|How|Can|Could|Do|Did|Are|Is|Shall|Ready|Why|When|Where|Who)\b[^.!?]{4,220}\?)\s*$/);
+    if (sent && body.length > sent[1].length + 80) {
       followUp = sent[1].trim();
       body = body.slice(0, body.length - sent[1].length).trim();
     }
@@ -870,12 +873,12 @@ function FocusMusic() {
     { k: "brown", label: "Brown" },
   ];
   return (
-    <div data-tour="focus-music" className="glass-lite qd-liquid flex max-w-full min-w-0 items-center gap-1 overflow-hidden rounded-full py-1 pl-2.5 pr-2" role="group" aria-label="Focus music">
+    <div data-tour="focus-music" className="glass-lite qd-liquid flex max-w-full min-w-0 shrink-0 items-center gap-0.5 overflow-visible rounded-full py-1 pl-1.5 pr-1.5 sm:gap-1 sm:pl-2.5 sm:pr-2" role="group" aria-label="Focus music">
       <span className="hidden text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--dim)] min-[900px]:block">Focus music</span>
       <button
         type="button" onClick={() => void toggle()}
         aria-label={playing ? "Pause focus music" : "Play focus music"} aria-pressed={playing}
-        className="qd-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95"
+        className="qd-primary flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition active:scale-95 sm:h-8 sm:w-8"
         style={{ minHeight: 32 }}
       >
         {playing ? (
@@ -887,7 +890,7 @@ function FocusMusic() {
       {tracks.map((t) => (
         <button
           key={t.k} type="button" onClick={() => pick(t.k)} aria-pressed={track === t.k}
-          className="rounded-full px-2 text-[12px] font-semibold transition active:scale-95"
+          className="shrink-0 whitespace-nowrap rounded-full px-1.5 text-[11.5px] font-semibold transition active:scale-95 sm:px-2 sm:text-[12px]"
           style={{
             minHeight: 32,
             ...(track === t.k
@@ -1326,7 +1329,7 @@ function ProgressView({ onBack, onCards, onStudy }: { onBack: () => void; onCard
                 return (
                   <section key={t.topic} className="glass rounded-[24px] px-5 py-4" aria-label={`Progress in ${t.topic}`}>
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h3 className="font-[family-name:var(--font-serif)] text-[21px] font-semibold leading-tight text-[var(--text)]">{t.topic}</h3>
+                      <h3 className="font-[family-name:var(--font-serif)] text-[19px] font-semibold min-[420px]:text-[21px] leading-tight text-[var(--text)]">{t.topic}</h3>
                       <span className="text-[13px] text-[var(--dim)]">
                         {t.lessons} {t.lessons === 1 ? "lesson" : "lessons"}
                         {t.cardsTotal > 0 ? ` · ${t.cardsStrong}/${t.cardsTotal} cards strong` : ""}
@@ -2070,12 +2073,12 @@ export function App() {
             </button>
             <button type="button" onClick={goHome} aria-label="Quiet Desk home" className="flex min-h-[44px] items-center gap-1.5 rounded-full px-2 transition active:scale-[.98]">
               <SproutMark size={30} />
-              <span className="whitespace-nowrap font-[family-name:var(--font-serif)] text-[21px] font-semibold tracking-tight text-[var(--ink-on-scene)] sm:text-[26px]" style={{ textShadow: "0 1px 8px rgba(0,0,0,.55)" }}>
+              <span className="whitespace-nowrap font-[family-name:var(--font-serif)] text-[19px] font-semibold min-[420px]:text-[21px] tracking-tight text-[var(--ink-on-scene)] sm:text-[26px]" style={{ textShadow: "0 1px 8px rgba(0,0,0,.55)" }}>
                 Quiet Desk.
               </span>
             </button>
           </div>
-          <div className="qd-header-bar flex min-w-0 shrink flex-col items-end gap-1.5 py-2">
+          <div className="qd-header-bar flex shrink-0 flex-col items-end gap-1.5 py-2">
             <div className="flex min-w-0 max-w-full items-center gap-2">
             <HeaderClock night={night} />
             <div data-tour="day-night" className="glass-lite qd-liquid flex rounded-full p-1" role="group" aria-label="Day or night">
@@ -2567,7 +2570,7 @@ export function App() {
 const GENERIC_CHAT_DIAGRAMS = new Set(["spark", "bulb", "target", "stairs", "shield", "flow", "steps", "cycle", "compare"]);
 function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["chatImage"]>; problem?: boolean }) {
   const [failed, setFailed] = useState<string[]>([]);
-  const [lightbox, setLightbox] = useState<{ url: string; caption: string; credit?: string; license?: string; sourceUrl?: string } | null>(null);
+  const [lightbox, setLightbox] = useState<{ url: string; caption: string; credit?: string; license?: string; sourceUrl?: string; provider?: string } | null>(null);
   useEffect(() => {
     if (!lightbox) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setLightbox(null); };
@@ -2585,7 +2588,7 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
   const description = (image.description || "").trim();
   const question = (image.question || "").trim();
   return (
-    <figure className="glass-lite qd-liquid mt-2.5 max-w-full overflow-hidden rounded-[18px] p-2">
+    <figure className="glass-lite qd-liquid mt-2.5 max-w-full overflow-visible rounded-[18px] p-2 pb-2.5">
       {photos.length ? (
         <div className={
           photos.length === 1 ? "mx-auto w-full max-w-[min(520px,100%)]"
@@ -2598,7 +2601,7 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
             return (
               <div key={photo.url} className="min-w-0 max-w-full" style={{ transform: `rotate(${tilts[i % tilts.length]}deg)` }}>
                 <button type="button" aria-label={`View ${caption || "image"} up close`}
-                  onClick={() => setLightbox({ url: photo.url, caption: caption || image.caption || "", credit: photo.credit, license: photo.license, sourceUrl: photo.sourceUrl })}
+                  onClick={() => setLightbox({ url: photo.url, caption: caption || image.caption || "", credit: photo.credit, license: photo.license, sourceUrl: photo.sourceUrl, provider: photo.provider })}
                   className="relative block w-full cursor-zoom-in rounded-[12px] p-[5px] text-left transition hover:scale-[1.015] active:scale-[.99]"
                   style={{
                     background: "#ffffff",
@@ -2615,15 +2618,15 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
                     style={{ background: "rgba(255,233,138,.8)", transform: "rotate(38deg)", boxShadow: "0 1px 3px rgba(30,42,58,.18)" }} />
                   <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white">Tap to zoom</span>
                   {caption && (
-                    <span className="block px-1 pb-1 pt-2 text-center text-[15px] font-bold leading-snug text-[var(--text)]">
+                    <span className="block w-full whitespace-normal break-words px-1 pb-1 pt-2 text-center text-[15px] font-bold leading-snug text-[var(--text)]">
                       {caption}
                     </span>
                   )}
                 </button>
-                <div className="truncate px-1 pb-0.5 text-center text-[10.5px] leading-snug opacity-70"
+                <div className="break-words px-1 pb-0.5 text-center text-[10.5px] leading-snug opacity-70"
                   title={`${photo.credit} · ${photo.license}`}>
                   Photo: {photo.credit} · {photo.license} ·{" "}
-                  <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Wikimedia Commons</a>
+                  <a href={photo.sourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">{photo.provider || "Wikimedia Commons"}</a>
                 </div>
               </div>
             );
@@ -2631,12 +2634,12 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
         </div>
       ) : (
         <>
-          <div className="mx-auto max-w-[300px] rounded-[14px] px-3 py-2"
+          <div className="mx-auto w-full max-w-[min(440px,100%)] rounded-[14px] px-3 py-2"
             style={{ background: "linear-gradient(158deg,#ffffff 0%,#fdfdf7 55%,#f4f4ea 100%)", boxShadow: "inset 0 2px 14px rgba(30,42,58,.14)" }}>
             <ChatDrawing kind={diagram!} />
           </div>
           {image.caption && (
-            <figcaption className="px-1.5 pb-0.5 pt-2 text-center text-[15px] font-bold leading-snug text-[var(--text)]">
+            <figcaption className="w-full whitespace-normal break-words px-1.5 pb-1 pt-2 text-center text-[15px] font-bold leading-snug text-[var(--text)]">
               {image.caption}
             </figcaption>
           )}
@@ -2666,7 +2669,7 @@ function ChatImageCard({ image, problem = false }: { image: NonNullable<Msg["cha
           {lightbox.credit && (
             <p className="text-center text-xs text-white/60">
               Photo: {lightbox.credit} · {lightbox.license}
-              {lightbox.sourceUrl && <> · <a href={lightbox.sourceUrl} target="_blank" rel="noreferrer" className="underline" onClick={(e) => e.stopPropagation()}>Wikimedia Commons</a></>}
+              {lightbox.sourceUrl && <> · <a href={lightbox.sourceUrl} target="_blank" rel="noreferrer" className="underline" onClick={(e) => e.stopPropagation()}>{lightbox.provider || "Wikimedia Commons"}</a></>}
             </p>
           )}
           <button type="button" onClick={() => setLightbox(null)}
